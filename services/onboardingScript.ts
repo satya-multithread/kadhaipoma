@@ -79,6 +79,8 @@ export const LANGUAGES = [
   'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Hindi', 'English', 'Marathi', 'Bengali', 'Gujarati', 'Urdu', 'Punjabi', 'Odia',
 ];
 
+export const RELIGIONS = ['Hindu', 'Christian', 'Muslim', 'Jain', 'Sikh', 'Buddhist', 'Other'];
+
 const PROFILE_FOR: Record<ProfileFor, { label: string; gender?: Gender; relationship?: Relationship }> = {
   self: { label: 'Myself' },
   son: { label: 'My son', gender: 'male' },
@@ -88,14 +90,14 @@ const PROFILE_FOR: Record<ProfileFor, { label: string; gender?: Gender; relation
   relative: { label: 'A relative', relationship: 'relative' },
 };
 
-const MARITAL: Record<MaritalStatus, string> = {
+export const MARITAL: Record<MaritalStatus, string> = {
   never_married: 'Never married',
   divorced: 'Divorced',
   widowed: 'Widowed',
   awaiting_divorce: 'Awaiting divorce',
 };
 
-const EMPLOYMENT: Record<EmploymentType, string> = {
+export const EMPLOYMENT: Record<EmploymentType, string> = {
   private: 'Private company',
   government: 'Government',
   business: 'Own business',
@@ -103,7 +105,7 @@ const EMPLOYMENT: Record<EmploymentType, string> = {
   not_working: 'Not working at the moment',
 };
 
-const DIET: Record<Diet, string> = {
+export const DIET: Record<Diet, string> = {
   vegetarian: 'Vegetarian',
   eggetarian: 'Eggetarian',
   non_vegetarian: 'Non-vegetarian',
@@ -206,7 +208,7 @@ export const BOT_STEPS: BotStep[] = [
     id: 'religion',
     input: 'single',
     ask: () => 'Which religion does the family follow?',
-    options: () => opts('Hindu', 'Christian', 'Muslim', 'Jain', 'Sikh', 'Buddhist', 'Other'),
+    options: () => opts(...RELIGIONS),
     apply: (a, v) => ({ answers: { ...a, religion: text(v) } }),
   },
   {

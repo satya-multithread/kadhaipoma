@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { HoroscopeCard } from '@/components/HoroscopeCard';
@@ -39,6 +40,7 @@ function ageFrom(dob: string | null) {
 }
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const { account, activeProfile: p, signOut } = useSession();
   const [horoscope, setHoroscope] = useState<Horoscope | null>(null);
   const [interests, setInterests] = useState<InterestTag[]>([]);
@@ -94,6 +96,8 @@ export default function ProfileScreen() {
           <Text style={[styles.muted, { marginTop: space(1) }]}>You’re signed in as {account.fullName}.</Text>
         )}
       </View>
+
+      <Button title="✏️  Edit details" variant="secondary" onPress={() => router.push('/edit-profile')} />
 
       <Card style={{ gap: space(2.5) }}>
         {rows

@@ -20,13 +20,14 @@ export default function EventsScreen() {
           Scan the wedding invitation — a printed card or a digital invite. We’ll add the wedding here and show you families from your
           circle who are attending too.
         </Text>
-        <Button title="Scan an invitation" onPress={() => router.push('/(tabs)/scan')} style={{ alignSelf: 'stretch' }} />
+        <Button title="Scan an invitation" onPress={() => router.push('/scan')} style={{ alignSelf: 'stretch' }} />
       </View>
     );
   }
 
   return (
     <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3) }}>
+      <Button title="💌  Scan another invitation" onPress={() => router.push('/scan')} />
       <EventMap events={events} height={170} />
       {events.map((e) => (
         <Pressable key={e.id} onPress={() => router.push({ pathname: '/event/[id]', params: { id: e.id } })}>

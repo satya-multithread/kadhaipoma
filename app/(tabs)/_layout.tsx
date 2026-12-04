@@ -37,8 +37,9 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="matches" options={{ title: 'Matches', tabBarIcon: icon('💞') }} />
-      <Tabs.Screen name="events" options={{ title: 'My weddings', tabBarIcon: icon('💐') }} />
-      <Tabs.Screen name="scan" options={{ title: 'Scan invite', tabBarIcon: icon('💌') }} />
+      <Tabs.Screen name="shortlist" options={{ title: 'Shortlist', tabBarIcon: icon('⭐') }} />
+      <Tabs.Screen name="events" options={{ title: 'Weddings', tabBarIcon: icon('💐') }} />
+      <Tabs.Screen name="common-room" options={{ title: 'Common room', tabBarIcon: icon('🏡') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('👤') }} />
     </Tabs>
   );

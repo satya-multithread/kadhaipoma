@@ -6,6 +6,7 @@ import type {
   InterestCategory,
   InterestTag,
   Profile,
+  SentInterest,
 } from '@/types/domain';
 
 /**
@@ -31,6 +32,9 @@ export interface MockDb {
   horoscopes: Map<string, Horoscope>; // by profile id
   interestTags: InterestTag[];
   profileInterests: Map<string, number[]>; // profile id → tag ids
+  /** Shared shortlist per profile (everyone on the profile sees the same list): profile id → match ids. */
+  shortlists: Map<string, string[]>;
+  sentInterests: SentInterest[];
 }
 
 let counter = 0;
@@ -88,6 +92,8 @@ function seed(): MockDb {
     horoscopes: new Map(),
     interestTags: CATALOGUE.map((t, i) => ({ id: i + 1, approved: true, ...t })),
     profileInterests: new Map(),
+    shortlists: new Map(),
+    sentInterests: [],
   };
   const tagIds = (...labels: string[]) =>
     labels.map((l) => db.interestTags.find((t) => t.label === l)?.id).filter((x): x is number => x != null);

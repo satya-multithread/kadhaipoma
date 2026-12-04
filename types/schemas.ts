@@ -43,3 +43,23 @@ export const birthDetailsSchema = z.object({
   birthTime: z.string().regex(/^\d{2}:\d{2}$/, 'Pick the time of birth'),
   birthPlace: z.string().trim().min(2, 'Enter the place of birth'),
 });
+
+/** What "Edit details" can change after onboarding. Gender and birth details stay as set at sign-up. */
+export const profileEditSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter the full name'),
+  maritalStatus: z.enum(['never_married', 'divorced', 'widowed', 'awaiting_divorce']),
+  heightCm: z.number().int().min(120, 'Enter a height like 5′6″ or 168 cm').max(230, 'Enter a height like 5′6″ or 168 cm'),
+  city: z.string().trim().min(2, 'Enter the city'),
+  religion: z.string().min(1, 'Pick a religion'),
+  community: z.string().trim().optional(),
+  motherTongue: z.string().min(1, 'Pick the mother tongue'),
+  languagesKnown: z.array(z.string()).min(1, 'Pick at least one language'),
+  education: z.string().trim().min(2, 'Enter the highest education'),
+  employmentType: z.enum(['private', 'government', 'business', 'self_employed', 'not_working']),
+  profession: z.string().trim().optional(),
+  employer: z.string().trim().optional(),
+  workCity: z.string().trim().optional(),
+  diet: z.enum(['vegetarian', 'eggetarian', 'non_vegetarian', 'vegan']),
+});
+
+export type ProfileEdit = z.infer<typeof profileEditSchema>;

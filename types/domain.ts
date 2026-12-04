@@ -209,3 +209,19 @@ export interface WeddingMatch {
   attendee: Attendee;
   event: WeddingEvent;
 }
+
+// ───────────── Shortlist & interests ─────────────
+
+/** An interest sent from the matches feed. Accept/decline and chats come in Phase 3. */
+export interface SentInterest {
+  id: string;
+  fromProfileId: string;
+  toProfileId: string;
+  /** The account that pressed "Send interest". */
+  sentBy: string;
+  status: 'pending' | 'accepted' | 'declined';
+  createdAt: string;
+}
+
+/** Whether the signed-in user may send interests for a profile, and if not, why. */
+export type DecideRight = { allowed: true } | { allowed: false; reason: string };

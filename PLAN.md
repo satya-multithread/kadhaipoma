@@ -721,6 +721,18 @@ not on weddings/scan. The wedding twist comes second, clearly highlighted.
   few upcoming weddings for Meena, Karthik and Divya). Phase 3 replaces the filtering/scoring with
   `services/matching.ts`; Phase 5 with the `discover_profiles` RPC.
 
+### Phase 1c: One Weddings tab, Shortlist, interests, Edit details (mock) — ✅ done 2026-12-04
+From the founder's second test:
+- Tabs are now **Matches · Shortlist · Weddings · Common room · Profile**. "My weddings" and "Scan invite" were the
+  same thing, so they're one **Weddings** tab; scanning opens from there (`app/scan.tsx`, outside the tabs).
+- **Shortlist** (shared by everyone on the profile) and **Send interest** on every match card and profile.
+  Sending follows `can_decide_for` in `services/permissions.ts`: a guardian whose candidate is on the app
+  shortlists instead. The Shortlist tab lists "Interest sent" and "Shortlisted". Accept/decline stays Phase 3.
+- **Edit details** on the Profile tab (`app/edit-profile.tsx`): change anything from the onboarding chat except
+  gender and birth details. Open to the candidate and linked guardians (§1 table).
+- **Common room** placeholder tab: the closed, temporary group chat between the two families after an interest
+  is accepted, separate from the bride–groom one-to-one chat. Built in Phase 3.
+
 ### Phase 2: Complete biodata + photos + optional family linking (mock)
 - `preferences` (the 4 quick ones), `photos`, `review` with zod validation.
 - "Complete your profile" meter on Me, and `edit/[section]` for the optional sections in §1b (family, career

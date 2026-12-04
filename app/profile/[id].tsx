@@ -1,12 +1,13 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 import { MatchAvatar } from '@/components/MatchCard';
-import { Card, Pill, styles } from '@/components/ui';
+import { Button, Card, Pill, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { getMatch } from '@/services/discovery';
 import { formatHeight } from '@/services/onboardingScript';
 import { useSession } from '@/state/session';
+import { useShortlist } from '@/state/shortlist';
 import type { MatchProfile } from '@/types/domain';
 
 const MARITAL: Record<MatchProfile['maritalStatus'], string> = {
@@ -27,6 +28,19 @@ export default function MatchProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { activeProfile: viewer } = useSession();
   const [match, setMatch] = useState<MatchProfile | null | undefined>(undefined);
+  const list = useShortlist();
+  const [busy, setBusy] = useState<'star' | 'send' | null>(null);
+
+  async function run(kind: 'star' | 'send', fn: () => Promise<void>) {
+    setBusy(kind);
+    try {
+      await fn();
+    } catch (e) {
+      Alert.alert('Couldn’t do that', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   useEffect(() => {
     if (!viewer || !id) return;
@@ -107,7 +121,24 @@ export default function MatchProfileScreen() {
         )}
       </Card>
 
-      <Text style={[styles.muted, { textAlign: 'center' }]}>Sending an interest is coming in the next update.</Text>
+      <View style={{ gap: space(2) }}>
+        {list.hasSent(m.id) ? (
+          <Card style={{ backgroundColor: '#E4F2E5', borderColor: '#E4F2E5' }}>
+            <Text style={[styles.body, { color: colors.success, fontWeight: '700' }]}>✓ Interest sent</Text>
+            <Text style={styles.muted}>Waiting for {m.name.split(' ')[0]}’s family to respond.</Text>
+          </Card>
+        ) : list.decide?.allowed ? (
+          <Button title="💌  Send interest" onPress={() => run('send', () => list.sendInterest(m.id))} loading={busy === 'send'} />
+        ) : list.decide ? (
+          <Text style={[styles.muted, { textAlign: 'center' }]}>{list.decide.reason}</Text>
+        ) : null}
+        <Button
+          title={list.isShortlisted(m.id) ? '★  Shortlisted' : '☆  Add to shortlist'}
+          variant="secondary"
+          onPress={() => run('star', () => list.toggleShortlist(m.id))}
+          loading={busy === 'star'}
+        />
+      </View>
     </ScrollView>
   );
 }

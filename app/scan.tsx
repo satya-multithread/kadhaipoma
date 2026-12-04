@@ -60,7 +60,7 @@ export default function ScanScreen() {
         });
       }
       reset();
-      router.push({ pathname: '/event/[id]', params: { id } });
+      router.replace({ pathname: '/event/[id]', params: { id } });
     } catch (e) {
       setPhase('review');
       Alert.alert('Couldn’t add the wedding', e instanceof Error ? e.message : String(e));

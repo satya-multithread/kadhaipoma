@@ -4,6 +4,7 @@ import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/state/session';
+import { ShortlistProvider } from '@/state/shortlist';
 import { StoreProvider } from '@/state/store';
 
 export default function RootLayout() {
@@ -11,8 +12,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SessionProvider>
         <StoreProvider>
-          <StatusBar style="dark" />
-          <Gate />
+          <ShortlistProvider>
+            <StatusBar style="dark" />
+            <Gate />
+          </ShortlistProvider>
         </StoreProvider>
       </SessionProvider>
     </SafeAreaProvider>
@@ -56,6 +59,8 @@ function Gate() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="event/[id]" options={{ title: 'Wedding' }} />
         <Stack.Screen name="profile/[id]" options={{ title: 'Profile' }} />
+        <Stack.Screen name="scan" options={{ title: 'Scan invitation' }} />
+        <Stack.Screen name="edit-profile" options={{ title: 'Edit details' }} />
       </Stack.Protected>
     </Stack>
   );

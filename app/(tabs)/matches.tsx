@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { KalyanaVirunthu } from '@/components/KalyanaVirunthu';
-import { MatchCard } from '@/components/MatchCard';
+import { LiveMatchCard } from '@/components/MatchCard';
 import { MatchFilterBar } from '@/components/MatchFilterBar';
 import { Button, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
@@ -58,7 +58,7 @@ export default function MatchesScreen() {
       viewer={viewer}
       events={state.events}
       onOpenEvent={(id) => router.push({ pathname: '/event/[id]', params: { id } })}
-      onScan={() => router.push('/(tabs)/scan')}
+      onScan={() => router.push('/scan')}
     />
   );
 
@@ -88,7 +88,7 @@ export default function MatchesScreen() {
           <Button title="Clear filters" variant="secondary" onPress={() => setFilters(NO_FILTERS)} />
         </View>
       ) : (
-        matches.slice(0, FIRST_BATCH).map((m) => <MatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />)
+        matches.slice(0, FIRST_BATCH).map((m) => <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />)
       )}
 
       {virunthu}
@@ -97,7 +97,7 @@ export default function MatchesScreen() {
         <>
           <Text style={styles.h2}>More matches</Text>
           {matches.slice(FIRST_BATCH).map((m) => (
-            <MatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />
+            <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />
           ))}
         </>
       )}
