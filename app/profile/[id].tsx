@@ -1,0 +1,113 @@
+import { Stack, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { MatchAvatar } from '@/components/MatchCard';
+import { Card, Pill, styles } from '@/components/ui';
+import { colors, space } from '@/constants/theme';
+import { getMatch } from '@/services/discovery';
+import { formatHeight } from '@/services/onboardingScript';
+import { useSession } from '@/state/session';
+import type { MatchProfile } from '@/types/domain';
+
+const MARITAL: Record<MatchProfile['maritalStatus'], string> = {
+  never_married: 'Never married',
+  divorced: 'Divorced',
+  widowed: 'Widowed',
+  awaiting_divorce: 'Awaiting divorce',
+};
+const DIET: Record<MatchProfile['diet'], string> = {
+  vegetarian: 'Vegetarian',
+  eggetarian: 'Eggetarian',
+  non_vegetarian: 'Non-vegetarian',
+  vegan: 'Vegan',
+};
+
+/** Another family's bride/groom, opened from the matches feed. Photo and contacts stay hidden for now. */
+export default function MatchProfileScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { activeProfile: viewer } = useSession();
+  const [match, setMatch] = useState<MatchProfile | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!viewer || !id) return;
+    getMatch(viewer, id).then(setMatch);
+  }, [viewer, id]);
+
+  if (match === undefined) return <ActivityIndicator color={colors.primary} style={{ marginTop: space(10) }} />;
+  if (match === null) return <Text style={[styles.muted, { padding: space(5) }]}>This profile isn’t available.</Text>;
+
+  const m = match;
+  const rows: [string, string | undefined][] = [
+    ['Marital status', MARITAL[m.maritalStatus]],
+    ['Height', formatHeight(m.heightCm)],
+    ['Lives in', m.city],
+    ['Religion', m.religion],
+    ['Community', m.community],
+    ['Mother tongue', m.motherTongue],
+    ['Languages', m.languagesKnown.join(', ')],
+    ['Education', m.education],
+    ['Work', m.profession],
+    ['Food', DIET[m.diet]],
+  ];
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }}>
+      <Stack.Screen options={{ title: m.name.split(' ')[0] }} />
+
+      <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
+        <MatchAvatar name={m.name} hasPhoto={m.hasPhoto} size={96} />
+        <View style={{ flex: 1, gap: space(1.5) }}>
+          <Text style={styles.h1}>
+            {m.name}, {m.age}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
+            <Pill text={m.gender === 'female' ? 'Bride' : 'Groom'} tone="gold" />
+            <Pill text={m.managedBy === 'family' ? 'Managed by family' : 'Manages own profile'} />
+          </View>
+          <Text style={[styles.muted, { fontSize: 12 }]}>
+            {m.hasPhoto ? '🔒 Photos show once an interest is accepted.' : 'No photo added yet.'}
+          </Text>
+        </View>
+      </View>
+
+      {m.reasons.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
+          {m.reasons.map((r) => (
+            <Pill key={r} text={r} tone="green" />
+          ))}
+        </View>
+      )}
+
+      {m.about && (
+        <Card>
+          <Text style={styles.body}>{m.about}</Text>
+        </Card>
+      )}
+
+      <Card style={{ gap: space(2.5) }}>
+        {rows
+          .filter(([, v]) => v)
+          .map(([label, v]) => (
+            <View key={label} style={{ flexDirection: 'row', gap: space(3) }}>
+              <Text style={[styles.muted, { width: 116 }]}>{label}</Text>
+              <Text style={[styles.body, { flex: 1 }]}>{v}</Text>
+            </View>
+          ))}
+      </Card>
+
+      <Card style={{ gap: space(2) }}>
+        <Text style={styles.h2}>🪔 Horoscope</Text>
+        <Text style={styles.body}>
+          {m.rasi} rasi · {m.nakshatra} nakshatram
+        </Text>
+        {m.horoscopeMatch != null ? (
+          <Text style={styles.muted}>{m.horoscopeMatch} of 10 poruthams match with your horoscope (demo values).</Text>
+        ) : (
+          <Text style={styles.muted}>Add your birth details to see the porutham.</Text>
+        )}
+      </Card>
+
+      <Text style={[styles.muted, { textAlign: 'center' }]}>Sending an interest is coming in the next update.</Text>
+    </ScrollView>
+  );
+}

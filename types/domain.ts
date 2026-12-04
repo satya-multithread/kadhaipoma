@@ -159,3 +159,53 @@ export interface Attendee {
 }
 
 export type InterestStatus = 'none' | 'sent' | 'mutual';
+
+// ───────────── Matches (discover feed) ─────────────
+
+/** Another family's bride/groom as shown in the matches feed. Photos stay blurred until an interest is accepted. */
+export interface MatchProfile {
+  id: string;
+  name: string;
+  age: number;
+  gender: Gender;
+  heightCm: number;
+  city: string;
+  religion: string;
+  community?: string;
+  motherTongue: string;
+  languagesKnown: string[];
+  maritalStatus: MaritalStatus;
+  diet: Diet;
+  education: string;
+  profession: string;
+  rasi: string;
+  nakshatra: string;
+  /** Porutham out of 10, against the viewer's horoscope. null when the viewer has no horoscope yet. */
+  horoscopeMatch: number | null;
+  hasPhoto: boolean;
+  /** Who runs the profile: the bride/groom themself, or their family. */
+  managedBy: 'self' | 'family';
+  about?: string;
+  /** Short "why this match" chips, e.g. "Both speak Tamil & English". */
+  reasons: string[];
+}
+
+export type AgeBand = '21-25' | '26-30' | '31-35' | '36+';
+
+/** The filters shown up front on the matches feed. null = any. */
+export interface MatchFilters {
+  age: AgeBand | null;
+  community: string | null;
+  city: string | null;
+  rasi: string | null;
+  /** Minimum porutham out of 10. */
+  minPorutham: number | null;
+}
+
+export const NO_FILTERS: MatchFilters = { age: null, community: null, city: null, rasi: null, minPorutham: null };
+
+/** A match who is attending one of the viewer's upcoming weddings (the "Kalyana Virunthu" section). */
+export interface WeddingMatch {
+  attendee: Attendee;
+  event: WeddingEvent;
+}

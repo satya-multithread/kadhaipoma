@@ -55,6 +55,7 @@ function Gate() {
       <Stack.Protected guard={onboarded} redirectTo="/">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="event/[id]" options={{ title: 'Wedding' }} />
+        <Stack.Screen name="profile/[id]" options={{ title: 'Profile' }} />
       </Stack.Protected>
     </Stack>
   );

@@ -20,6 +20,6 @@ function homeFor(signedIn: boolean, account: Account | null) {
     case 'interests':
       return '/interests' as const;
     case 'done':
-      return '/events' as const;
+      return '/matches' as const;
   }
 }

@@ -708,6 +708,19 @@ Phase 5 (mock data lives in memory).
   correctly, records languages, work and marital status, and both reach the tabs with a horoscope and their
   picked interests. Onboarding takes about 5 minutes or less.
 
+### Phase 1b: Matches-first home + Kalyana Virunthu (mock) — ✅ done 2026-12-04
+From the founder's first test: after onboarding, people should land on matches like any standard matrimony app,
+not on weddings/scan. The wedding twist comes second, clearly highlighted.
+- New first tab **Matches** (`app/(tabs)/matches.tsx`): a feed sorted by horoscope match, with the filters always
+  visible up front: age, community, location, star/rasi and horoscope match (porutham).
+- **Kalyana Virunthu** (the founder's name for "At your upcoming weddings"): a highlighted section after the first
+  few matches, showing matches who will be at the same weddings as you in the next ~6 months. Only weddings where
+  you turned visibility on count; with no weddings yet it invites you to scan an invitation.
+- `profile/[id]` read-only view of a match (photo locked, no contacts). Sending interests is still Phase 3.
+- Mock data: `services/discovery.ts` + `services/mocks/matches.ts` (13 profiles plus the seed personas, and a
+  few upcoming weddings for Meena, Karthik and Divya). Phase 3 replaces the filtering/scoring with
+  `services/matching.ts`; Phase 5 with the `discover_profiles` RPC.
+
 ### Phase 2: Complete biodata + photos + optional family linking (mock)
 - `preferences` (the 4 quick ones), `photos`, `review` with zod validation.
 - "Complete your profile" meter on Me, and `edit/[section]` for the optional sections in §1b (family, career

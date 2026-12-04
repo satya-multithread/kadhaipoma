@@ -45,7 +45,7 @@ export async function sendInterest(eventId: string, attendeeId: string): Promise
 }
 
 const MOCK_ATTENDEES: Attendee[] = [
-  { id: 'a1', name: 'Karthik S.', age: 29, gender: 'male', city: 'Chennai', profession: 'Product manager', community: 'Mudaliar', comingWith: 'Parents', relationToCouple: 'Groom’s college friend', mutualConnections: 6, horoscopeMatch: 8 },
+  { id: 'a1', name: 'Senthil K.', age: 29, gender: 'male', city: 'Chennai', profession: 'Product manager', community: 'Mudaliar', comingWith: 'Parents', relationToCouple: 'Groom’s college friend', mutualConnections: 6, horoscopeMatch: 8 },
   { id: 'a2', name: 'Vignesh R.', age: 31, gender: 'male', city: 'Bengaluru', profession: 'Cardiologist', comingWith: 'Family of 4', relationToCouple: 'Bride’s cousin', mutualConnections: 11, horoscopeMatch: 7 },
   { id: 'a3', name: 'Rahul M.', age: 28, gender: 'male', city: 'Coimbatore', profession: 'Chartered accountant', community: 'Gounder', comingWith: 'Mother', relationToCouple: 'Neighbour of the groom’s family', mutualConnections: 3, horoscopeMatch: 6 },
   { id: 'b1', name: 'Divya K.', age: 26, gender: 'female', city: 'Chennai', profession: 'Architect', community: 'Iyer', comingWith: 'Parents', relationToCouple: 'Bride’s colleague', mutualConnections: 5, horoscopeMatch: 8 },

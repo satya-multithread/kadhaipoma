@@ -6,11 +6,14 @@ import type { InterestStatus, WeddingEvent } from '@/types/domain';
  * Phase 4 replaces this with `services/events.ts` / `services/matches.ts` on the mock database.
  */
 interface State {
+  /** The profile these weddings belong to. Switching profile (or account) starts a fresh list. */
+  profileId: string | null;
   events: WeddingEvent[];
   interests: Record<string, InterestStatus>; // attendeeId -> status
 }
 
 type Action =
+  | { type: 'loadForProfile'; profileId: string; events: WeddingEvent[] }
   | { type: 'addEvent'; event: WeddingEvent }
   | { type: 'setVisibility'; eventId: string; visible: boolean }
   | { type: 'setInterest'; attendeeId: string; status: InterestStatus };
@@ -23,6 +26,16 @@ export function eventKey(e: Pick<WeddingEvent, 'brideName' | 'groomName' | 'date
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
+    case 'loadForProfile': {
+      const fresh = state.profileId !== action.profileId;
+      const current = fresh ? [] : state.events;
+      const added = action.events.filter((e) => !current.some((c) => eventKey(c) === eventKey(e)));
+      return {
+        profileId: action.profileId,
+        events: [...current, ...added],
+        interests: fresh ? {} : state.interests,
+      };
+    }
     case 'addEvent': {
       const exists = state.events.some((e) => eventKey(e) === eventKey(action.event));
       return exists ? state : { ...state, events: [action.event, ...state.events] };
@@ -37,7 +50,7 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-const initial: State = { events: [], interests: {} };
+const initial: State = { profileId: null, events: [], interests: {} };
 
 const StoreContext = createContext<{ state: State; dispatch: React.Dispatch<Action> } | null>(null);
 
