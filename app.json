@@ -2,6 +2,7 @@
   "expo": {
     "name": "Kadhaipoma",
     "slug": "kadhaipoma",
+    "owner": "satya-multithreads-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -34,6 +35,11 @@
         }
       ]
     ],
-    "scheme": "kadhaipoma"
+    "scheme": "kadhaipoma",
+    "extra": {
+      "eas": {
+        "projectId": "168daeb5-4262-4f21-9d98-1d686a3d5f5b"
+      }
+    }
   }
 }
