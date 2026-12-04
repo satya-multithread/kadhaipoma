@@ -99,6 +99,20 @@ export default function MatchProfileScreen() {
         </Card>
       )}
 
+      {m.familyWords.length > 0 && (
+        <Card style={{ gap: space(3), borderColor: colors.accent }}>
+          <Text style={styles.h2}>👪 What the family says</Text>
+          {m.familyWords.map((w) => (
+            <View key={w.by} style={{ gap: space(1) }}>
+              <Text style={[styles.body, { fontStyle: 'italic' }]}>“{w.text}”</Text>
+              <Text style={[styles.muted, { fontSize: 13 }]}>
+                {w.by}, {w.relationshipLabel.toLowerCase()}
+              </Text>
+            </View>
+          ))}
+        </Card>
+      )}
+
       <Card style={{ gap: space(2.5) }}>
         {rows
           .filter(([, v]) => v)

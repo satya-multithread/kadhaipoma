@@ -77,6 +77,50 @@ export interface FamilyLink {
   guardianUserId: string;
   relationship: Relationship;
   status: 'active' | 'revoked';
+  /** How they described themselves when joining, e.g. "Mother", "Uncle", "Friend". */
+  relationshipLabel?: string;
+  /** A short paragraph they wrote about the bride/groom. Shown on the profile to other families. */
+  about?: string;
+}
+
+/** Who an invited person is to the bride/groom. Maps onto `Relationship` for permissions. */
+export type InviteRelation =
+  | 'father'
+  | 'mother'
+  | 'brother'
+  | 'sister'
+  | 'grandparent'
+  | 'uncle_aunt'
+  | 'cousin'
+  | 'friend';
+
+/** An invitation sent by phone or email for someone to join a profile as family or a well-wisher. */
+export interface FamilyInvite {
+  id: string;
+  profileId: string;
+  invitedBy: string;
+  method: SignInMethod;
+  /** Normalised phone ("+91…") or email: they join by signing in with it. */
+  identifier: string;
+  status: 'pending' | 'joined' | 'cancelled';
+  createdAt: string;
+}
+
+/** What an invited person sees when they sign in: who invited them, and for whom. */
+export interface PendingInvite {
+  invite: FamilyInvite;
+  profileName: string;
+  profileGender: Gender;
+  invitedByName: string;
+  /** True when the bride/groom sent the invite themself. */
+  invitedBySelf: boolean;
+}
+
+/** A family member's or well-wisher's words about the bride/groom. */
+export interface FamilyWord {
+  by: string;
+  relationshipLabel: string;
+  text: string;
 }
 
 /** Exact birth data. Only people on the profile can read it. */
@@ -186,6 +230,8 @@ export interface MatchProfile {
   /** Who runs the profile: the bride/groom themself, or their family. */
   managedBy: 'self' | 'family';
   about?: string;
+  /** What their family and well-wishers say about them. */
+  familyWords: FamilyWord[];
   /** Short "why this match" chips, e.g. "Both speak Tamil & English". */
   reasons: string[];
 }

@@ -1,6 +1,7 @@
 import type {
   Account,
   BirthDetails,
+  FamilyInvite,
   FamilyLink,
   Horoscope,
   InterestCategory,
@@ -35,6 +36,7 @@ export interface MockDb {
   /** Shared shortlist per profile (everyone on the profile sees the same list): profile id → match ids. */
   shortlists: Map<string, string[]>;
   sentInterests: SentInterest[];
+  familyInvites: FamilyInvite[];
 }
 
 let counter = 0;
@@ -94,6 +96,7 @@ function seed(): MockDb {
     profileInterests: new Map(),
     shortlists: new Map(),
     sentInterests: [],
+    familyInvites: [],
   };
   const tagIds = (...labels: string[]) =>
     labels.map((l) => db.interestTags.find((t) => t.label === l)?.id).filter((x): x is number => x != null);
@@ -133,8 +136,20 @@ function seed(): MockDb {
   });
 
   db.familyLinks.push(
-    { id: 'fl-lakshmi', profileId: 'p-meena', guardianUserId: 'u-lakshmi', relationship: 'mother', status: 'active' },
-    { id: 'fl-ramesh', profileId: 'p-divya', guardianUserId: 'u-ramesh', relationship: 'father', status: 'active' },
+    {
+      id: 'fl-lakshmi', profileId: 'p-meena', guardianUserId: 'u-lakshmi', relationship: 'mother', status: 'active',
+      relationshipLabel: 'Mother',
+      about:
+        'Meena is the calm one in our house. She designs homes for a living and still finds time to teach her ' +
+        'cousins Carnatic songs on Sundays. She is close to both sides of the family and wants a partner who values that.',
+    },
+    {
+      id: 'fl-ramesh', profileId: 'p-divya', guardianUserId: 'u-ramesh', relationship: 'father', status: 'active',
+      relationshipLabel: 'Father',
+      about:
+        'Divya works long hours as a doctor at the government hospital and never complains. She is kind, ' +
+        'practical and loves cooking for the whole family on festival days.',
+    },
   );
 
   const scope: Horoscope = { rasi: 'Rishabam', nakshatra: 'Rohini', pada: 2, lagna: 'Simmam', doshas: [], source: 'mock' };

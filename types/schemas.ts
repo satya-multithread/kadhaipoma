@@ -63,3 +63,20 @@ export const profileEditSchema = z.object({
 });
 
 export type ProfileEdit = z.infer<typeof profileEditSchema>;
+
+export const inviteRelationSchema = z.enum([
+  'father', 'mother', 'brother', 'sister', 'grandparent', 'uncle_aunt', 'cousin', 'friend',
+]);
+
+/** The only things an invited family member or well-wisher is asked when they join. */
+export const joinFamilySchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter your name'),
+  relation: inviteRelationSchema,
+  about: z
+    .string()
+    .trim()
+    .min(30, 'Write a few lines (at least 30 characters)')
+    .max(600, 'Keep it under 600 characters'),
+});
+
+export type JoinFamily = z.infer<typeof joinFamilySchema>;

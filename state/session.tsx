@@ -1,7 +1,8 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import * as auth from '@/services/auth';
+import { findInviteFor } from '@/services/family';
 import { getAccount, listProfilesForUser } from '@/services/profiles';
-import type { Account, Profile, Session, SignInMethod } from '@/types/domain';
+import type { Account, PendingInvite, Profile, Session, SignInMethod } from '@/types/domain';
 
 /**
  * Who is signed in, their account (role + onboarding step) and the profiles they can act for.
@@ -15,6 +16,8 @@ interface SessionContextValue {
   /** Profiles this user can act for (a guardian may have several). */
   profiles: Profile[];
   activeProfile: Profile | null;
+  /** For someone signing in for the first time: the family invite waiting for their phone/email. */
+  pendingInvite: PendingInvite | null;
   /** Identifier waiting for its OTP, kept here rather than in route params. */
   pendingSignIn: { method: SignInMethod; value: string } | null;
   setPendingSignIn: (p: { method: SignInMethod; value: string } | null) => void;
@@ -32,9 +35,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [pendingSignIn, setPendingSignIn] = useState<SessionContextValue['pendingSignIn']>(null);
+  const [pendingInvite, setPendingInvite] = useState<PendingInvite | null>(null);
 
-  const load = useCallback(async (userId: string) => {
+  const load = useCallback(async ({ userId, identifier }: Session) => {
     const [acc, profs] = await Promise.all([getAccount(userId), listProfilesForUser(userId)]);
+    setPendingInvite(acc ? null : await findInviteFor(identifier));
     setAccount(acc);
     setProfiles(profs);
     setActiveProfileId((current) => (current && profs.some((p) => p.id === current) ? current : (profs[0]?.id ?? null)));
@@ -42,7 +47,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const completeSignIn = useCallback(
     async (s: Session) => {
-      await load(s.userId);
+      await load(s);
       setPendingSignIn(null);
       setSession(s); // set last, so the gate sees the loaded account in the same render
     },
@@ -50,7 +55,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refresh = useCallback(async () => {
-    if (session) await load(session.userId);
+    if (session) await load(session);
   }, [session, load]);
 
   const signOut = useCallback(async () => {
@@ -59,6 +64,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setAccount(null);
     setProfiles([]);
     setActiveProfileId(null);
+    setPendingInvite(null);
   }, []);
 
   const value = useMemo<SessionContextValue>(
@@ -68,6 +74,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       account,
       profiles,
       activeProfile: profiles.find((p) => p.id === activeProfileId) ?? null,
+      pendingInvite,
       pendingSignIn,
       setPendingSignIn,
       completeSignIn,
@@ -75,7 +82,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setActiveProfileId,
       signOut,
     }),
-    [session, account, profiles, activeProfileId, pendingSignIn, completeSignIn, refresh, signOut],
+    [session, account, profiles, activeProfileId, pendingInvite, pendingSignIn, completeSignIn, refresh, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

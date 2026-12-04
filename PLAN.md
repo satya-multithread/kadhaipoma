@@ -737,6 +737,20 @@ From the founder's second test:
 - **Common room** placeholder tab: the closed, temporary group chat between the two families after an interest
   is accepted, separate from the bride–groom one-to-one chat. Built in Phase 3.
 
+### Phase 1d: Invite family or a well-wisher by phone/email (mock) — ✅ done 2026-12-04
+Founder's request, ahead of Phase 2's invite codes:
+- Profile tab → **Invite family or a well-wisher** (`app/family/invite.tsx`): enter their mobile number or email;
+  pending invites can be cancelled. Anyone on the profile can invite.
+- When that person signs in with the same number/email, they skip the bride/groom onboarding and see a short
+  **Join** screen (`app/(onboarding)/join.tsx`): their name, who they are to the bride/groom (father, mother,
+  brother, sister, grandparent, uncle/aunt, cousin, friend/well-wisher) and **a few lines about the bride/groom**.
+  They join as `family_guardian` on that profile.
+- Those lines show on the bride/groom's profile as **"What the family says"**, to other families too.
+- Mock: no SMS/email is sent. Phase 5: an Edge Function sends the invite (SMS needs the provider/DLT set-up) and
+  an `accept_family_invite` RPC creates the account and link. New columns on `family_links`:
+  `relationship_label`, `about`; new table `family_invites`.
+- Open question for the founder: a friend/well-wisher currently gets the same rights as family (edit, shortlist).
+
 ### Phase 2: Complete biodata + photos + optional family linking (mock)
 - `preferences` (the 4 quick ones), `photos`, `review` with zod validation.
 - "Complete your profile" meter on Me, and `edit/[section]` for the optional sections in §1b (family, career

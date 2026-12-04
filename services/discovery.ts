@@ -1,5 +1,6 @@
 import type {
   AgeBand,
+  FamilyWord,
   MatchFilters,
   MatchProfile,
   Profile,
@@ -149,7 +150,18 @@ function toMatch(viewer: Profile, p: PoolProfile): MatchProfile {
   if (viewer.city && p.city === viewer.city) reasons.push(`Also in ${p.city}`);
   if (viewer.diet && p.diet === viewer.diet) reasons.push(viewer.diet === 'vegetarian' ? 'Both vegetarian' : 'Same food preference');
 
-  return { ...p, horoscopeMatch: porutham, reasons };
+  return { ...p, horoscopeMatch: porutham, reasons, familyWords: familyWordsFor(p.id) };
+}
+
+/** Words from the family and well-wishers linked to a seed persona's profile. */
+function familyWordsFor(profileId: string): FamilyWord[] {
+  return db.familyLinks
+    .filter((l) => l.profileId === profileId && l.status === 'active' && l.about)
+    .map((l) => ({
+      by: db.accounts.get(l.guardianUserId)?.fullName ?? 'Family',
+      relationshipLabel: l.relationshipLabel ?? l.relationship,
+      text: l.about ?? '',
+    }));
 }
 
 function passes(m: MatchProfile, f: MatchFilters) {

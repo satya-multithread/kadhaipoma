@@ -128,17 +128,21 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      <Card style={{ gap: space(2), borderColor: colors.accent }}>
+      <Card style={{ gap: space(3), borderColor: colors.accent }}>
         <Text style={styles.h2}>👪 Family on the app</Text>
         {family.length === 0 ? (
-          <Text style={styles.muted}>No family members linked yet. Inviting family comes in the next update.</Text>
+          <Text style={styles.muted}>No family members or well-wishers linked yet.</Text>
         ) : (
           family.map((f) => (
-            <Text key={f.id} style={styles.body}>
-              {f.guardianName} · {f.relationship}
-            </Text>
+            <View key={f.id} style={{ gap: space(1) }}>
+              <Text style={[styles.body, { fontWeight: '700' }]}>
+                {f.guardianName} · {f.relationshipLabel ?? f.relationship}
+              </Text>
+              {f.about ? <Text style={[styles.muted, { fontStyle: 'italic' }]}>“{f.about}”</Text> : null}
+            </View>
           ))
         )}
+        <Button title="Invite family or a well-wisher" variant="secondary" onPress={() => router.push('/family/invite')} />
       </Card>
 
       <Button title="Sign out" variant="secondary" onPress={signOut} />

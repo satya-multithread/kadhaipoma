@@ -24,6 +24,7 @@ export default function OnboardingLayout() {
         headerRight: signOutButton,
       }}
     >
+      <Stack.Screen name="join" options={{ title: 'Join the family' }} />
       <Stack.Screen name="basics" options={{ title: 'Create profile' }} />
       <Stack.Screen name="birth" options={{ title: 'Birth details' }} />
       <Stack.Screen name="horoscope" options={{ title: 'Horoscope' }} />

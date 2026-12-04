@@ -61,6 +61,7 @@ function Gate() {
         <Stack.Screen name="profile/[id]" options={{ title: 'Profile' }} />
         <Stack.Screen name="scan" options={{ title: 'Scan invitation' }} />
         <Stack.Screen name="edit-profile" options={{ title: 'Edit details' }} />
+        <Stack.Screen name="family/invite" options={{ title: 'Invite family' }} />
         <Stack.Screen name="interest/[profileId]" options={{ title: 'Send interest', presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
