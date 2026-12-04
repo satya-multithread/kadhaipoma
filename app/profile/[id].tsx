@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 import { MatchAvatar } from '@/components/MatchCard';
@@ -29,9 +29,10 @@ export default function MatchProfileScreen() {
   const { activeProfile: viewer } = useSession();
   const [match, setMatch] = useState<MatchProfile | null | undefined>(undefined);
   const list = useShortlist();
-  const [busy, setBusy] = useState<'star' | 'send' | null>(null);
+  const router = useRouter();
+  const [busy, setBusy] = useState<'star' | null>(null);
 
-  async function run(kind: 'star' | 'send', fn: () => Promise<void>) {
+  async function run(kind: 'star', fn: () => Promise<void>) {
     setBusy(kind);
     try {
       await fn();
@@ -128,7 +129,10 @@ export default function MatchProfileScreen() {
             <Text style={styles.muted}>Waiting for {m.name.split(' ')[0]}’s family to respond.</Text>
           </Card>
         ) : list.decide?.allowed ? (
-          <Button title="💌  Send interest" onPress={() => run('send', () => list.sendInterest(m.id))} loading={busy === 'send'} />
+          <Button
+            title="💌  Send interest"
+            onPress={() => router.push({ pathname: '/interest/[profileId]', params: { profileId: m.id } })}
+          />
         ) : list.decide ? (
           <Text style={[styles.muted, { textAlign: 'center' }]}>{list.decide.reason}</Text>
         ) : null}

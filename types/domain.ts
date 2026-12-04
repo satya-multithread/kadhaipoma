@@ -220,7 +220,18 @@ export interface SentInterest {
   /** The account that pressed "Send interest". */
   sentBy: string;
   status: 'pending' | 'accepted' | 'declined';
+  /** Why they're interested, picked from INTEREST_REASONS. Shown to the other family. */
+  reason: string;
+  /** An optional line in their own words. */
+  note?: string;
   createdAt: string;
+}
+
+/** How many interests a profile may still send this week (spam limit). */
+export interface InterestQuota {
+  limit: number;
+  used: number;
+  remaining: number;
 }
 
 /** Whether the signed-in user may send interests for a profile, and if not, why. */

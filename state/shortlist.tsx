@@ -3,7 +3,7 @@ import { sendInterest as sendInterestService, listSentInterests } from '@/servic
 import { canDecideFor } from '@/services/permissions';
 import { getFamilyLinks } from '@/services/profiles';
 import { listShortlist, toggleShortlist as toggleShortlistService } from '@/services/shortlists';
-import type { DecideRight } from '@/types/domain';
+import type { DecideRight, SentInterest } from '@/types/domain';
 import { useSession } from './session';
 
 /**
@@ -14,13 +14,15 @@ interface ShortlistContextValue {
   shortlisted: string[];
   /** Match ids this profile has sent an interest to. */
   sentTo: string[];
+  /** The interests themselves, with the reason given. */
+  sent: SentInterest[];
   /** Whether this user may send interests for the active profile (null while loading). */
   decide: DecideRight | null;
   isShortlisted: (matchId: string) => boolean;
   hasSent: (matchId: string) => boolean;
   toggleShortlist: (matchId: string) => Promise<void>;
-  /** Sends an interest and adds the profile to the shortlist. */
-  sendInterest: (matchId: string) => Promise<void>;
+  /** Sends an interest (with its reason) and adds the profile to the shortlist. */
+  sendInterest: (matchId: string, reason: string, note?: string) => Promise<void>;
 }
 
 const ShortlistContext = createContext<ShortlistContextValue | null>(null);
@@ -30,20 +32,21 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   const userId = session?.userId ?? null;
   const profileId = activeProfile?.id ?? null;
   const [shortlisted, setShortlisted] = useState<string[]>([]);
-  const [sentTo, setSentTo] = useState<string[]>([]);
+  const [sent, setSent] = useState<SentInterest[]>([]);
+  const sentTo = useMemo(() => sent.map((i) => i.toProfileId), [sent]);
   const [decide, setDecide] = useState<DecideRight | null>(null);
 
   useEffect(() => {
     setShortlisted([]);
-    setSentTo([]);
+    setSent([]);
     setDecide(null);
     if (!userId || !activeProfile) return;
     let live = true;
     Promise.all([listShortlist(activeProfile.id), listSentInterests(activeProfile.id), getFamilyLinks(activeProfile.id)]).then(
-      ([list, sent, links]) => {
+      ([list, sentList, links]) => {
         if (!live) return;
         setShortlisted(list);
-        setSentTo(sent.map((i) => i.toProfileId));
+        setSent(sentList);
         setDecide(canDecideFor(userId, { profile: activeProfile, links }));
       },
     );
@@ -61,10 +64,10 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   );
 
   const sendInterest = useCallback(
-    async (matchId: string) => {
+    async (matchId: string, reason: string, note?: string) => {
       if (!userId || !profileId) return;
-      await sendInterestService(userId, profileId, matchId);
-      setSentTo((s) => (s.includes(matchId) ? s : [...s, matchId]));
+      const interest = await sendInterestService(userId, profileId, matchId, { reason, note });
+      setSent((s) => (s.some((i) => i.id === interest.id) ? s : [...s, interest]));
       if (!shortlisted.includes(matchId)) setShortlisted(await toggleShortlistService(userId, profileId, matchId));
     },
     [userId, profileId, shortlisted],
@@ -74,13 +77,14 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
     () => ({
       shortlisted,
       sentTo,
+      sent,
       decide,
       isShortlisted: (id) => shortlisted.includes(id),
       hasSent: (id) => sentTo.includes(id),
       toggleShortlist,
       sendInterest,
     }),
-    [shortlisted, sentTo, decide, toggleShortlist, sendInterest],
+    [shortlisted, sentTo, sent, decide, toggleShortlist, sendInterest],
   );
 
   return <ShortlistContext.Provider value={value}>{children}</ShortlistContext.Provider>;

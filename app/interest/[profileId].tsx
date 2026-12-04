@@ -1,0 +1,147 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ChoiceChips } from '@/components/ChoiceChips';
+import { MatchAvatar } from '@/components/MatchCard';
+import { Button, Card, styles } from '@/components/ui';
+import { colors, radius, space } from '@/constants/theme';
+import { getMatch } from '@/services/discovery';
+import { INTEREST_REASONS, NOTE_MAX, getInterestQuota } from '@/services/matches';
+import { useSession } from '@/state/session';
+import { useShortlist } from '@/state/shortlist';
+import type { InterestQuota, MatchProfile } from '@/types/domain';
+
+/**
+ * Sending an interest is never one tap. Two things first:
+ *   1. the weekly limit (20 a week), which the sender must acknowledge;
+ *   2. why they're interested, which the other family sees, so they know why to accept or decline.
+ */
+export default function SendInterestScreen() {
+  const { profileId } = useLocalSearchParams<{ profileId: string }>();
+  const router = useRouter();
+  const { activeProfile: viewer } = useSession();
+  const list = useShortlist();
+  const [match, setMatch] = useState<MatchProfile | null | undefined>(undefined);
+  const [quota, setQuota] = useState<InterestQuota | null>(null);
+  const [reason, setReason] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [understood, setUnderstood] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    if (!viewer || !profileId) return;
+    getMatch(viewer, profileId).then(setMatch);
+    getInterestQuota(viewer.id).then(setQuota);
+  }, [viewer, profileId]);
+
+  if (match === undefined || quota === null) {
+    return <ActivityIndicator color={colors.primary} style={{ marginTop: space(10) }} />;
+  }
+  if (match === null) return <Text style={[styles.muted, { padding: space(5) }]}>This profile isn’t available.</Text>;
+
+  const m = match;
+  const first = m.name.split(' ')[0];
+  const outOfQuota = quota.remaining <= 0;
+  const ready = !!reason && understood && !outOfQuota && note.trim().length <= NOTE_MAX;
+
+  if (list.decide && !list.decide.allowed) {
+    return <Text style={[styles.body, { padding: space(5) }]}>{list.decide.reason}</Text>;
+  }
+
+  async function send() {
+    if (!reason) return;
+    setSending(true);
+    try {
+      await list.sendInterest(m.id, reason, note.trim() || undefined);
+      router.back();
+    } catch (e) {
+      Alert.alert('Couldn’t send', e instanceof Error ? e.message : String(e));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }} keyboardShouldPersistTaps="handled">
+      <Stack.Screen options={{ title: 'Send interest' }} />
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+        <MatchAvatar name={m.name} hasPhoto={m.hasPhoto} size={56} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.h2}>
+            {m.name}, {m.age}
+          </Text>
+          <Text style={styles.muted}>
+            {m.profession} · {m.city}
+          </Text>
+        </View>
+      </View>
+
+      <Card style={{ gap: space(1) }}>
+        <Text style={[styles.h2, { marginBottom: space(2) }]}>1. Why are you interested?</Text>
+        <ChoiceChips
+          label={`${first}’s family will see this, so they know why to say yes.`}
+          options={INTEREST_REASONS.map((r) => ({ value: r, label: r }))}
+          selected={reason ? [reason] : []}
+          onToggle={setReason}
+        />
+        <Text style={styles.label}>Add a line in your own words (optional)</Text>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          placeholder={`e.g. We liked that ${m.gender === 'female' ? 'she is close to her' : 'he is close to his'} family`}
+          placeholderTextColor={colors.muted}
+          multiline
+          maxLength={NOTE_MAX}
+          style={[styles.input, { minHeight: 72, textAlignVertical: 'top' }]}
+        />
+        <Text style={styles.hint}>
+          {note.length}/{NOTE_MAX}
+        </Text>
+      </Card>
+
+      <Card style={{ gap: space(3), borderColor: outOfQuota ? colors.primary : colors.accent }}>
+        <Text style={styles.h2}>2. Before you send</Text>
+        {outOfQuota ? (
+          <Text style={styles.body}>
+            You’ve already sent {quota.limit} interests this week, the weekly limit. You can send more in a few days.
+          </Text>
+        ) : (
+          <>
+            <Text style={styles.body}>
+              ⚠️ Each profile can send only {quota.limit} interests a week, so every interest counts. You have{' '}
+              <Text style={{ fontWeight: '800' }}>{quota.remaining}</Text> left this week. Once sent, it can’t be taken back.
+            </Text>
+            <Pressable
+              onPress={() => setUnderstood(!understood)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: understood }}
+              style={s.check}
+            >
+              <View style={[s.box, understood && s.boxOn]}>{understood && <Text style={s.tick}>✓</Text>}</View>
+              <Text style={[styles.body, { flex: 1 }]}>I’ve read {first}’s profile and I’m sure about sending this interest.</Text>
+            </Pressable>
+          </>
+        )}
+      </Card>
+
+      <Button title={`Send interest to ${first}`} onPress={send} loading={sending} disabled={!ready} />
+      <Button title="Not now" variant="ghost" onPress={() => router.back()} />
+    </ScrollView>
+  );
+}
+
+const s = StyleSheet.create({
+  check: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
+  box: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.sm / 2,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxOn: { backgroundColor: colors.primary },
+  tick: { color: '#fff', fontWeight: '800', fontSize: 14 },
+});

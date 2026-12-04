@@ -728,6 +728,10 @@ From the founder's second test:
 - **Shortlist** (shared by everyone on the profile) and **Send interest** on every match card and profile.
   Sending follows `can_decide_for` in `services/permissions.ts`: a guardian whose candidate is on the app
   shortlists instead. The Shortlist tab lists "Interest sent" and "Shortlisted". Accept/decline stays Phase 3.
+- **Sending an interest is never one tap** (`app/interest/[profileId].tsx`): the sender picks why they're
+  interested (a short list in `services/matches.ts`, plus an optional line, shown to the other family) and ticks
+  that they've read the profile, under a warning of the **weekly limit: 20 interests per profile per 7 days**.
+  `sendInterest` enforces both; Phase 5's `send_interest` RPC must enforce them on the server too.
 - **Edit details** on the Profile tab (`app/edit-profile.tsx`): change anything from the onboarding chat except
   gender and birth details. Open to the candidate and linked guardians (§1 table).
 - **Common room** placeholder tab: the closed, temporary group chat between the two families after an interest

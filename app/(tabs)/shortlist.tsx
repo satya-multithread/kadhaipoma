@@ -13,7 +13,7 @@ import type { MatchProfile } from '@/types/domain';
 export default function ShortlistScreen() {
   const router = useRouter();
   const { activeProfile: viewer } = useSession();
-  const { shortlisted, sentTo, decide } = useShortlist();
+  const { shortlisted, sentTo, sent: sentInterests, decide } = useShortlist();
   const [profiles, setProfiles] = useState<Record<string, MatchProfile> | null>(null);
 
   const ids = [...new Set([...sentTo, ...shortlisted])];
@@ -74,9 +74,19 @@ export default function ShortlistScreen() {
             <View style={{ gap: space(3) }}>
               <Text style={styles.h2}>Interest sent ({sent.length})</Text>
               <Text style={[styles.muted, { marginTop: -space(2) }]}>Waiting for their family to respond.</Text>
-              {sent.map((m) => (
-                <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />
-              ))}
+              {sent.map((m) => {
+                const interest = sentInterests.find((i) => i.toProfileId === m.id);
+                return (
+                  <View key={m.id} style={{ gap: space(1.5) }}>
+                    <LiveMatchCard match={m} onPress={() => openMatch(m.id)} />
+                    {interest && (
+                      <Text style={[styles.muted, { fontSize: 13, paddingHorizontal: space(2) }]}>
+                        Your reason: “{interest.reason}”{interest.note ? ` · ${interest.note}` : ''}
+                      </Text>
+                    )}
+                  </View>
+                );
+              })}
             </View>
           )}
           {saved.length > 0 && (

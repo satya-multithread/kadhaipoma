@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, space } from '@/constants/theme';
 import { formatHeight } from '@/services/onboardingScript';
+import { useRouter } from 'expo-router';
 import { useShortlist } from '@/state/shortlist';
 import type { MatchProfile } from '@/types/domain';
 import { Card, Pill, styles } from './ui';
@@ -40,7 +41,8 @@ interface MatchCardProps {
   /** False when this user can't send interests for the profile (e.g. a guardian when the candidate is on the app). */
   canSend: boolean;
   onToggleShortlist: () => Promise<void>;
-  onSendInterest: () => Promise<void>;
+  /** Opens the send-interest step (reason + weekly-limit check); never sends on one tap. */
+  onSendInterest: () => void;
 }
 
 export function MatchCard({
@@ -52,8 +54,8 @@ export function MatchCard({
   onToggleShortlist,
   onSendInterest,
 }: MatchCardProps) {
-  const [busy, setBusy] = useState<'star' | 'send' | null>(null);
-  async function run(kind: 'star' | 'send', fn: () => Promise<void>) {
+  const [busy, setBusy] = useState<'star' | null>(null);
+  async function run(kind: 'star', fn: () => Promise<void>) {
     setBusy(kind);
     try {
       await fn();
@@ -122,16 +124,12 @@ export function MatchCard({
           </View>
         ) : canSend ? (
           <Pressable
-            onPress={() => run('send', onSendInterest)}
+            onPress={onSendInterest}
             accessibilityRole="button"
             accessibilityLabel={`Send interest to ${m.name}`}
             style={[s.action, s.send]}
           >
-            {busy === 'send' ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Text style={[s.actionText, { color: '#fff' }]}>💌 Send interest</Text>
-            )}
+            <Text style={[s.actionText, { color: '#fff' }]}>💌 Send interest</Text>
           </Pressable>
         ) : null}
       </View>
@@ -147,6 +145,7 @@ interface LiveMatchCardProps {
 /** A match card wired to the shared shortlist and interests of the profile the user is acting for. */
 export function LiveMatchCard({ match, onPress }: LiveMatchCardProps) {
   const list = useShortlist();
+  const router = useRouter();
   return (
     <MatchCard
       match={match}
@@ -155,7 +154,7 @@ export function LiveMatchCard({ match, onPress }: LiveMatchCardProps) {
       interestSent={list.hasSent(match.id)}
       canSend={list.decide?.allowed ?? false}
       onToggleShortlist={() => list.toggleShortlist(match.id)}
-      onSendInterest={() => list.sendInterest(match.id)}
+      onSendInterest={() => router.push({ pathname: '/interest/[profileId]', params: { profileId: match.id } })}
     />
   );
 }
