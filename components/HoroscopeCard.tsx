@@ -1,0 +1,36 @@
+import React from 'react';
+import { Text, View } from 'react-native';
+import { colors, space } from '@/constants/theme';
+import type { Horoscope } from '@/types/domain';
+import { Card, Pill, styles } from './ui';
+
+export function HoroscopeCard({ horoscope: h }: { horoscope: Horoscope }) {
+  return (
+    <View style={{ gap: space(2) }}>
+      <Card style={{ gap: space(3) }}>
+        <Row label="Rasi (moon sign)" value={h.rasi} />
+        <Row label="Nakshatram" value={`${h.nakshatra}, pada ${h.pada}`} />
+        <Row label="Lagnam" value={h.lagna} />
+        {h.doshas.length > 0 && <View style={{ height: 1, backgroundColor: colors.border }} />}
+        {h.doshas.map((d) => (
+          <View key={d.name} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={styles.body}>{d.name}</Text>
+            <Pill text={d.present ? 'Present' : 'None'} tone={d.present ? 'gold' : 'green'} />
+          </View>
+        ))}
+      </Card>
+      {h.source === 'mock' && (
+        <Text style={[styles.muted, { fontSize: 12 }]}>Demo values — the real astrology API isn’t connected yet.</Text>
+      )}
+    </View>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space(3) }}>
+      <Text style={styles.muted}>{label}</Text>
+      <Text style={[styles.body, { fontWeight: '700', flexShrink: 1, textAlign: 'right' }]}>{value}</Text>
+    </View>
+  );
+}

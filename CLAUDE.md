@@ -1,0 +1,69 @@
+# Kadhaipoma — rules for Claude
+
+Family-led matrimony / serious-dating app: a standard matrimony platform, run by the bride/groom and/or their
+family, plus one unique feature — scanning wedding invitations to meet singles and their families attending the
+same wedding. Expo (SDK 58), Expo Router, TypeScript, Supabase.
+Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder's product idea) before feature work.
+`AGENTS.md` (Expo's generic guidance) also applies, except where this file says otherwise.
+
+## Package management
+- ALWAYS install with `npx expo install <package>` — never `npm install <pkg>`, `yarn add` or `pnpm add`.
+  This keeps native dependencies matched to the Expo SDK. (Plain `npm install` with no package name, to restore
+  `node_modules` from the lockfile, is fine.)
+- After adding a package with native code, Expo Go may not be enough: note that a development build is needed.
+
+## Navigation
+- Expo Router, file-based routes in **`app/` at the project root** (this overrides AGENTS.md's `src/app`).
+- Never keep a `src/app/` folder alongside `app/`: Expo Router uses `src/app` first if it exists.
+- Clear route groups: `(auth)` for signed-out screens, `(onboarding)` for role choice (via the bot), birth
+  details, biodata and optional family linking, `(tabs)` for the signed-in app. The root `app/_layout.tsx` is the
+  only place that decides which group a user may see (session + role + onboarding state).
+- Only route files go in `app/`. Components, hooks, services and types live outside it.
+
+## Roles & access rules
+- Two roles: **`candidate`** (the bride/groom) and **`family_guardian`** (parent, sibling or relative).
+  Every user flow must respect them.
+- **Linking is optional.** A guardian can run a profile without the candidate ever joining, and a candidate can use
+  the app without any family. Never make a flow depend on both being present.
+- **Who decides** (`can_decide_for`): if the candidate is on the app, only the candidate sends interests and
+  accepts/declines — guardians browse, shortlist and recommend with a private note. If the candidate isn't on
+  the app, the linked guardians decide.
+- Chats per accepted match: a **family group chat** (both sides' candidates + linked guardians) and a private
+  **one-to-one chat** between bride and groom when both are on the app.
+- The invitation-scan → event feature is the product's differentiator. Treat it as core, not an add-on. Guardians
+  can scan invitations and add events for the profile they manage.
+- **Events in v1 are real, in-person weddings only** (anyone's: family, friend, colleague…). Printed or digital
+  invitations are both fine; online-only events are refused. Don't add other event types until the user asks
+  (they plan to, from launch feedback).
+- Never remove a core piece (family roles, events) because of a passing remark — ask the user first.
+- Access rules live in one place on the client (`services/permissions.ts`) and are **enforced by Supabase Row
+  Level Security** on the server. The UI hiding a button is never the security boundary.
+- Privacy defaults are on:
+  - photos stay blurred and contact details stay hidden until an interest is accepted;
+  - at an event, a user is visible only to other attendees of that same event, and only after turning
+    visibility on for that event (default off);
+  - invitation images are never shown to other users.
+- **Profile fields:** only ask what a family would openly discuss. Don't add questions people would answer
+  falsely in front of their parents (e.g. smoking, drinking). Keep onboarding to the essentials in PLAN.md §1b.
+- **Photos are optional** for a profile, but the **sender** of an interest from an event must have one (so the
+  other family can recognise them at the venue). Accepting never needs a photo. Enforce it in the RPC, not just
+  the UI.
+
+## Code style
+- Functional React components only. Strict TypeScript: explicit `interface`s for props and data, no `any`.
+- Folders: UI components in `components/`, all Supabase queries in `services/` (screens never call `supabase`
+  directly), shared types in `types/`.
+- Each service exposes the same function signatures in mock mode and Supabase mode, so screens don't change when
+  the backend is wired up.
+- Secrets: only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` may go in the app. Never put the
+  service-role key or any third-party API key (SMS, astrology, OCR/LLM, Maps server key) in the client.
+- Database changes go in `supabase/migrations/*.sql`, never as ad-hoc edits in the dashboard.
+
+## Reminders to raise (don't wait to be asked)
+- **SMS login:** development uses email OTP. When starting PLAN.md Phase 5, remind the user to pick an SMS
+  provider and start its registration (e.g. DLT in India). When Phase 5 is done, and before any real families are
+  invited to test, prompt them to switch phone OTP on as the default sign-in.
+
+## Verification
+- ALWAYS run `npx tsc --noEmit` after creating or modifying files, and fix every error before saying the work is done.
+- Also run `npx expo lint` when it's set up, and walk through the changed flow in the app when UI changes.

@@ -1,0 +1,154 @@
+import type {
+  Account,
+  BirthDetails,
+  FamilyLink,
+  Horoscope,
+  InterestCategory,
+  InterestTag,
+  Profile,
+} from '@/types/domain';
+
+/**
+ * In-memory stand-in for the Supabase database, used until Phase 5.
+ * It resets on every app reload. Services are the only code that touches it.
+ *
+ * Seed personas (used in every phase's walkthrough, see PLAN.md §5):
+ *   - Meena: bride who runs her own profile, with her mother Lakshmi linked as guardian
+ *   - Karthik: groom on the app himself, no family linked
+ *   - Ramesh: runs his daughter Divya's profile alone; Divya isn't on the app
+ * Sign in as any of them with their email below and code 123456.
+ */
+
+export const MOCK_OTP = '123456';
+
+export interface MockDb {
+  /** Sign-in identifier (email or +91 phone) → auth user id. */
+  identities: Map<string, string>;
+  accounts: Map<string, Account>;
+  profiles: Map<string, Profile>;
+  familyLinks: FamilyLink[];
+  birthDetails: Map<string, BirthDetails>; // by profile id
+  horoscopes: Map<string, Horoscope>; // by profile id
+  interestTags: InterestTag[];
+  profileInterests: Map<string, number[]>; // profile id → tag ids
+}
+
+let counter = 0;
+export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
+const now = () => new Date().toISOString();
+
+// ───────────── Interest catalogue ─────────────
+
+const tag = (category: InterestCategory, label: string, languages: string[] = []) => ({ category, label, languages });
+
+const CATALOGUE = [
+  tag('music_director', 'Ilaiyaraaja', ['Tamil', 'Telugu', 'Malayalam', 'Kannada']),
+  tag('music_director', 'A.R. Rahman', ['Tamil', 'Hindi', 'Telugu']),
+  tag('music_director', 'Anirudh Ravichander', ['Tamil', 'Telugu']),
+  tag('music_director', 'Yuvan Shankar Raja', ['Tamil']),
+  tag('music_director', 'Harris Jayaraj', ['Tamil', 'Telugu']),
+  tag('music_director', 'Santhosh Narayanan', ['Tamil']),
+  tag('music_director', 'G.V. Prakash Kumar', ['Tamil']),
+  tag('music_director', 'D. Imman', ['Tamil']),
+  tag('music_director', 'Devi Sri Prasad', ['Telugu', 'Tamil']),
+  tag('music_director', 'Thaman S', ['Telugu']),
+  tag('music_director', 'M.M. Keeravani', ['Telugu']),
+  tag('music_director', 'Mani Sharma', ['Telugu']),
+  tag('music_director', 'Vidyasagar', ['Malayalam', 'Tamil', 'Telugu']),
+  tag('music_director', 'M. Jayachandran', ['Malayalam']),
+  tag('music_director', 'Sushin Shyam', ['Malayalam']),
+  tag('music_director', 'Arjun Janya', ['Kannada']),
+  tag('music_director', 'V. Harikrishna', ['Kannada']),
+  tag('music_director', 'Pritam', ['Hindi']),
+  tag('music_director', 'Shankar–Ehsaan–Loy', ['Hindi']),
+  tag('music_director', 'Vishal–Shekhar', ['Hindi']),
+  tag('music_director', 'Amit Trivedi', ['Hindi']),
+  tag('music_director', 'R.D. Burman', ['Hindi']),
+  ...['Film songs', 'Melodies', 'Carnatic', 'Hindustani', 'Devotional', 'Folk', 'Western pop', 'Rock', 'Indie', 'Instrumental'].map(
+    (l) => tag('music_type', l),
+  ),
+  ...['Family drama', 'Romance', 'Comedy', 'Action', 'Thriller', 'Horror', 'Sci-fi', 'Historical', 'Documentaries', 'Animation'].map(
+    (l) => tag('movie_type', l),
+  ),
+  ...[
+    'Reading', 'Travel', 'Cooking', 'Photography', 'Cricket', 'Fitness & yoga', 'Gardening', 'Dance',
+    'Singing', 'Playing an instrument', 'Art & craft', 'Volunteering', 'Gaming', 'Temple visits',
+  ].map((l) => tag('hobby', l)),
+];
+
+// ───────────── Seed ─────────────
+
+function seed(): MockDb {
+  const db: MockDb = {
+    identities: new Map(),
+    accounts: new Map(),
+    profiles: new Map(),
+    familyLinks: [],
+    birthDetails: new Map(),
+    horoscopes: new Map(),
+    interestTags: CATALOGUE.map((t, i) => ({ id: i + 1, approved: true, ...t })),
+    profileInterests: new Map(),
+  };
+  const tagIds = (...labels: string[]) =>
+    labels.map((l) => db.interestTags.find((t) => t.label === l)?.id).filter((x): x is number => x != null);
+
+  const addAccount = (id: string, email: string, role: Account['role'], fullName: string) => {
+    db.identities.set(email, id);
+    db.accounts.set(id, { id, role, fullName, onboardingStep: 'done', createdAt: now() });
+  };
+
+  addAccount('u-meena', 'meena@demo.app', 'candidate', 'Meena Sundaram');
+  addAccount('u-lakshmi', 'lakshmi@demo.app', 'family_guardian', 'Lakshmi Sundaram');
+  addAccount('u-karthik', 'karthik@demo.app', 'candidate', 'Karthik Subramanian');
+  addAccount('u-ramesh', 'ramesh@demo.app', 'family_guardian', 'Ramesh Krishnan');
+
+  const base = { status: 'active' as const, blurPhotos: true, createdAt: now() };
+  db.profiles.set('p-meena', {
+    ...base, id: 'p-meena', candidateUserId: 'u-meena', createdBy: 'u-meena',
+    fullName: 'Meena Sundaram', gender: 'female', maritalStatus: 'never_married', dateOfBirth: '1998-04-14',
+    heightCm: 160, city: 'Chennai', religion: 'Hindu', community: 'Mudaliar', motherTongue: 'Tamil',
+    languagesKnown: ['Tamil', 'English', 'Hindi'], diet: 'vegetarian', education: 'M.Arch',
+    profession: 'Architect', employmentType: 'private', employer: 'Studio Lotus', workCity: 'Chennai',
+  });
+  db.profiles.set('p-karthik', {
+    ...base, id: 'p-karthik', candidateUserId: 'u-karthik', createdBy: 'u-karthik',
+    fullName: 'Karthik Subramanian', gender: 'male', maritalStatus: 'never_married', dateOfBirth: '1995-09-02',
+    heightCm: 175, city: 'Bengaluru', religion: 'Hindu', motherTongue: 'Tamil',
+    languagesKnown: ['Tamil', 'English', 'Kannada'], diet: 'vegetarian', education: 'B.E. Computer Science',
+    profession: 'Product manager', employmentType: 'private', employer: 'Flipkart', workCity: 'Bengaluru',
+  });
+  db.profiles.set('p-divya', {
+    ...base, id: 'p-divya', candidateUserId: null, createdBy: 'u-ramesh',
+    fullName: 'Divya Ramesh', gender: 'female', maritalStatus: 'never_married', dateOfBirth: '1997-01-21',
+    heightCm: 158, city: 'Coimbatore', religion: 'Hindu', community: 'Gounder', motherTongue: 'Tamil',
+    languagesKnown: ['Tamil', 'English'], diet: 'non_vegetarian', education: 'MBBS',
+    profession: 'Doctor', employmentType: 'government', employer: 'Coimbatore Medical College Hospital',
+    workCity: 'Coimbatore',
+  });
+
+  db.familyLinks.push(
+    { id: 'fl-lakshmi', profileId: 'p-meena', guardianUserId: 'u-lakshmi', relationship: 'mother', status: 'active' },
+    { id: 'fl-ramesh', profileId: 'p-divya', guardianUserId: 'u-ramesh', relationship: 'father', status: 'active' },
+  );
+
+  const scope: Horoscope = { rasi: 'Rishabam', nakshatra: 'Rohini', pada: 2, lagna: 'Simmam', doshas: [], source: 'mock' };
+  db.horoscopes.set('p-meena', scope);
+  db.horoscopes.set('p-karthik', { ...scope, rasi: 'Kadagam', nakshatra: 'Pushya', lagna: 'Thulam' });
+  db.horoscopes.set('p-divya', { ...scope, rasi: 'Meenam', nakshatra: 'Revati', lagna: 'Mesham' });
+
+  db.profileInterests.set('p-meena', tagIds('Ilaiyaraaja', 'A.R. Rahman', 'Melodies', 'Carnatic', 'Family drama', 'Romance', 'Reading', 'Travel'));
+  db.profileInterests.set('p-karthik', tagIds('Ilaiyaraaja', 'Anirudh Ravichander', 'Film songs', 'Thriller', 'Comedy', 'Cricket', 'Travel', 'Photography'));
+  db.profileInterests.set('p-divya', tagIds('A.R. Rahman', 'Devotional', 'Family drama', 'Cooking', 'Temple visits'));
+
+  return db;
+}
+
+export const db: MockDb = seed();
+
+/** Demo sign-ins shown on the sign-in screen in mock mode. */
+export const DEMO_ACCOUNTS = [
+  { email: 'meena@demo.app', label: 'Meena (bride, own profile)' },
+  { email: 'lakshmi@demo.app', label: 'Lakshmi (Meena’s mother)' },
+  { email: 'karthik@demo.app', label: 'Karthik (groom, no family linked)' },
+  { email: 'ramesh@demo.app', label: 'Ramesh (runs daughter Divya’s profile)' },
+];

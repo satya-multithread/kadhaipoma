@@ -1,0 +1,161 @@
+/**
+ * App-level types. They mirror the Supabase schema in PLAN.md §3 (camelCase here, snake_case in SQL).
+ * When Phase 5 generates `types/database.ts`, services map database rows to these.
+ */
+
+// ───────────── Accounts & roles ─────────────
+
+export type Role = 'candidate' | 'family_guardian';
+
+/** A guardian's relationship to the bride/groom. */
+export type Relationship = 'father' | 'mother' | 'sibling' | 'relative' | 'other';
+
+/** Answer to the bot's first question, "Who is this profile for?" */
+export type ProfileFor = 'self' | 'son' | 'daughter' | 'brother' | 'sister' | 'relative';
+
+/** Where the account is in onboarding. The root gate routes on this. */
+export type OnboardingStep = 'basics' | 'birth' | 'interests' | 'done';
+
+export interface Account {
+  id: string; // = auth user id
+  role: Role;
+  fullName: string;
+  onboardingStep: OnboardingStep;
+  createdAt: string;
+}
+
+export interface Session {
+  userId: string;
+  /** The phone number or email used to sign in. */
+  identifier: string;
+}
+
+export type SignInMethod = 'phone' | 'email';
+
+// ───────────── Profiles (bride/groom biodata) ─────────────
+
+export type Gender = 'female' | 'male';
+export type MaritalStatus = 'never_married' | 'divorced' | 'widowed' | 'awaiting_divorce';
+export type Diet = 'vegetarian' | 'eggetarian' | 'non_vegetarian' | 'vegan';
+export type EmploymentType = 'private' | 'government' | 'business' | 'self_employed' | 'not_working';
+export type ProfileStatus = 'draft' | 'active' | 'paused' | 'hidden';
+
+export interface Profile {
+  id: string;
+  /** null = the bride/groom isn't on the app (a guardian runs the profile). */
+  candidateUserId: string | null;
+  createdBy: string;
+  status: ProfileStatus;
+  // basics
+  fullName: string;
+  gender: Gender;
+  maritalStatus: MaritalStatus;
+  /** YYYY-MM-DD. Set at the birth-details step; required before publishing. */
+  dateOfBirth: string | null;
+  heightCm?: number;
+  city?: string;
+  // background & languages
+  religion?: string;
+  community?: string;
+  motherTongue?: string;
+  languagesKnown: string[];
+  diet?: Diet;
+  // education & work
+  education?: string;
+  profession?: string;
+  employmentType?: EmploymentType;
+  employer?: string;
+  workCity?: string;
+  // privacy
+  blurPhotos: boolean;
+  createdAt: string;
+}
+
+export interface FamilyLink {
+  id: string;
+  profileId: string;
+  guardianUserId: string;
+  relationship: Relationship;
+  status: 'active' | 'revoked';
+}
+
+/** Exact birth data. Only people on the profile can read it. */
+export interface BirthDetails {
+  birthDate: string; // YYYY-MM-DD
+  birthTime: string; // HH:mm (24h)
+  birthPlace: string;
+}
+
+/** The shareable horoscope summary. */
+export interface Horoscope {
+  rasi: string; // moon sign
+  nakshatra: string;
+  pada: number;
+  lagna: string; // ascendant
+  doshas: { name: string; present: boolean }[];
+  source: 'mock' | 'api';
+}
+
+// ───────────── Interests ─────────────
+
+export type InterestCategory =
+  | 'music_director'
+  | 'music_type'
+  | 'movie_type'
+  | 'hobby'
+  | 'sport_fitness'
+  | 'food'
+  | 'travel';
+
+export interface InterestTag {
+  id: number;
+  category: InterestCategory;
+  label: string;
+  /** Film-industry languages for music directors, used to sort suggestions. */
+  languages: string[];
+  /** "Other" entries typed by users start unapproved. */
+  approved: boolean;
+}
+
+// ───────────── Wedding events (v0 prototype; reworked in Phase 4) ─────────────
+
+/** What we pull out of a scanned wedding invitation. */
+export interface InvitationExtraction {
+  brideName: string;
+  groomName: string;
+  venueName: string;
+  venueAddress: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:mm
+  confidence: number; // 0..1, overall
+}
+
+export interface WeddingEvent {
+  id: string;
+  brideName: string;
+  groomName: string;
+  venueName: string;
+  venueAddress: string;
+  date: string;
+  time: string;
+  coords: { latitude: number; longitude: number };
+  /** Whether this profile agreed to be visible to other families at this wedding. */
+  visibleToOthers: boolean;
+}
+
+/** Another eligible single attending the same wedding. */
+export interface Attendee {
+  id: string;
+  name: string;
+  age: number;
+  gender: Gender;
+  city: string;
+  profession: string;
+  community?: string;
+  comingWith: string;
+  relationToCouple: string;
+  mutualConnections: number;
+  horoscopeMatch?: number; // out of 10 poruthams
+}
+
+export type InterestStatus = 'none' | 'sent' | 'mutual';
