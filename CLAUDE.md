@@ -45,6 +45,14 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   - invitation images are never shown to other users.
 - **Profile fields:** only ask what a family would openly discuss. Don't add questions people would answer
   falsely in front of their parents (e.g. smoking, drinking). Keep onboarding to the essentials in PLAN.md §1b.
+- **Home is the matches feed**, like a standard matrimony app, with filters up front; the wedding feature shows
+  as the **Kalyana Virunthu** section (founder's name; keep it). Tabs: Matches · Shortlist · Weddings · Common
+  room · Profile.
+- **Sending an interest is never one tap:** the sender must give a reason (shown to the other side) and confirm,
+  and a profile may send at most **20 interests per 7 days**. Enforce both in the service/RPC, not just the UI.
+  Shortlisting stays one tap.
+- **Invited family/well-wishers** join with only name, relationship and a short paragraph about the bride/groom
+  (`services/family.ts`). Don't make them go through the candidate onboarding.
 - **Photos are optional** for a profile, but the **sender** of an interest from an event must have one (so the
   other family can recognise them at the venue). Accepting never needs a photo. Enforce it in the RPC, not just
   the UI.

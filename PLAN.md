@@ -889,4 +889,20 @@ real and in person.
 - ✅ **Login:** email OTP during development; Claude prompts at the start of Phase 5 to begin SMS-provider setup,
   and at the end of Phase 5 to switch phone OTP on before real families test.
 
-**Nothing left to confirm. Ready to start Phase 1 on your go-ahead.**
+**Confirmed (2026-12-04, from the founder's first tests):**
+- ✅ **Matches first:** after onboarding people land on a standard matches feed with filters up front (age,
+  community, location, star/rasi, horoscope match). The wedding twist comes second, as **Kalyana Virunthu**.
+- ✅ **Tabs:** Matches · Shortlist · Weddings · Common room · Profile. Scanning lives inside Weddings.
+- ✅ **Common room** = the closed, temporary group chat between the two families after an interest is accepted;
+  separate from the bride–groom one-to-one chat. Placeholder now, built in Phase 3.
+- ✅ **Shortlist** is one tap and shared by everyone on the profile.
+- ✅ **Sending an interest is never one tap:** pick why you're interested (shown to the other family), and confirm
+  under a warning of the **limit of 20 interests per profile per week**. Enforced in the service, and later the RPC.
+- ✅ **Family invites by phone or email.** Invited people answer only name, relationship and a short paragraph
+  about the bride/groom, shown as "What the family says".
+
+**Open questions (asked 2026-12-04, not answered yet):**
+- ❓ **Who can edit the profile?** Today the bride/groom and every linked family member can (per §1). The founder
+  first asked for "an edit option for the bride or groom": should it be the bride/groom only when they're on the app?
+- ❓ **Well-wishers' rights:** a friend/well-wisher joins with the same rights as family (edit, shortlist). Should
+  they only view the profile and write their lines?
