@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { LiveMatchCard } from '@/components/MatchCard';
-import { Button, Card, styles } from '@/components/ui';
+import { TabScreen } from '@/components/TabScreen';
+import { Card, EmptyState, ScreenHeader, SectionHeader, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { getMatch } from '@/services/discovery';
 import { useSession } from '@/state/session';
@@ -45,35 +46,29 @@ export default function ShortlistScreen() {
     .filter((m): m is MatchProfile => !!m);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }}>
-      <View style={{ gap: space(1) }}>
-        <Text style={styles.h1}>Shortlist</Text>
-        <Text style={styles.muted}>Everyone in the family on this profile sees the same list.</Text>
-      </View>
+    <TabScreen>
+      <ScreenHeader title="Shortlist" subtitle="Everyone in the family on this profile sees the same list." />
 
       {decide && !decide.allowed && (
-        <Card style={{ borderColor: colors.accent }}>
-          <Text style={styles.body}>{decide.reason}</Text>
+        <Card style={{ backgroundColor: colors.accentSoft, borderColor: colors.accentSoft }}>
+          <Text style={[styles.body, { color: colors.accentInk }]}>{decide.reason}</Text>
         </Card>
       )}
 
       {profiles === null ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: space(8) }} />
       ) : ids.length === 0 ? (
-        <View style={{ alignItems: 'center', gap: space(3), paddingVertical: space(8) }}>
-          <Text style={{ fontSize: 44 }}>☆</Text>
-          <Text style={[styles.h2, { textAlign: 'center' }]}>Nothing shortlisted yet</Text>
-          <Text style={[styles.muted, { textAlign: 'center' }]}>
-            Tap “☆ Shortlist” on any match to keep them here, and send an interest when you’re ready.
-          </Text>
-          <Button title="See matches" onPress={() => router.push('/matches')} />
-        </View>
+        <EmptyState
+          icon="star-outline"
+          title="Nothing shortlisted yet"
+          text="Tap Shortlist on any match to keep them here, and send an interest when you’re ready."
+          action={{ title: 'See matches', icon: 'heart-outline', onPress: () => router.push('/matches') }}
+        />
       ) : (
         <>
           {sent.length > 0 && (
             <View style={{ gap: space(3) }}>
-              <Text style={styles.h2}>Interest sent ({sent.length})</Text>
-              <Text style={[styles.muted, { marginTop: -space(2) }]}>Waiting for their family to respond.</Text>
+              <SectionHeader title="Interest sent" detail={`${sent.length} waiting for a reply`} />
               {sent.map((m) => {
                 const interest = sentInterests.find((i) => i.toProfileId === m.id);
                 return (
@@ -91,7 +86,7 @@ export default function ShortlistScreen() {
           )}
           {saved.length > 0 && (
             <View style={{ gap: space(3) }}>
-              <Text style={styles.h2}>Shortlisted ({saved.length})</Text>
+              <SectionHeader title="Shortlisted" detail={String(saved.length)} />
               {saved.map((m) => (
                 <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />
               ))}
@@ -99,6 +94,6 @@ export default function ShortlistScreen() {
           )}
         </>
       )}
-    </ScrollView>
+    </TabScreen>
   );
 }

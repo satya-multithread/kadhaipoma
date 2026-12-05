@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import React from 'react';
 import { Pressable, Text } from 'react-native';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 import { useSession } from '@/state/session';
 
 export default function OnboardingLayout() {
@@ -17,7 +17,7 @@ export default function OnboardingLayout() {
       screenOptions={{
         headerTintColor: colors.primary,
         headerStyle: { backgroundColor: colors.bg },
-        headerTitleStyle: { color: colors.text, fontWeight: '700' },
+        headerTitleStyle: { color: colors.text, fontFamily: fonts.display, fontSize: 18 },
         contentStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
         headerBackVisible: false,

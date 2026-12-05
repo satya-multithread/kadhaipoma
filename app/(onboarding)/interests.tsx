@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FormScroll } from '@/components/FormScroll';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, Card, styles as ui } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import {
@@ -78,7 +79,13 @@ export default function InterestsScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: space(5), gap: space(4), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
+      <FormScroll
+        contentContainerStyle={{
+          padding: space(5),
+          gap: space(4),
+          paddingBottom: space(8),
+        }}
+      >
         <View>
           <Text style={ui.h2}>{forSelf || !name ? 'A little about what you enjoy' : `What does ${name} enjoy?`}</Text>
           <Text style={[ui.muted, { marginTop: space(1) }]}>
@@ -94,7 +101,13 @@ export default function InterestsScreen() {
           const count = countIn(category);
           return (
             <Card key={category} style={{ gap: space(3) }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                }}
+              >
                 <Text style={[ui.body, { fontWeight: '700' }]}>{title}</Text>
                 <Text style={[ui.muted, { fontSize: 12 }]}>
                   {count}/{MAX_PICKS_PER_CATEGORY}
@@ -128,7 +141,10 @@ export default function InterestsScreen() {
                     <Text style={s.link}>{isOpen ? 'Show fewer' : `Show all ${all.length}`}</Text>
                   </Pressable>
                 )}
-                <Pressable onPress={() => setOtherFor(otherFor === category ? null : category)} accessibilityRole="button">
+                <Pressable
+                  onPress={() => setOtherFor(otherFor === category ? null : category)}
+                  accessibilityRole="button"
+                >
                   <Text style={s.link}>+ Other</Text>
                 </Pressable>
               </View>
@@ -150,10 +166,14 @@ export default function InterestsScreen() {
           );
         })}
         {error ? <Text style={{ color: colors.primary }}>{error}</Text> : null}
-      </ScrollView>
+      </FormScroll>
 
       <View style={s.footer}>
-        <Button title={selected.size ? `Save & continue (${selected.size})` : 'Save & continue'} onPress={() => finish(true)} loading={saving} />
+        <Button
+          title={selected.size ? `Save & continue (${selected.size})` : 'Save & continue'}
+          onPress={() => finish(true)}
+          loading={saving}
+        />
         <Button title="Skip for now" variant="ghost" onPress={() => finish(false)} disabled={saving} />
       </View>
     </View>
@@ -169,9 +189,22 @@ function toggleIn<T>(set: Set<T>, v: T) {
 
 const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
-  chip: { paddingVertical: space(2), paddingHorizontal: space(3.5), borderRadius: 999, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
+  chip: {
+    paddingVertical: space(2),
+    paddingHorizontal: space(3.5),
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.text, fontWeight: '600', fontSize: 14 },
   link: { color: colors.primary, fontWeight: '600', fontSize: 14 },
-  footer: { padding: space(4), gap: space(1), borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
+  footer: {
+    padding: space(4),
+    gap: space(1),
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
 });

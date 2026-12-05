@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { FormScroll } from '@/components/FormScroll';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { Button, Card, Field, styles } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { USE_MOCKS } from '@/services/config';
@@ -50,15 +51,21 @@ export default function InviteFamilyScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={{ padding: space(4), gap: space(4) }}>
       <Text style={styles.body}>
-        Invite parents, brothers and sisters, relatives or a close well-wisher to help with {self ? 'your' : `${first}’s`}{' '}
-        match. They sign up in a minute: just their name, who they are to {self ? 'you' : first}, and a few lines about{' '}
-        {self ? 'you' : first}.
+        Invite parents, brothers and sisters, relatives or a close well-wisher to help with{' '}
+        {self ? 'your' : `${first}’s`} match. They sign up in a minute: just their name, who they are to{' '}
+        {self ? 'you' : first}, and a few lines about {self ? 'you' : first}.
       </Text>
 
       <Card>
-        <View style={{ flexDirection: 'row', gap: space(2), marginBottom: space(4) }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: space(2),
+            marginBottom: space(4),
+          }}
+        >
           {(['phone', 'email'] as const).map((m) => (
             <Pressable
               key={m}
@@ -75,7 +82,12 @@ export default function InviteFamilyScreen() {
                 borderColor: method === m ? colors.primary : colors.border,
               }}
             >
-              <Text style={{ fontWeight: '700', color: method === m ? '#fff' : colors.text }}>
+              <Text
+                style={{
+                  fontWeight: '700',
+                  color: method === m ? '#fff' : colors.text,
+                }}
+              >
                 {m === 'phone' ? 'Mobile number' : 'Email'}
               </Text>
             </Pressable>
@@ -88,12 +100,17 @@ export default function InviteFamilyScreen() {
           placeholder={method === 'phone' ? '98765 43210' : 'name@example.com'}
           keyboardType={method === 'phone' ? 'phone-pad' : 'email-address'}
           autoCapitalize="none"
-          hint={method === 'phone' ? 'Indian mobile number. We’ll send them an SMS with a link.' : 'We’ll email them a link.'}
+          hint={
+            method === 'phone'
+              ? 'Indian mobile number. We’ll send them an SMS with a link.'
+              : 'We’ll email them a link.'
+          }
         />
         <Button title="Send invite" onPress={send} loading={sending} disabled={value.trim().length < 5} />
         {sentTo && (
           <Text style={[styles.muted, { marginTop: space(3), color: colors.success }]}>
-            ✓ Invite ready for {sentTo}. When they sign in with it, they’ll join {self ? 'your' : `${first}’s`} family here.
+            ✓ Invite ready for {sentTo}. When they sign in with it, they’ll join {self ? 'your' : `${first}’s`} family
+            here.
             {USE_MOCKS ? ' (Demo: no SMS or email is actually sent.)' : ''}
           </Text>
         )}
@@ -103,7 +120,14 @@ export default function InviteFamilyScreen() {
         <View style={{ gap: space(2) }}>
           <Text style={styles.h2}>Waiting to join</Text>
           {invites.map((i) => (
-            <Card key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+            <Card
+              key={i.id}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space(3),
+              }}
+            >
               <Text style={[styles.body, { flex: 1 }]}>{shown(i)}</Text>
               <Pressable onPress={() => cancel(i.id)} accessibilityRole="button" hitSlop={8}>
                 <Text style={{ color: colors.primary, fontWeight: '700' }}>Cancel</Text>
@@ -123,7 +147,7 @@ export default function InviteFamilyScreen() {
           ))}
         </View>
       )}
-    </ScrollView>
+    </FormScroll>
   );
 }
 

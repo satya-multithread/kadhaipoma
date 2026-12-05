@@ -1,14 +1,23 @@
 import { Tabs } from 'expo-router/js-tabs';
 import React, { useEffect } from 'react';
-import { Text } from 'react-native';
-import { colors } from '@/constants/theme';
+import { Ionicons } from '@expo/vector-icons';
+import { Platform } from 'react-native';
+import type { IconName } from '@/components/ui';
+import { colors, fonts } from '@/constants/theme';
 import { listMyWeddings } from '@/services/discovery';
 import { useSession } from '@/state/session';
 import { useStore } from '@/state/store';
 
-const icon = (glyph: string) => ({ focused }: { focused: boolean }) => (
-  <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.55 }}>{glyph}</Text>
-);
+/** Outline when idle, filled when active (docs/DESIGN.md). */
+const icon =
+  (name: string) =>
+  ({ focused }: { focused: boolean }) => (
+    <Ionicons
+      name={(focused ? name : `${name}-outline`) as IconName}
+      size={23}
+      color={focused ? colors.primary : colors.faint}
+    />
+  );
 
 export default function TabsLayout() {
   const { activeProfile } = useSession();
@@ -29,18 +38,26 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.muted,
+        tabBarInactiveTintColor: colors.faint,
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+        tabBarItemStyle: { paddingHorizontal: 0 },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          ...(Platform.OS === 'web' ? { height: 64, paddingTop: 6 } : {}),
+        },
+        headerShown: false,
         headerStyle: { backgroundColor: colors.bg },
-        headerTitleStyle: { color: colors.text, fontWeight: '700' },
+        headerTitleStyle: { color: colors.text, fontFamily: fonts.display },
         headerShadowVisible: false,
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="matches" options={{ title: 'Matches', tabBarIcon: icon('💞') }} />
-      <Tabs.Screen name="shortlist" options={{ title: 'Shortlist', tabBarIcon: icon('⭐') }} />
-      <Tabs.Screen name="events" options={{ title: 'Weddings', tabBarIcon: icon('💐') }} />
-      <Tabs.Screen name="common-room" options={{ title: 'Common room', tabBarIcon: icon('🏡') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('👤') }} />
+      <Tabs.Screen name="matches" options={{ title: 'Matches', tabBarIcon: icon('heart') }} />
+      <Tabs.Screen name="shortlist" options={{ title: 'Shortlist', tabBarIcon: icon('star') }} />
+      <Tabs.Screen name="events" options={{ title: 'Weddings', tabBarIcon: icon('flower') }} />
+      <Tabs.Screen name="common-room" options={{ title: 'Common room', tabBarIcon: icon('chatbubbles') }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-circle') }} />
     </Tabs>
   );
 }

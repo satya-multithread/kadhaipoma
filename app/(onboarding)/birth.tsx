@@ -1,6 +1,7 @@
+import { FormScroll } from '@/components/FormScroll';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { Text } from 'react-native';
 import { DateTimeField } from '@/components/DateTimeField';
 import { Button, Card, Field, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
@@ -24,7 +25,11 @@ export default function BirthDetailsScreen() {
 
   async function submit() {
     if (!session || !activeProfile) return;
-    const parsed = birthDetailsSchema.safeParse({ birthDate, birthTime, birthPlace });
+    const parsed = birthDetailsSchema.safeParse({
+      birthDate,
+      birthTime,
+      birthPlace,
+    });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Please complete all three fields');
     setError(null);
     setLoading(true);
@@ -41,14 +46,20 @@ export default function BirthDetailsScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(5) }} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={{ padding: space(5) }}>
       <Text style={styles.h2}>{forSelf || !name ? 'Your birth details' : `${name}’s birth details`}</Text>
       <Text style={[styles.muted, { marginTop: space(1), marginBottom: space(5) }]}>
         We use these to generate the horoscope (jathagam) — no need to upload a scanned copy.
       </Text>
 
       <Card>
-        <DateTimeField label="Date of birth" mode="date" value={birthDate} onChange={setBirthDate} maximumDate={new Date()} />
+        <DateTimeField
+          label="Date of birth"
+          mode="date"
+          value={birthDate}
+          onChange={setBirthDate}
+          maximumDate={new Date()}
+        />
         <DateTimeField label="Time of birth" mode="time" value={birthTime} onChange={setBirthTime} />
         <Field
           label="Place of birth"
@@ -64,7 +75,12 @@ export default function BirthDetailsScreen() {
       </Text>
       {error ? <Text style={{ color: colors.primary, marginBottom: space(3) }}>{error}</Text> : null}
 
-      <Button title="Generate horoscope" onPress={submit} loading={loading} disabled={!birthDate || !birthTime || !birthPlace.trim()} />
-    </ScrollView>
+      <Button
+        title="Generate horoscope"
+        onPress={submit}
+        loading={loading}
+        disabled={!birthDate || !birthTime || !birthPlace.trim()}
+      />
+    </FormScroll>
   );
 }

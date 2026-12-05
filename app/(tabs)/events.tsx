@@ -1,10 +1,12 @@
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { EventMap } from '@/components/EventMap';
-import { Button, Card, Pill, formatDate, formatTime, styles } from '@/components/ui';
+import { TabScreen } from '@/components/TabScreen';
+import { Button, Card, EmptyState, Pill, ScreenHeader, formatDate, formatTime, styles } from '@/components/ui';
 import { useStore } from '@/state/store';
-import { space } from '@/constants/theme';
+import { colors, space } from '@/constants/theme';
 
 export default function EventsScreen() {
   const router = useRouter();
@@ -13,38 +15,55 @@ export default function EventsScreen() {
 
   if (events.length === 0) {
     return (
-      <View style={{ flex: 1, padding: space(6), justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: 48 }}>💌</Text>
-        <Text style={[styles.h2, { marginTop: space(3), textAlign: 'center' }]}>Going to a wedding soon?</Text>
-        <Text style={[styles.muted, { textAlign: 'center', marginTop: space(2), marginBottom: space(6) }]}>
-          Scan the wedding invitation — a printed card or a digital invite. We’ll add the wedding here and show you families from your
-          circle who are attending too.
-        </Text>
-        <Button title="Scan an invitation" onPress={() => router.push('/scan')} style={{ alignSelf: 'stretch' }} />
-      </View>
+      <TabScreen>
+        <ScreenHeader title="Weddings" />
+        <EmptyState
+          icon="mail-open-outline"
+          title="Going to a wedding soon?"
+          text="Scan the invitation, a printed card or a digital invite. We’ll add the wedding here and show you families from your circle who are going too."
+          action={{ title: 'Scan an invitation', icon: 'scan-outline', onPress: () => router.push('/scan') }}
+        />
+      </TabScreen>
     );
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(3) }}>
-      <Button title="💌  Scan another invitation" onPress={() => router.push('/scan')} />
+    <TabScreen contentContainerStyle={{ gap: space(3) }}>
+      <ScreenHeader title="Weddings" subtitle="Weddings you’re going to, and who you could meet there." />
+      <Button title="Scan another invitation" icon="scan-outline" onPress={() => router.push('/scan')} />
       <EventMap events={events} height={170} />
       {events.map((e) => (
-        <Pressable key={e.id} onPress={() => router.push({ pathname: '/event/[id]', params: { id: e.id } })}>
+        <Pressable
+          key={e.id}
+          onPress={() => router.push({ pathname: '/event/[id]', params: { id: e.id } })}
+          style={({ pressed }) => pressed && { opacity: 0.9 }}
+        >
           <Card style={{ gap: space(1.5) }}>
-            <Text style={styles.h2}>
+            <Text style={styles.title}>
               {e.brideName.split(' ')[0]} & {e.groomName.split(' ')[0]}’s wedding
             </Text>
-            <Text style={styles.muted}>
-              {formatDate(e.date)} · {formatTime(e.time)}
-            </Text>
-            <Text style={styles.muted}>📍 {e.venueName}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+              <Ionicons name="calendar-outline" size={15} color={colors.muted} />
+              <Text style={styles.muted}>
+                {formatDate(e.date)} · {formatTime(e.time)}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+              <Ionicons name="location-outline" size={15} color={colors.muted} />
+              <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
+                {e.venueName}
+              </Text>
+            </View>
             <View style={{ marginTop: space(1) }}>
-              <Pill text={e.visibleToOthers ? 'You’re visible to families here' : 'Hidden — tap to see who’s coming'} tone={e.visibleToOthers ? 'green' : 'muted'} />
+              <Pill
+                text={e.visibleToOthers ? 'You’re visible to families here' : 'Hidden: tap to see who’s coming'}
+                icon={e.visibleToOthers ? 'eye-outline' : 'eye-off-outline'}
+                tone={e.visibleToOthers ? 'green' : 'muted'}
+              />
             </View>
           </Card>
         </Pressable>
       ))}
-    </ScrollView>
+    </TabScreen>
   );
 }

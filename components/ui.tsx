@@ -1,23 +1,32 @@
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
-import { colors, radius, space } from '@/constants/theme';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputProps,
+  View,
+  ViewStyle,
+} from 'react-native';
+import { colors, fonts, radius, shadow, space } from '@/constants/theme';
 
-export function Button({
-  title,
-  onPress,
-  variant = 'primary',
-  loading,
-  disabled,
-  style,
-}: {
+export type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+interface ButtonProps {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'ghost';
+  icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
-}) {
+}
+
+export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, style }: ButtonProps) {
   const isPrimary = variant === 'primary';
+  const fg = isPrimary ? '#fff' : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -27,15 +36,18 @@ export function Button({
         styles.btn,
         isPrimary && styles.btnPrimary,
         variant === 'secondary' && styles.btnSecondary,
-        (disabled || loading) && { opacity: 0.5 },
-        pressed && { opacity: 0.8 },
+        (disabled || loading) && { opacity: 0.45 },
+        pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? '#fff' : colors.primary} />
+        <ActivityIndicator color={fg} />
       ) : (
-        <Text style={[styles.btnText, !isPrimary && { color: colors.primary }]}>{title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+          {icon && <Ionicons name={icon} size={18} color={fg} />}
+          <Text style={[styles.btnText, { color: fg }]}>{title}</Text>
+        </View>
       )}
     </Pressable>
   );
@@ -45,31 +57,99 @@ export function Field({ label, hint, ...props }: TextInputProps & { label: strin
   return (
     <View style={{ marginBottom: space(4) }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor={colors.muted} style={styles.input} {...props} />
+      <TextInput placeholderTextColor={colors.faint} style={styles.input} {...props} />
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
 
-export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
+export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[] }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-export function Pill({ text, tone = 'muted' }: { text: string; tone?: 'muted' | 'gold' | 'green' }) {
-  const bg = tone === 'gold' ? '#FBF0D9' : tone === 'green' ? '#E4F2E5' : '#F3ECE6';
-  const fg = tone === 'gold' ? '#8A6416' : tone === 'green' ? colors.success : colors.muted;
+type PillTone = 'muted' | 'gold' | 'green' | 'primary';
+const PILL: Record<PillTone, { bg: string; fg: string }> = {
+  muted: { bg: '#F4EDE6', fg: colors.muted },
+  gold: { bg: colors.accentSoft, fg: colors.accentInk },
+  green: { bg: colors.successSoft, fg: colors.success },
+  primary: { bg: colors.primarySoft, fg: colors.primary },
+};
+
+export function Pill({ text, tone = 'muted', icon }: { text: string; tone?: PillTone; icon?: IconName }) {
+  const t = PILL[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: bg }]}>
-      <Text style={{ color: fg, fontSize: 12, fontWeight: '600' }}>{text}</Text>
+    <View style={[styles.pill, { backgroundColor: t.bg }]}>
+      {icon && <Ionicons name={icon} size={12} color={t.fg} />}
+      <Text style={{ color: t.fg, fontSize: 12, fontWeight: '600' }}>{text}</Text>
+    </View>
+  );
+}
+
+/** A screen title for tab screens: serif title with an optional line under it. */
+export function ScreenHeader({
+  title,
+  subtitle,
+  right,
+}: {
+  title: string;
+  subtitle?: string;
+  right?: React.ReactNode;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
+      <View style={{ flex: 1, gap: space(1) }}>
+        <Text style={styles.display}>{title}</Text>
+        {subtitle ? <Text style={styles.muted}>{subtitle}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+/** A section heading with an optional count or action on the right. */
+export function SectionHeader({ title, detail }: { title: string; detail?: string }) {
+  return (
+    <View
+      style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: space(2) }}
+    >
+      <Text style={styles.h2}>{title}</Text>
+      {detail ? <Text style={styles.caption}>{detail}</Text> : null}
+    </View>
+  );
+}
+
+/** Icon in a soft circle, one serif line, one sentence, optional action. */
+export function EmptyState({
+  icon,
+  title,
+  text,
+  action,
+}: {
+  icon: IconName;
+  title: string;
+  text: string;
+  action?: { title: string; onPress: () => void; icon?: IconName };
+}) {
+  return (
+    <View style={{ alignItems: 'center', gap: space(3), paddingVertical: space(8), paddingHorizontal: space(4) }}>
+      <View style={styles.emptyIcon}>
+        <Ionicons name={icon} size={28} color={colors.primary} />
+      </View>
+      <Text style={[styles.title, { textAlign: 'center' }]}>{title}</Text>
+      <Text style={[styles.muted, { textAlign: 'center' }]}>{text}</Text>
+      {action && (
+        <Button title={action.title} icon={action.icon} onPress={action.onPress} style={{ marginTop: space(2) }} />
+      )}
     </View>
   );
 }
 
 export const styles = StyleSheet.create({
   btn: {
-    paddingVertical: space(3.5),
+    minHeight: 50,
+    paddingVertical: space(3),
     paddingHorizontal: space(5),
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -92,20 +172,52 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     padding: space(4),
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
+    ...shadow.card,
   },
-  pill: { paddingHorizontal: space(2.5), paddingVertical: space(1), borderRadius: 999, alignSelf: 'flex-start' },
-  h1: { fontSize: 26, fontWeight: '800', color: colors.text },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1),
+    paddingHorizontal: space(2.5),
+    paddingVertical: space(1),
+    borderRadius: radius.pill,
+    alignSelf: 'flex-start',
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: colors.text },
+  h1: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: colors.text },
   h2: { fontSize: 18, fontWeight: '700', color: colors.text },
-  body: { fontSize: 15, color: colors.text, lineHeight: 21 },
+  title: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: colors.text },
+  body: { fontSize: 15, color: colors.text, lineHeight: 22 },
   muted: { fontSize: 14, color: colors.muted, lineHeight: 20 },
+  caption: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  overline: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.accentInk,
+  },
 });
 
 export function formatDate(iso: string) {
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 export function formatTime(hhmm: string) {

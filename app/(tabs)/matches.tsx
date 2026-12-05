@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { KalyanaVirunthu } from '@/components/KalyanaVirunthu';
 import { LiveMatchCard } from '@/components/MatchCard';
 import { MatchFilterBar } from '@/components/MatchFilterBar';
-import { Button, styles } from '@/components/ui';
+import { TabScreen } from '@/components/TabScreen';
+import { EmptyState, ScreenHeader, SectionHeader, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { type FilterOptions, fetchMatches, getFilterOptions } from '@/services/discovery';
 import { useSession } from '@/state/session';
@@ -23,7 +24,11 @@ export default function MatchesScreen() {
   const { account, activeProfile: viewer } = useSession();
   const { state } = useStore();
   const [filters, setFilters] = useState<MatchFilters>(NO_FILTERS);
-  const [options, setOptions] = useState<FilterOptions>({ communities: [], cities: [], rasis: [] });
+  const [options, setOptions] = useState<FilterOptions>({
+    communities: [],
+    cities: [],
+    rasis: [],
+  });
   const [matches, setMatches] = useState<MatchProfile[] | null>(null);
 
   useEffect(() => {
@@ -63,30 +68,30 @@ export default function MatchesScreen() {
   );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }}>
-      <View style={{ gap: space(1) }}>
-        <Text style={styles.h1}>{isGuardian ? `Matches for ${firstName}` : 'Your matches'}</Text>
-        <Text style={styles.muted}>
-          {matches == null
+    <TabScreen>
+      <ScreenHeader
+        title={isGuardian ? `Matches for ${firstName}` : 'Your matches'}
+        subtitle={
+          matches == null
             ? `Finding ${who} for ${isGuardian ? firstName : 'you'}…`
-            : `${countLabel(matches.length)} · best horoscope match first`}
-        </Text>
-      </View>
+            : `${countLabel(matches.length)} · best horoscope match first`
+        }
+      />
 
-      <View style={{ gap: space(2) }}>
-        <MatchFilterBar filters={filters} options={options} onChange={setFilters} />
-        <Text style={[styles.muted, { fontSize: 12 }]}>
-          Filter by age, community, location, star or horoscope match.
-        </Text>
-      </View>
+      <MatchFilterBar filters={filters} options={options} onChange={setFilters} />
 
       {matches == null ? (
         <ActivityIndicator color={colors.primary} style={{ marginVertical: space(8) }} />
       ) : matches.length === 0 ? (
-        <View style={{ gap: space(3), alignItems: 'center', paddingVertical: space(6) }}>
-          <Text style={[styles.body, { textAlign: 'center' }]}>No {who} match all these filters yet.</Text>
-          <Button title="Clear filters" variant="secondary" onPress={() => setFilters(NO_FILTERS)} />
-        </View>
+        <EmptyState
+          icon="options-outline"
+          title={`No ${who} match all these filters`}
+          text="Try removing a filter or two. New profiles join every week."
+          action={{
+            title: 'Clear filters',
+            onPress: () => setFilters(NO_FILTERS),
+          }}
+        />
       ) : (
         matches.slice(0, FIRST_BATCH).map((m) => <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />)
       )}
@@ -95,12 +100,12 @@ export default function MatchesScreen() {
 
       {matches != null && matches.length > FIRST_BATCH && (
         <>
-          <Text style={styles.h2}>More matches</Text>
+          <SectionHeader title="More matches" detail={`${matches.length - FIRST_BATCH} more`} />
           {matches.slice(FIRST_BATCH).map((m) => (
             <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />
           ))}
         </>
       )}
-    </ScrollView>
+    </TabScreen>
   );
 }

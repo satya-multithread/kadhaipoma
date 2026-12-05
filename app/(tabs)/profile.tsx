@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { HoroscopeCard } from '@/components/HoroscopeCard';
-import { Button, Card, Pill, styles } from '@/components/ui';
+import { MatchAvatar } from '@/components/MatchCard';
+import { TabScreen } from '@/components/TabScreen';
+import { Button, Card, Pill, SectionHeader, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { listInterestTags, getProfileInterests } from '@/services/interests';
 import { formatHeight } from '@/services/onboardingScript';
@@ -81,23 +83,39 @@ export default function ProfileScreen() {
   ];
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }}>
-      <View style={{ gap: space(1) }}>
-        <Text style={styles.h1}>
-          {p.fullName}
-          {age != null ? `, ${age}` : ''}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
-          <Pill text={p.gender === 'female' ? 'Bride' : 'Groom'} tone="gold" />
-          <Pill text={p.candidateUserId ? (account?.role === 'candidate' ? 'Your profile' : `${p.fullName.split(' ')[0]} is on the app`) : `Managed by family`} />
-          {p.status === 'draft' && <Pill text="Draft — not visible to others yet" />}
+    <TabScreen>
+      <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
+        <MatchAvatar name={p.fullName} hasPhoto={false} size={84} />
+        <View style={{ flex: 1, gap: space(1.5) }}>
+          <Text style={styles.h1}>
+            {p.fullName}
+            {age != null ? `, ${age}` : ''}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
+            <Pill text={p.gender === 'female' ? 'Bride' : 'Groom'} tone="gold" />
+            <Pill
+              text={
+                p.candidateUserId
+                  ? account?.role === 'candidate'
+                    ? 'Your profile'
+                    : `${p.fullName.split(' ')[0]} is on the app`
+                  : `Managed by family`
+              }
+            />
+            {p.status === 'draft' && <Pill text="Draft — not visible to others yet" />}
+          </View>
+          {account?.role === 'family_guardian' && (
+            <Text style={[styles.muted, { marginTop: space(1) }]}>You’re signed in as {account.fullName}.</Text>
+          )}
         </View>
-        {account?.role === 'family_guardian' && (
-          <Text style={[styles.muted, { marginTop: space(1) }]}>You’re signed in as {account.fullName}.</Text>
-        )}
       </View>
 
-      <Button title="✏️  Edit details" variant="secondary" onPress={() => router.push('/edit-profile')} />
+      <Button
+        title="Edit details"
+        icon="create-outline"
+        variant="secondary"
+        onPress={() => router.push('/edit-profile')}
+      />
 
       <Card style={{ gap: space(2.5) }}>
         {rows
@@ -123,13 +141,13 @@ export default function ProfileScreen() {
 
       {horoscope && (
         <View style={{ gap: space(2) }}>
-          <Text style={styles.h2}>🪔 Horoscope</Text>
+          <SectionHeader title="Horoscope" />
           <HoroscopeCard horoscope={horoscope} />
         </View>
       )}
 
-      <Card style={{ gap: space(3), borderColor: colors.accent }}>
-        <Text style={styles.h2}>👪 Family on the app</Text>
+      <SectionHeader title="Family on the app" detail={family.length ? String(family.length) : undefined} />
+      <Card style={{ gap: space(3) }}>
         {family.length === 0 ? (
           <Text style={styles.muted}>No family members or well-wishers linked yet.</Text>
         ) : (
@@ -142,10 +160,14 @@ export default function ProfileScreen() {
             </View>
           ))
         )}
-        <Button title="Invite family or a well-wisher" variant="secondary" onPress={() => router.push('/family/invite')} />
+        <Button
+          title="Invite family or a well-wisher"
+          variant="secondary"
+          onPress={() => router.push('/family/invite')}
+        />
       </Card>
 
-      <Button title="Sign out" variant="secondary" onPress={signOut} />
-    </ScrollView>
+      <Button title="Sign out" icon="log-out-outline" variant="ghost" onPress={signOut} />
+    </TabScreen>
   );
 }

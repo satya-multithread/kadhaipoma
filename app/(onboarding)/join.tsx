@@ -1,6 +1,7 @@
+import { FormScroll } from '@/components/FormScroll';
 import { Redirect, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Text, TextInput, View } from 'react-native';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { Button, Card, Field, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
@@ -46,7 +47,7 @@ export default function JoinScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(5), gap: space(4) }} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={{ padding: space(5), gap: space(4) }}>
       <View style={{ gap: space(2) }}>
         <Text style={{ fontSize: 40 }}>👪</Text>
         <Text style={styles.h1}>Vanakkam!</Text>
@@ -90,7 +91,11 @@ export default function JoinScreen() {
       </Card>
 
       <Button title={`Join ${first}’s family`} onPress={join} loading={saving} />
-      <Button title="This isn’t for me: create my own profile" variant="ghost" onPress={() => router.replace('/basics')} />
-    </ScrollView>
+      <Button
+        title="This isn’t for me: create my own profile"
+        variant="ghost"
+        onPress={() => router.replace('/basics')}
+      />
+    </FormScroll>
   );
 }

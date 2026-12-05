@@ -1,23 +1,34 @@
+import { Fraunces_600SemiBold, Fraunces_700Bold, useFonts } from '@expo-google-fonts/fraunces';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/state/session';
 import { ShortlistProvider } from '@/state/shortlist';
 import { StoreProvider } from '@/state/store';
 
 export default function RootLayout() {
+  // Fraunces is the display face (docs/DESIGN.md). Fall back to the system font if it fails to load.
+  const [fontsLoaded, fontError] = useFonts({
+    Fraunces_600SemiBold,
+    Fraunces_700Bold,
+  });
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <SafeAreaProvider>
-      <SessionProvider>
-        <StoreProvider>
-          <ShortlistProvider>
-            <StatusBar style="dark" />
-            <Gate />
-          </ShortlistProvider>
-        </StoreProvider>
-      </SessionProvider>
+      <KeyboardProvider>
+        <SessionProvider>
+          <StoreProvider>
+            <ShortlistProvider>
+              <StatusBar style="dark" />
+              <Gate />
+            </ShortlistProvider>
+          </StoreProvider>
+        </SessionProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }
@@ -40,7 +51,11 @@ function Gate() {
       screenOptions={{
         headerTintColor: colors.primary,
         headerStyle: { backgroundColor: colors.bg },
-        headerTitleStyle: { color: colors.text, fontWeight: '700' },
+        headerTitleStyle: {
+          color: colors.text,
+          fontFamily: fonts.display,
+          fontSize: 18,
+        },
         contentStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
       }}

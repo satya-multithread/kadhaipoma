@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+import { FormScroll } from '@/components/FormScroll';
 import { Button, styles as ui } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { requestOtp, verifyOtp } from '@/services/auth';
@@ -40,7 +41,7 @@ export default function Verify() {
   }
 
   return (
-    <View style={{ padding: space(5), gap: space(5) }}>
+    <FormScroll contentContainerStyle={{ padding: space(5), gap: space(5) }}>
       <View>
         <Text style={ui.h2}>Enter the 6-digit code</Text>
         <Text style={[ui.muted, { marginTop: space(1) }]}>Sent to {shown}</Text>
@@ -69,6 +70,6 @@ export default function Verify() {
 
       <Button title="Verify" onPress={() => verify()} loading={loading} disabled={code.length !== 6} />
       <Button title="Resend code" variant="ghost" onPress={resend} />
-    </View>
+    </FormScroll>
   );
 }

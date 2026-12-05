@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, space } from '@/constants/theme';
@@ -33,7 +34,12 @@ export function MatchFilterBar({ filters, options, onChange }: MatchFilterBarPro
   const [open, setOpen] = useState<FilterKey | null>(null);
 
   const defs: FilterDef[] = [
-    { key: 'age', title: 'Age', question: 'Which age range?', choices: AGE_BANDS },
+    {
+      key: 'age',
+      title: 'Age',
+      question: 'Which age range?',
+      choices: AGE_BANDS,
+    },
     {
       key: 'community',
       title: 'Community',
@@ -56,7 +62,10 @@ export function MatchFilterBar({ filters, options, onChange }: MatchFilterBarPro
       key: 'minPorutham',
       title: 'Horoscope match',
       question: 'How many poruthams should match?',
-      choices: PORUTHAM_OPTIONS.map((p) => ({ value: String(p.value), label: p.label })),
+      choices: PORUTHAM_OPTIONS.map((p) => ({
+        value: String(p.value),
+        label: p.label,
+      })),
     },
   ];
 
@@ -81,12 +90,27 @@ export function MatchFilterBar({ filters, options, onChange }: MatchFilterBarPro
 
   return (
     <View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2), paddingRight: space(4) }}>
-        {active > 0 && (
-          <Chip label={`Clear (${active})`} selected={false} onPress={() => onChange(NO_FILTERS)} subtle />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -space(4) }}
+        contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}
+      >
+        {active > 0 ? (
+          <Chip label={`Clear ${active}`} icon="close" selected={false} onPress={() => onChange(NO_FILTERS)} subtle />
+        ) : (
+          <View style={s.lead} accessibilityLabel="Filters">
+            <Ionicons name="options-outline" size={18} color={colors.text} />
+          </View>
         )}
         {defs.map((d) => (
-          <Chip key={d.key} label={`${labelFor(d)} ▾`} selected={filters[d.key] != null} onPress={() => setOpen(d.key)} />
+          <Chip
+            key={d.key}
+            label={labelFor(d)}
+            chevron
+            selected={filters[d.key] != null}
+            onPress={() => setOpen(d.key)}
+          />
         ))}
       </ScrollView>
 
@@ -94,8 +118,32 @@ export function MatchFilterBar({ filters, options, onChange }: MatchFilterBarPro
         <Pressable style={s.backdrop} onPress={() => setOpen(null)} accessibilityLabel="Close filter" />
         {openDef && (
           <View style={s.sheet}>
-            <Text style={styles.h2}>{openDef.question}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginTop: space(4) }}>
+            <View style={s.handle} />
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Text style={styles.title}>{openDef.question}</Text>
+              <Pressable
+                onPress={() => setOpen(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                hitSlop={10}
+              >
+                <Ionicons name="close" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: space(2),
+                marginTop: space(4),
+              }}
+            >
               <Chip label="Any" selected={filters[openDef.key] == null} onPress={() => choose(openDef.key, null)} />
               {openDef.choices.map((c) => (
                 <Chip
@@ -108,7 +156,8 @@ export function MatchFilterBar({ filters, options, onChange }: MatchFilterBarPro
             </View>
             {openDef.key === 'minPorutham' && (
               <Text style={[styles.muted, { marginTop: space(4), fontSize: 13 }]}>
-                Porutham is worked out from both horoscopes’ birth stars. 8 or more out of 10 is usually seen as a good match.
+                Porutham is worked out from both horoscopes’ birth stars. 8 or more out of 10 is usually seen as a good
+                match.
               </Text>
             )}
           </View>
@@ -123,9 +172,12 @@ interface ChipProps {
   selected: boolean;
   onPress: () => void;
   subtle?: boolean;
+  chevron?: boolean;
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
 }
 
-function Chip({ label, selected, onPress, subtle }: ChipProps) {
+function Chip({ label, selected, onPress, subtle, chevron, icon }: ChipProps) {
+  const fg = selected ? '#fff' : subtle ? colors.primary : colors.text;
   return (
     <Pressable
       onPress={onPress}
@@ -133,27 +185,54 @@ function Chip({ label, selected, onPress, subtle }: ChipProps) {
       accessibilityState={{ selected }}
       style={({ pressed }) => [s.chip, selected && s.chipOn, subtle && s.chipSubtle, pressed && { opacity: 0.75 }]}
     >
-      <Text style={[s.chipText, selected && { color: '#fff' }, subtle && { color: colors.primary }]}>{label}</Text>
+      {icon && <Ionicons name={icon} size={14} color={fg} />}
+      <Text style={[s.chipText, { color: fg }]}>{label}</Text>
+      {chevron && <Ionicons name="chevron-down" size={14} color={selected ? '#fff' : colors.muted} />}
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
+  lead: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1.5),
+    height: 40,
     paddingHorizontal: space(3.5),
-    paddingVertical: space(2),
-    borderRadius: 999,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipSubtle: { borderColor: colors.primary, backgroundColor: 'transparent' },
+  chipSubtle: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(37,22,26,0.35)' },
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    marginBottom: space(4),
+  },
   sheet: {
     backgroundColor: colors.bg,
     padding: space(5),
+    paddingTop: space(3),
     paddingBottom: space(10),
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,

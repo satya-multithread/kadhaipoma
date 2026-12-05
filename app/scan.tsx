@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { FormScroll } from '@/components/FormScroll';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Image, Platform, ScrollView, Text, View } from 'react-native';
@@ -23,10 +24,17 @@ export default function ScanScreen() {
     try {
       if (source === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) return Alert.alert('Camera access needed', 'Allow camera access to scan a printed invitation.');
+        if (!perm.granted)
+          return Alert.alert('Camera access needed', 'Allow camera access to scan a printed invitation.');
       }
-      const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
-      const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+      const opts: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ['images'],
+        quality: 0.8,
+      };
+      const res =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync(opts)
+          : await ImagePicker.launchImageLibraryAsync(opts);
       if (res.canceled || !res.assets[0]) return;
       await read(res.assets[0].uri);
     } catch (e) {
@@ -80,27 +88,60 @@ export default function ScanScreen() {
       <ScrollView contentContainerStyle={{ padding: space(5), gap: space(4) }}>
         <Text style={styles.h2}>Scan a wedding invitation</Text>
         <Text style={styles.muted}>
-          Take a photo of the printed card, or pick a digital invite (WhatsApp image or screenshot). We’ll read the couple’s
-          names, venue, date and time for you.
+          Take a photo of the printed card, or pick a digital invite (WhatsApp image or screenshot). We’ll read the
+          couple’s names, venue, date and time for you.
         </Text>
 
-        <View style={{ height: 200, borderRadius: radius.md, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFCF6', overflow: 'hidden' }}>
+        <View
+          style={{
+            height: 200,
+            borderRadius: radius.md,
+            borderWidth: 2,
+            borderStyle: 'dashed',
+            borderColor: colors.accent,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#FFFCF6',
+            overflow: 'hidden',
+          }}
+        >
           {imageUri ? (
             <Image source={{ uri: imageUri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
           ) : (
             <Text style={{ fontSize: 54 }}>💌</Text>
           )}
           {phase === 'reading' && (
-            <View style={{ position: 'absolute', backgroundColor: 'rgba(255,255,255,0.9)', padding: space(3), borderRadius: radius.sm }}>
+            <View
+              style={{
+                position: 'absolute',
+                backgroundColor: 'rgba(255,255,255,0.9)',
+                padding: space(3),
+                borderRadius: radius.sm,
+              }}
+            >
               <Text style={[styles.body, { fontWeight: '700' }]}>Reading invitation…</Text>
             </View>
           )}
         </View>
 
-        <Button title="📷  Scan printed card" onPress={() => pick('camera')} disabled={phase === 'reading' || Platform.OS === 'web'} />
-        <Button title="🖼️  Choose digital invite" variant="secondary" onPress={() => pick('library')} disabled={phase === 'reading'} />
+        <Button
+          title="📷  Scan printed card"
+          onPress={() => pick('camera')}
+          disabled={phase === 'reading' || Platform.OS === 'web'}
+        />
+        <Button
+          title="🖼️  Choose digital invite"
+          variant="secondary"
+          onPress={() => pick('library')}
+          disabled={phase === 'reading'}
+        />
         {USE_MOCKS && (
-          <Button title="Try with a sample invitation" variant="ghost" onPress={() => read(null)} disabled={phase === 'reading'} />
+          <Button
+            title="Try with a sample invitation"
+            variant="ghost"
+            onPress={() => read(null)}
+            disabled={phase === 'reading'}
+          />
         )}
       </ScrollView>
     );
@@ -108,8 +149,14 @@ export default function ScanScreen() {
 
   if (!data) return null;
   return (
-    <ScrollView contentContainerStyle={{ padding: space(5), gap: space(4) }} keyboardShouldPersistTaps="handled">
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <FormScroll contentContainerStyle={{ padding: space(5), gap: space(4) }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
         <Text style={styles.h2}>Check the details</Text>
         <Pill text={`${Math.round(data.confidence * 100)}% sure`} tone={data.confidence > 0.75 ? 'green' : 'gold'} />
       </View>
@@ -130,6 +177,6 @@ export default function ScanScreen() {
 
       <Button title="Add wedding" onPress={confirm} loading={phase === 'saving'} />
       <Button title="Start over" variant="ghost" onPress={reset} />
-    </ScrollView>
+    </FormScroll>
   );
 }

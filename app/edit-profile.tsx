@@ -1,10 +1,19 @@
+import { FormScroll } from '@/components/FormScroll';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, ScrollView, Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import { ChoiceChips, type ChipOption } from '@/components/ChoiceChips';
 import { Button, Card, Field, styles } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { DIET, EMPLOYMENT, LANGUAGES, MARITAL, RELIGIONS, formatHeight, parseHeight } from '@/services/onboardingScript';
+import {
+  DIET,
+  EMPLOYMENT,
+  LANGUAGES,
+  MARITAL,
+  RELIGIONS,
+  formatHeight,
+  parseHeight,
+} from '@/services/onboardingScript';
 import { updateProfile } from '@/services/profiles';
 import { useSession } from '@/state/session';
 import type { Diet, EmploymentType, MaritalStatus, Profile } from '@/types/domain';
@@ -56,7 +65,10 @@ export default function EditProfileScreen() {
 
   async function save() {
     const { height, ...rest } = d;
-    const parsed = profileEditSchema.safeParse({ ...rest, heightCm: parseHeight(height) ?? 0 });
+    const parsed = profileEditSchema.safeParse({
+      ...rest,
+      heightCm: parseHeight(height) ?? 0,
+    });
     if (!parsed.success) {
       Alert.alert('Please check', parsed.error.issues[0]?.message ?? 'Some details are missing.');
       return;
@@ -74,7 +86,7 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={{ padding: space(4), gap: space(4) }}>
       <Text style={styles.muted}>
         {self ? 'Change anything you entered when you signed up.' : `Change anything entered for ${first} at sign-up.`}{' '}
         Birth details and horoscope stay as they are.
@@ -95,7 +107,12 @@ export default function EditProfileScreen() {
 
       <Card>
         <Text style={[styles.h2, { marginBottom: space(3) }]}>Background</Text>
-        <ChoiceChips label="Religion" options={fromList(RELIGIONS)} selected={[d.religion]} onToggle={(v) => set('religion', v)} />
+        <ChoiceChips
+          label="Religion"
+          options={fromList(RELIGIONS)}
+          selected={[d.religion]}
+          onToggle={(v) => set('religion', v)}
+        />
         <Field label="Community / caste (optional)" value={d.community} onChangeText={(v) => set('community', v)} />
         <ChoiceChips
           label="Mother tongue"
@@ -108,10 +125,18 @@ export default function EditProfileScreen() {
           options={fromList(LANGUAGES)}
           selected={d.languagesKnown}
           onToggle={(v) =>
-            set('languagesKnown', d.languagesKnown.includes(v) ? d.languagesKnown.filter((x) => x !== v) : [...d.languagesKnown, v])
+            set(
+              'languagesKnown',
+              d.languagesKnown.includes(v) ? d.languagesKnown.filter((x) => x !== v) : [...d.languagesKnown, v],
+            )
           }
         />
-        <ChoiceChips label="Food" options={fromRecord(DIET)} selected={[d.diet]} onToggle={(v) => set('diet', v as Diet)} />
+        <ChoiceChips
+          label="Food"
+          options={fromRecord(DIET)}
+          selected={[d.diet]}
+          onToggle={(v) => set('diet', v as Diet)}
+        />
       </Card>
 
       <Card>
@@ -125,7 +150,11 @@ export default function EditProfileScreen() {
         />
         {working && (
           <>
-            <Field label="Company / department / business" value={d.employer} onChangeText={(v) => set('employer', v)} />
+            <Field
+              label="Company / department / business"
+              value={d.employer}
+              onChangeText={(v) => set('employer', v)}
+            />
             <Field label="Role" value={d.profession} onChangeText={(v) => set('profession', v)} />
             <Field label="Work city" value={d.workCity} onChangeText={(v) => set('workCity', v)} />
           </>
@@ -134,6 +163,6 @@ export default function EditProfileScreen() {
 
       <Button title="Save changes" onPress={save} loading={saving} />
       <Button title="Cancel" variant="ghost" onPress={() => router.back()} />
-    </ScrollView>
+    </FormScroll>
   );
 }

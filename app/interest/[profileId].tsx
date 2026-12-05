@@ -1,6 +1,7 @@
+import { FormScroll } from '@/components/FormScroll';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { MatchAvatar } from '@/components/MatchCard';
 import { Button, Card, styles } from '@/components/ui';
@@ -62,7 +63,7 @@ export default function SendInterestScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={{ padding: space(4), gap: space(4) }}>
       <Stack.Screen options={{ title: 'Send interest' }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
@@ -100,7 +101,12 @@ export default function SendInterestScreen() {
         </Text>
       </Card>
 
-      <Card style={{ gap: space(3), borderColor: outOfQuota ? colors.primary : colors.accent }}>
+      <Card
+        style={{
+          gap: space(3),
+          borderColor: outOfQuota ? colors.primary : colors.accent,
+        }}
+      >
         <Text style={styles.h2}>2. Before you send</Text>
         {outOfQuota ? (
           <Text style={styles.body}>
@@ -110,7 +116,8 @@ export default function SendInterestScreen() {
           <>
             <Text style={styles.body}>
               ⚠️ Each profile can send only {quota.limit} interests a week, so every interest counts. You have{' '}
-              <Text style={{ fontWeight: '800' }}>{quota.remaining}</Text> left this week. Once sent, it can’t be taken back.
+              <Text style={{ fontWeight: '800' }}>{quota.remaining}</Text> left this week. Once sent, it can’t be taken
+              back.
             </Text>
             <Pressable
               onPress={() => setUnderstood(!understood)}
@@ -119,7 +126,9 @@ export default function SendInterestScreen() {
               style={s.check}
             >
               <View style={[s.box, understood && s.boxOn]}>{understood && <Text style={s.tick}>✓</Text>}</View>
-              <Text style={[styles.body, { flex: 1 }]}>I’ve read {first}’s profile and I’m sure about sending this interest.</Text>
+              <Text style={[styles.body, { flex: 1 }]}>
+                I’ve read {first}’s profile and I’m sure about sending this interest.
+              </Text>
             </Pressable>
           </>
         )}
@@ -127,7 +136,7 @@ export default function SendInterestScreen() {
 
       <Button title={`Send interest to ${first}`} onPress={send} loading={sending} disabled={!ready} />
       <Button title="Not now" variant="ghost" onPress={() => router.back()} />
-    </ScrollView>
+    </FormScroll>
   );
 }
 

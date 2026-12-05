@@ -1,6 +1,7 @@
+import { FormScroll } from '@/components/FormScroll';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, Card, styles as ui } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { requestOtp } from '@/services/auth';
@@ -35,10 +36,12 @@ export default function SignIn() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(5), gap: space(5) }} keyboardShouldPersistTaps="handled">
+    <FormScroll contentContainerStyle={{ padding: space(5), gap: space(5) }}>
       <View>
         <Text style={ui.h2}>Sign in or create an account</Text>
-        <Text style={[ui.muted, { marginTop: space(1) }]}>We’ll send you a 6-digit code. No passwords to remember.</Text>
+        <Text style={[ui.muted, { marginTop: space(1) }]}>
+          We’ll send you a 6-digit code. No passwords to remember.
+        </Text>
       </View>
 
       <View style={s.segment}>
@@ -53,7 +56,9 @@ export default function SignIn() {
             }}
             style={[s.segmentItem, method === m && s.segmentActive]}
           >
-            <Text style={[s.segmentText, method === m && { color: '#fff' }]}>{m === 'phone' ? 'Mobile number' : 'Email'}</Text>
+            <Text style={[s.segmentText, method === m && { color: '#fff' }]}>
+              {m === 'phone' ? 'Mobile number' : 'Email'}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -88,7 +93,9 @@ export default function SignIn() {
       {USE_MOCKS && (
         <Card style={{ gap: space(2) }}>
           <Text style={[ui.body, { fontWeight: '700' }]}>Demo accounts</Text>
-          <Text style={ui.muted}>Test data only. Any new number or email starts a fresh sign-up. The code is always 123456.</Text>
+          <Text style={ui.muted}>
+            Test data only. Any new number or email starts a fresh sign-up. The code is always 123456.
+          </Text>
           {DEMO_ACCOUNTS.map((d) => (
             <Pressable key={d.email} onPress={() => send('email', d.email)} accessibilityRole="button" style={s.demo}>
               <Text style={{ color: colors.primary, fontWeight: '600' }}>{d.label}</Text>
@@ -97,15 +104,31 @@ export default function SignIn() {
           ))}
         </Card>
       )}
-    </ScrollView>
+    </FormScroll>
   );
 }
 
 const s = StyleSheet.create({
-  segment: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 4 },
-  segmentItem: { flex: 1, paddingVertical: space(2.5), alignItems: 'center', borderRadius: radius.sm },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 4,
+  },
+  segmentItem: {
+    flex: 1,
+    paddingVertical: space(2.5),
+    alignItems: 'center',
+    borderRadius: radius.sm,
+  },
   segmentActive: { backgroundColor: colors.primary },
   segmentText: { fontWeight: '600', color: colors.text },
   error: { color: colors.primary, marginTop: space(2), fontSize: 13 },
-  demo: { paddingVertical: space(2), borderTopWidth: 1, borderTopColor: colors.border },
+  demo: {
+    paddingVertical: space(2),
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
 });

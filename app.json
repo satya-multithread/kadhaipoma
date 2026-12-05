@@ -33,7 +33,8 @@
           "photosPermission": "Kadhaipoma needs your photos to read wedding invitations you choose.",
           "cameraPermission": "Kadhaipoma uses the camera to scan wedding invitation cards."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "scheme": "kadhaipoma",
     "extra": {

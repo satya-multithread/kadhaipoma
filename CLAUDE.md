@@ -57,6 +57,16 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   other family can recognise them at the venue). Accepting never needs a photo. Enforce it in the RPC, not just
   the UI.
 
+## Design
+- **Read `docs/DESIGN.md` before changing any screen** and follow it: tokens from `constants/theme.ts`, shared
+  pieces from `components/ui.tsx` (Button, Card, Pill, ScreenHeader, SectionHeader, EmptyState), Fraunces for names
+  and titles, Ionicons for UI icons (no emoji as icons), one primary action per screen.
+- **Keyboard:** every screen with a text field scrolls with `components/FormScroll.tsx` (react-native-keyboard-controller),
+  so the field being typed into always sits just above the keyboard. Chat-style screens use the library's
+  `KeyboardAvoidingView` and scroll to the latest message when the keyboard opens. Never use a plain `ScrollView`
+  for a form.
+- Tab screens use `components/TabScreen.tsx` (no navigation header; the screen draws its own serif title).
+
 ## Code style
 - Functional React components only. Strict TypeScript: explicit `interface`s for props and data, no `any`.
 - Folders: UI components in `components/`, all Supabase queries in `services/` (screens never call `supabase`

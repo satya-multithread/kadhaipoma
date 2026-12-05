@@ -100,8 +100,8 @@ export default function MatchProfileScreen() {
       )}
 
       {m.familyWords.length > 0 && (
-        <Card style={{ gap: space(3), borderColor: colors.accent }}>
-          <Text style={styles.h2}>👪 What the family says</Text>
+        <Card style={{ gap: space(3), borderColor: colors.accentSoft, backgroundColor: colors.accentSoft }}>
+          <Text style={styles.title}>What the family says</Text>
           {m.familyWords.map((w) => (
             <View key={w.by} style={{ gap: space(1) }}>
               <Text style={[styles.body, { fontStyle: 'italic' }]}>“{w.text}”</Text>
@@ -125,7 +125,7 @@ export default function MatchProfileScreen() {
       </Card>
 
       <Card style={{ gap: space(2) }}>
-        <Text style={styles.h2}>🪔 Horoscope</Text>
+        <Text style={styles.title}>Horoscope</Text>
         <Text style={styles.body}>
           {m.rasi} rasi · {m.nakshatra} nakshatram
         </Text>
@@ -144,7 +144,8 @@ export default function MatchProfileScreen() {
           </Card>
         ) : list.decide?.allowed ? (
           <Button
-            title="💌  Send interest"
+            title="Send interest"
+            icon="heart"
             onPress={() => router.push({ pathname: '/interest/[profileId]', params: { profileId: m.id } })}
           />
         ) : list.decide ? (
