@@ -39,6 +39,10 @@ export type MaritalStatus = 'never_married' | 'divorced' | 'widowed' | 'awaiting
 export type Diet = 'vegetarian' | 'eggetarian' | 'non_vegetarian' | 'vegan';
 export type EmploymentType = 'private' | 'government' | 'business' | 'self_employed' | 'not_working';
 export type ProfileStatus = 'draft' | 'active' | 'paused' | 'hidden';
+/** Partner preference on religion: only their own, or any. */
+export type PartnerReligion = 'same' | 'any';
+/** Partner preference on caste: only their own, caste no bar, or a few castes they name. */
+export type PartnerCaste = 'same' | 'any' | 'chosen';
 
 export interface Profile {
   id: string;
@@ -57,9 +61,15 @@ export interface Profile {
   // background & languages
   religion?: string;
   community?: string;
+  subCaste?: string;
   motherTongue?: string;
   languagesKnown: string[];
   diet?: Diet;
+  // who they're looking for (missing = any)
+  partnerReligion?: PartnerReligion;
+  partnerCaste?: PartnerCaste;
+  /** With partnerCaste 'chosen': the castes they're open to, besides their own. */
+  partnerCastes?: string[];
   // education & work
   education?: string;
   profession?: string;
@@ -127,7 +137,25 @@ export interface FamilyWord {
 export interface BirthDetails {
   birthDate: string; // YYYY-MM-DD
   birthTime: string; // HH:mm (24h)
+  /** As chosen from the place search, e.g. "Salem, Tamil Nadu, India". */
   birthPlace: string;
+  /** Exact coordinates and time zone of the birth place: the horoscope depends on them. */
+  birthLatitude: number;
+  birthLongitude: number;
+  birthTimezone: string; // IANA, e.g. Asia/Kolkata
+}
+
+/** A town or city from the place search. */
+export interface Place {
+  id: string;
+  name: string;
+  /** State / district / country, for telling places with the same name apart. */
+  region: string;
+  country: string;
+  countryCode: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
 }
 
 /** The shareable horoscope summary. */

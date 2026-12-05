@@ -1,7 +1,6 @@
 import { Stack } from 'expo-router';
 import React from 'react';
 import { wineHeader } from '@/constants/navigation';
-import { colors } from '@/constants/theme';
 
 export default function AuthLayout() {
   return (

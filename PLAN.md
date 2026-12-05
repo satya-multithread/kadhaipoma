@@ -104,6 +104,9 @@ The rules:
 | 4 | Marital status | `marital_status` | chips: Never married / Divorced / Widowed / Awaiting divorce |
 | 5 | Religion | `religion` | chips |
 | 6 | Community / caste *(skippable)* | `community` | text with suggestions |
+| 6a | Sub-caste *(optional, only if a caste was given)* | `sub_caste` | text |
+| 6b | Matches from the same religion only, or any? | `partner_religion` | chips: "Hindu only" / Any religion |
+| 6c | *(only if a caste was given)* Caste: only theirs, caste no bar, or a few castes | `partner_caste`, `partner_castes` | chips, then text (comma-separated) for "a few castes" |
 | 7 | Mother tongue | `mother_tongue` | chips |
 | 8 | **Languages known** | `languages_known` | **multi-select** chips (Tamil, English, Hindi, Telugu, Kannada, Malayalam, …) |
 | 9 | City they live in | `city` | text with suggestions |
@@ -115,7 +118,8 @@ The rules:
 | 13 | Height | `height_cm` | text: understands 5'6", 5 6, 168 cm |
 | 14 | Food preference | `diet` | chips |
 
-**2. Birth details**: date, time and place pickers → horoscope (v0 flow).
+**2. Birth details**: the phone's own date and time pickers (read back in words), and a place search that resolves
+to a town with latitude, longitude and time zone → horoscope (v0 flow).
 
 **3. Interests, one screen of tappable chips** (about 30 seconds, skippable, up to 5 per row):
 
@@ -284,6 +288,10 @@ create table public.profiles (
   -- background & languages (onboarding)
   religion            text,
   community           text,
+  sub_caste           text,
+  partner_religion    text not null default 'any' check (partner_religion in ('same', 'any')),
+  partner_caste       text not null default 'any' check (partner_caste in ('same', 'any', 'chosen')),
+  partner_castes      text[] not null default '{}',  -- with 'chosen': castes besides their own
   mother_tongue       text,
   languages_known     text[] not null default '{}',
   diet                text check (diet in ('vegetarian', 'eggetarian', 'non_vegetarian', 'vegan')),
@@ -297,7 +305,6 @@ create table public.profiles (
   income_band         text,
   -- deliberately NOT collected: smoking, drinking and similar habits (see §1b)
   children            text check (children in ('none', 'living_with_me', 'not_living_with_me')),
-  sub_caste           text,
   gothram             text,
   native_place        text,
   values_note         text,
@@ -390,9 +397,9 @@ create table public.birth_details (           -- only people on the profile
   birth_date    date not null,
   birth_time    time not null,
   birth_place   text not null,
-  latitude      double precision,
-  longitude     double precision,
-  timezone      text
+  latitude      double precision not null,
+  longitude     double precision not null,
+  timezone      text not null              -- IANA, e.g. Asia/Kolkata
 );
 
 create table public.horoscopes (              -- shareable summary

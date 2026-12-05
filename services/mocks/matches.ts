@@ -1,4 +1,4 @@
-import type { Diet, Gender, MaritalStatus, WeddingEvent } from '@/types/domain';
+import type { Diet, Gender, MaritalStatus, PartnerCaste, PartnerReligion, WeddingEvent } from '@/types/domain';
 
 /**
  * Other families' brides and grooms for the matches feed (mock mode only).
@@ -13,6 +13,10 @@ export interface PoolProfile {
   city: string;
   religion: string;
   community?: string;
+  /** Their family's preference; missing = any. */
+  partnerReligion?: PartnerReligion;
+  partnerCaste?: PartnerCaste;
+  partnerCastes?: string[];
   motherTongue: string;
   languagesKnown: string[];
   maritalStatus: MaritalStatus;
@@ -44,6 +48,7 @@ export const MATCH_POOL: PoolProfile[] = [
     id: 'm-vignesh', name: 'Vignesh Raman', age: 31, heightCm: 178, city: 'Bengaluru', community: 'Iyer',
     languagesKnown: ['Tamil', 'English', 'Kannada'], maritalStatus: 'never_married', diet: 'vegetarian',
     education: 'MD (Cardiology)', profession: 'Cardiologist', rasi: 'Simmam', nakshatra: 'Magha', hasPhoto: true,
+    partnerReligion: 'same', partnerCaste: 'same',
     managedBy: 'family', about: 'Posted by his father. Vignesh is calm, loves Carnatic music and long drives.',
   }),
   groom({
@@ -116,6 +121,7 @@ export const MATCH_POOL: PoolProfile[] = [
     id: 'f-revathi', name: 'Revathi Srinivasan', age: 29, heightCm: 157, city: 'Chennai', community: 'Iyengar',
     languagesKnown: ['Tamil', 'English', 'Hindi'], maritalStatus: 'never_married', diet: 'vegetarian',
     education: 'LLB', profession: 'Lawyer', rasi: 'Kanni', nakshatra: 'Chitra', hasPhoto: false, managedBy: 'family',
+    partnerReligion: 'same', partnerCaste: 'chosen', partnerCastes: ['Iyer'],
   }),
 ];
 

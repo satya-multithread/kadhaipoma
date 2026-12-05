@@ -21,6 +21,10 @@ export const onboardingBasicsSchema = z
     maritalStatus: z.enum(['never_married', 'divorced', 'widowed', 'awaiting_divorce']),
     religion: z.string().min(1),
     community: z.string().trim().optional(),
+    subCaste: z.string().trim().optional(),
+    partnerReligion: z.enum(['same', 'any']),
+    partnerCaste: z.enum(['same', 'any', 'chosen']).optional(),
+    partnerCastes: z.array(z.string().trim().min(1)).optional(),
     motherTongue: z.string().min(1),
     languagesKnown: z.array(z.string()).min(1),
     city: z.string().trim().min(2),
@@ -41,8 +45,14 @@ export type OnboardingBasics = z.infer<typeof onboardingBasicsSchema>;
 export const birthDetailsSchema = z.object({
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick the date of birth'),
   birthTime: z.string().regex(/^\d{2}:\d{2}$/, 'Pick the time of birth'),
-  birthPlace: z.string().trim().min(2, 'Enter the place of birth'),
+  birthPlace: z.string().trim().min(2, 'Search for the place of birth and pick it from the list'),
+  birthLatitude: z.number().min(-90).max(90),
+  birthLongitude: z.number().min(-180).max(180),
+  birthTimezone: z.string().min(3, 'Search for the place of birth and pick it from the list'),
 });
+
+/** A caste preference of "a few castes" needs at least one caste named. */
+export const partnerCastesMessage = 'Name at least one other caste you’re open to, or pick “Caste no bar”.';
 
 /** What "Edit details" can change after onboarding. Gender and birth details stay as set at sign-up. */
 export const profileEditSchema = z.object({
@@ -52,6 +62,10 @@ export const profileEditSchema = z.object({
   city: z.string().trim().min(2, 'Enter the city'),
   religion: z.string().min(1, 'Pick a religion'),
   community: z.string().trim().optional(),
+  subCaste: z.string().trim().optional(),
+  partnerReligion: z.enum(['same', 'any']),
+  partnerCaste: z.enum(['same', 'any', 'chosen']),
+  partnerCastes: z.array(z.string().trim().min(1)),
   motherTongue: z.string().min(1, 'Pick the mother tongue'),
   languagesKnown: z.array(z.string()).min(1, 'Pick at least one language'),
   education: z.string().trim().min(2, 'Enter the highest education'),
@@ -60,9 +74,12 @@ export const profileEditSchema = z.object({
   employer: z.string().trim().optional(),
   workCity: z.string().trim().optional(),
   diet: z.enum(['vegetarian', 'eggetarian', 'non_vegetarian', 'vegan']),
+}).refine((v) => !v.community || v.partnerCaste !== 'chosen' || v.partnerCastes.length > 0, {
+  message: partnerCastesMessage,
 });
 
 export type ProfileEdit = z.infer<typeof profileEditSchema>;
+
 
 export const inviteRelationSchema = z.enum([
   'father', 'mother', 'brother', 'sister', 'grandparent', 'uncle_aunt', 'cousin', 'friend',

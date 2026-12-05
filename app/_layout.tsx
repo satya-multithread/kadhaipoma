@@ -9,7 +9,6 @@ import React from 'react';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { wineHeader } from '@/constants/navigation';
-import { colors } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/state/session';
 import { ShortlistProvider } from '@/state/shortlist';
 import { StoreProvider } from '@/state/store';

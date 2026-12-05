@@ -12,15 +12,22 @@ import { useStore } from '@/state/store';
 const TAB_IDLE = 'rgba(241,228,214,0.62)';
 
 /** Outline when idle, filled gold when active (docs/DESIGN.md). */
-const icon =
-  (name: string) =>
-  ({ focused }: { focused: boolean }) => (
+function TabIcon({ name, focused }: { name: string; focused: boolean }) {
+  return (
     <Ionicons
       name={(focused ? name : `${name}-outline`) as IconName}
       size={23}
       color={focused ? colors.gold : TAB_IDLE}
     />
   );
+}
+
+function icon(name: string) {
+  function Icon({ focused }: { focused: boolean }) {
+    return <TabIcon name={name} focused={focused} />;
+  }
+  return Icon;
+}
 
 export default function TabsLayout() {
   const { activeProfile } = useSession();

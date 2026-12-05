@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Pressable, Text } from 'react-native';
 import { KalyanaVirunthu } from '@/components/KalyanaVirunthu';
 import { LiveMatchCard } from '@/components/MatchCard';
 import { MatchFilterBar } from '@/components/MatchFilterBar';
@@ -8,6 +9,7 @@ import { TabScreen } from '@/components/TabScreen';
 import { EmptyState, ScreenHeader, SectionHeader, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { type FilterOptions, fetchMatches, getFilterOptions } from '@/services/discovery';
+import { describePartnerPreference } from '@/services/onboardingScript';
 import { useSession } from '@/state/session';
 import { useStore } from '@/state/store';
 import { type MatchFilters, type MatchProfile, NO_FILTERS } from '@/types/domain';
@@ -56,6 +58,9 @@ export default function MatchesScreen() {
   const isGuardian = account?.role === 'family_guardian';
   const who = viewer.gender === 'female' ? 'grooms' : 'brides';
   const countLabel = (n: number) => `${n} ${n === 1 ? who.slice(0, -1) : who}`;
+  const preference = describePartnerPreference(viewer);
+  const narrowed =
+    viewer.partnerReligion === 'same' || (!!viewer.community && (viewer.partnerCaste ?? 'any') !== 'any');
   const openMatch = (id: string) => router.push({ pathname: '/profile/[id]', params: { id } });
 
   const virunthu = (
@@ -81,6 +86,20 @@ export default function MatchesScreen() {
       }
     >
       <MatchFilterBar filters={filters} options={options} onChange={setFilters} />
+      {narrowed && (
+        <Pressable
+          onPress={() => router.push('/edit-profile')}
+          accessibilityRole="button"
+          accessibilityLabel={`Looking for ${preference}. Change`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 44 }}
+        >
+          <Ionicons name="people-outline" size={16} color={colors.accentInk} />
+          <Text style={[styles.caption, { flex: 1, color: colors.muted }]}>
+            Looking for <Text style={{ color: colors.text, fontWeight: '600' }}>{preference}</Text>
+          </Text>
+          <Text style={[styles.caption, { color: colors.primary, fontWeight: '600' }]}>Change</Text>
+        </Pressable>
+      )}
 
       {matches == null ? (
         <ActivityIndicator color={colors.primary} style={{ marginVertical: space(8) }} />

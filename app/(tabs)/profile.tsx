@@ -7,7 +7,7 @@ import { TabScreen } from '@/components/TabScreen';
 import { Button, Card, Pill, SectionHeader, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { listInterestTags, getProfileInterests } from '@/services/interests';
-import { formatHeight } from '@/services/onboardingScript';
+import { describePartnerPreference, formatHeight } from '@/services/onboardingScript';
 import { getFamilyLinks, getHoroscope } from '@/services/profiles';
 import { useSession } from '@/state/session';
 import type { FamilyLink, Horoscope, InterestTag, Profile } from '@/types/domain';
@@ -74,6 +74,8 @@ export default function ProfileScreen() {
     ['City', p.city],
     ['Religion', p.religion],
     ['Community', p.community],
+    ['Sub-caste', p.subCaste],
+    ['Looking for', describePartnerPreference(p)],
     ['Mother tongue', p.motherTongue],
     ['Languages', p.languagesKnown.join(', ')],
     ['Education', p.education],

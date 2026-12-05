@@ -13,10 +13,13 @@ import {
   RELIGIONS,
   formatHeight,
   parseHeight,
+  partnerCasteLabels,
+  partnerReligionLabels,
+  splitCastes,
 } from '@/services/onboardingScript';
 import { updateProfile } from '@/services/profiles';
 import { useSession } from '@/state/session';
-import type { Diet, EmploymentType, MaritalStatus, Profile } from '@/types/domain';
+import type { Diet, EmploymentType, MaritalStatus, PartnerCaste, PartnerReligion, Profile } from '@/types/domain';
 import { type ProfileEdit, profileEditSchema } from '@/types/schemas';
 
 const fromRecord = <K extends string>(r: Record<K, string>): ChipOption[] =>
@@ -26,8 +29,10 @@ const fromList = (xs: string[]): ChipOption[] => xs.map((x) => ({ value: x, labe
 /** Height as typed, e.g. "5′6″", shown back without the centimetres. */
 const heightText = (cm?: number) => (cm ? formatHeight(cm).split(' ')[0] : '');
 
-interface Draft extends Omit<ProfileEdit, 'heightCm'> {
+interface Draft extends Omit<ProfileEdit, 'heightCm' | 'partnerCastes'> {
   height: string;
+  /** The other castes they're open to, typed with commas. */
+  partnerCastesText: string;
 }
 
 function draftFrom(p: Profile): Draft {
@@ -38,6 +43,10 @@ function draftFrom(p: Profile): Draft {
     city: p.city ?? '',
     religion: p.religion ?? '',
     community: p.community ?? '',
+    subCaste: p.subCaste ?? '',
+    partnerReligion: p.partnerReligion ?? 'any',
+    partnerCaste: p.partnerCaste ?? 'any',
+    partnerCastesText: (p.partnerCastes ?? []).join(', '),
     motherTongue: p.motherTongue ?? '',
     languagesKnown: p.languagesKnown,
     education: p.education ?? '',
@@ -62,12 +71,14 @@ export default function EditProfileScreen() {
   const self = activeProfile.candidateUserId === session.userId;
   const first = activeProfile.fullName.split(' ')[0];
   const working = d.employmentType !== 'not_working';
+  const caste = (d.community ?? '').trim();
 
   async function save() {
-    const { height, ...rest } = d;
+    const { height, partnerCastesText, ...rest } = d;
     const parsed = profileEditSchema.safeParse({
       ...rest,
       heightCm: parseHeight(height) ?? 0,
+      partnerCastes: splitCastes(partnerCastesText).filter((c) => c.toLowerCase() !== caste.toLowerCase()),
     });
     if (!parsed.success) {
       Alert.alert('Please check', parsed.error.issues[0]?.message ?? 'Some details are missing.');
@@ -117,6 +128,9 @@ export default function EditProfileScreen() {
           onToggle={(v) => set('religion', v)}
         />
         <Field label="Community / caste (optional)" value={d.community} onChangeText={(v) => set('community', v)} />
+        {caste ? (
+          <Field label="Sub-caste (optional)" value={d.subCaste ?? ''} onChangeText={(v) => set('subCaste', v)} />
+        ) : null}
         <ChoiceChips
           label="Mother tongue"
           options={fromList(LANGUAGES)}
@@ -140,6 +154,37 @@ export default function EditProfileScreen() {
           selected={[d.diet]}
           onToggle={(v) => set('diet', v as Diet)}
         />
+      </Card>
+
+      <Card>
+        <Text style={[styles.h2, { marginBottom: space(1) }]}>Looking for</Text>
+        <Text style={[styles.muted, { marginBottom: space(3) }]}>
+          Matches are shown only from the religion and castes chosen here.
+        </Text>
+        <ChoiceChips
+          label="Religion"
+          options={fromRecord(partnerReligionLabels(d.religion))}
+          selected={[d.partnerReligion]}
+          onToggle={(v) => set('partnerReligion', v as PartnerReligion)}
+        />
+        {caste ? (
+          <>
+            <ChoiceChips
+              label="Caste"
+              options={fromRecord(partnerCasteLabels(caste))}
+              selected={[d.partnerCaste]}
+              onToggle={(v) => set('partnerCaste', v as PartnerCaste)}
+            />
+            {d.partnerCaste === 'chosen' && (
+              <Field
+                label={`Castes besides ${caste}`}
+                value={d.partnerCastesText}
+                onChangeText={(v) => set('partnerCastesText', v)}
+                hint="Separate them with commas, like Pillai, Chettiar"
+              />
+            )}
+          </>
+        ) : null}
       </Card>
 
       <Card>

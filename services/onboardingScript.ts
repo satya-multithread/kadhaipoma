@@ -3,6 +3,8 @@ import type {
   EmploymentType,
   Gender,
   MaritalStatus,
+  PartnerCaste,
+  PartnerReligion,
   ProfileFor,
   Relationship,
 } from '@/types/domain';
@@ -25,6 +27,10 @@ export interface OnboardingAnswers {
   maritalStatus?: MaritalStatus;
   religion?: string;
   community?: string;
+  subCaste?: string;
+  partnerReligion?: PartnerReligion;
+  partnerCaste?: PartnerCaste;
+  partnerCastes?: string[];
   motherTongue?: string;
   languagesKnown?: string[];
   city?: string;
@@ -111,6 +117,42 @@ export const DIET: Record<Diet, string> = {
   non_vegetarian: 'Non-vegetarian',
   vegan: 'Vegan',
 };
+
+/** "Hindu only" / "Any religion", worded around their own religion. */
+export function partnerReligionLabels(religion?: string): Record<PartnerReligion, string> {
+  return { same: religion && religion !== 'Other' ? `${religion} only` : 'Same religion only', any: 'Any religion' };
+}
+
+/** "Mudaliar only" / "Caste no bar" / "A few castes". */
+export function partnerCasteLabels(community?: string): Record<PartnerCaste, string> {
+  return { same: community ? `${community} only` : 'Same caste only', any: 'Caste no bar', chosen: 'A few castes' };
+}
+
+/** "Mudaliar, Pillai, Chettiar" → ["Mudaliar", "Pillai", "Chettiar"], without repeats. */
+export function splitCastes(raw: string): string[] {
+  const seen = new Set<string>();
+  return raw
+    .split(/[,\n]/)
+    .map((x) => x.trim())
+    .filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
+}
+
+/** One line for the profile: "Hindu only · Mudaliar, Pillai" or "Any religion · Caste no bar". */
+export function describePartnerPreference(p: {
+  religion?: string;
+  community?: string;
+  partnerReligion?: PartnerReligion;
+  partnerCaste?: PartnerCaste;
+  partnerCastes?: string[];
+}): string {
+  const religion = partnerReligionLabels(p.religion)[p.partnerReligion ?? 'any'];
+  if (!p.community) return religion;
+  const caste =
+    p.partnerCaste === 'chosen'
+      ? [p.community, ...(p.partnerCastes ?? [])].join(', ')
+      : partnerCasteLabels(p.community)[p.partnerCaste ?? 'any'];
+  return `${religion} · ${caste}`;
+}
 
 const fromRecord = <K extends string>(r: Record<K, string>): BotOption[] =>
   (Object.keys(r) as K[]).map((k) => ({ label: r[k], value: k }));
@@ -218,6 +260,49 @@ export const BOT_STEPS: BotStep[] = [
     ask: () => 'Community or caste? You can skip this if it doesn’t matter to your family.',
     placeholder: 'e.g. Mudaliar, Iyer, Nadar, Reddy…',
     apply: (a, v) => ({ answers: { ...a, community: text(v) || undefined } }),
+  },
+  {
+    id: 'subCaste',
+    input: 'text',
+    optional: true,
+    when: (a) => !!a.community,
+    ask: () => 'Sub-caste, if your family goes by one? This is optional.',
+    placeholder: 'e.g. Thondaimandala, Vadama…',
+    apply: (a, v) => ({ answers: { ...a, subCaste: text(v) || undefined } }),
+  },
+  {
+    id: 'partnerReligion',
+    input: 'single',
+    ask: (a) => `Should ${whose(a)} matches be from the same religion only, or is any religion fine?`,
+    options: (a) => fromRecord(partnerReligionLabels(a.religion)),
+    apply: (a, v) => ({
+      answers: { ...a, partnerReligion: v as PartnerReligion },
+      shown: partnerReligionLabels(a.religion)[v as PartnerReligion],
+    }),
+  },
+  {
+    id: 'partnerCaste',
+    input: 'single',
+    when: (a) => !!a.community,
+    ask: (a) => `And caste? Only ${a.community}, caste no bar, or a few castes you’re open to?`,
+    options: (a) => fromRecord(partnerCasteLabels(a.community)),
+    apply: (a, v) => ({
+      answers: { ...a, partnerCaste: v as PartnerCaste, partnerCastes: v === 'chosen' ? a.partnerCastes : undefined },
+      shown: partnerCasteLabels(a.community)[v as PartnerCaste],
+    }),
+  },
+  {
+    id: 'partnerCastes',
+    input: 'text',
+    when: (a) => a.partnerCaste === 'chosen',
+    ask: (a) => `Which castes besides ${a.community}? Separate them with commas.`,
+    placeholder: 'e.g. Pillai, Chettiar',
+    apply: (a, v) => {
+      const list = splitCastes(text(v)).filter((c) => c.toLowerCase() !== a.community?.toLowerCase());
+      return list.length === 0
+        ? { error: 'Name at least one other caste, separated by commas.' }
+        : { answers: { ...a, partnerCastes: list }, shown: list.join(', ') };
+    },
   },
   {
     id: 'motherTongue',

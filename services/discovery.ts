@@ -1,4 +1,6 @@
 import type {
+  PartnerCaste,
+  PartnerReligion,
   AgeBand,
   FamilyWord,
   MatchFilters,
@@ -49,7 +51,8 @@ export async function fetchMatches(viewer: Profile, filters: MatchFilters): Prom
 
 export async function getMatch(viewer: Profile, matchId: string): Promise<MatchProfile | null> {
   await delay(150);
-  const p = candidatesFor(viewer).find((c) => c.id === matchId);
+  // The whole pool, not just the feed, so a profile shortlisted before a preference changed still opens.
+  const p = poolFor(viewer).find((c) => c.id === matchId);
   return p ? toMatch(viewer, p) : null;
 }
 
@@ -104,12 +107,41 @@ export function upcomingWeddings(events: WeddingEvent[]): WeddingEvent[] {
 // ───────────── helpers ─────────────
 
 /** Opposite gender, published, never the viewer themself. Seed personas join the static pool. */
-function candidatesFor(viewer: Profile): PoolProfile[] {
+function poolFor(viewer: Profile): PoolProfile[] {
   const personas = [...db.profiles.values()]
     .filter((p) => p.status === 'active' && p.id !== viewer.id)
     .map(personaToPool)
     .filter((p): p is PoolProfile => !!p);
   return [...personas, ...MATCH_POOL].filter((p) => p.gender !== viewer.gender);
+}
+
+/**
+ * The feed: the pool narrowed by religion and caste preference, both ways. A family that wants only their own
+ * religion or caste neither sees nor is shown to anyone outside it. (Supabase: the same rule in the feed RPC.)
+ */
+function candidatesFor(viewer: Profile): PoolProfile[] {
+  return poolFor(viewer).filter((p) => accepts(viewer, p) && accepts(p, viewer));
+}
+
+interface Background {
+  religion?: string;
+  community?: string;
+  partnerReligion?: PartnerReligion;
+  partnerCaste?: PartnerCaste;
+  partnerCastes?: string[];
+}
+
+const same = (a?: string, b?: string) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
+/** Whether `who` is open to someone with `other`'s religion and caste. Missing preferences mean any. */
+export function accepts(who: Background, other: Background): boolean {
+  if (who.partnerReligion === 'same' && who.religion && !same(who.religion, other.religion)) return false;
+  if (!who.community) return true;
+  if (who.partnerCaste === 'same') return same(who.community, other.community);
+  if (who.partnerCaste === 'chosen') {
+    return [who.community, ...(who.partnerCastes ?? [])].some((c) => same(c, other.community));
+  }
+  return true;
 }
 
 function personaToPool(p: Profile): PoolProfile | null {
@@ -125,6 +157,9 @@ function personaToPool(p: Profile): PoolProfile | null {
     city: p.city ?? '',
     religion: p.religion ?? '',
     community: p.community,
+    partnerReligion: p.partnerReligion,
+    partnerCaste: p.partnerCaste,
+    partnerCastes: p.partnerCastes,
     motherTongue: p.motherTongue ?? '',
     languagesKnown: p.languagesKnown,
     maritalStatus: p.maritalStatus,

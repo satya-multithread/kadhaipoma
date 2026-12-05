@@ -86,9 +86,13 @@ One heading scale per screen. Section headings are short nouns ("More matches", 
   status bar is light everywhere.
 - **Forms** use `components/FormScroll.tsx` and pass the main button as `footer`: it rides above the keyboard, so
   nobody has to dismiss the keyboard to find it. The last text field's return key also submits.
-- **Dates and times** are typed into boxes (`components/DateTimeInputs.tsx`: DD / MM / YYYY and HH : MM with
-  AM / PM), with the result read back in words ("✓ Wednesday, 14 February 1996"). No scroll wheels: they're easy to
-  change by mistake.
+- **Dates and times** use `components/DateTimeField.tsx`: a field that opens the phone's own picker (Android's
+  calendar and clock dialogs; on iPhone the wheel sits in a sheet and nothing changes until **Done**), then reads the
+  value back in words ("Wednesday, 14 February 1996", "6:45 AM (morning)"). Never free-typed digits.
+- **Place of birth** uses `components/PlaceField.tsx`: search, pick a real town, then a gold card shows the town,
+  latitude/longitude and time zone so the family can check it before the horoscope is made. Search runs on
+  Open-Meteo's free geocoder for now (non-commercial tier); before launch it moves behind a Supabase Edge Function
+  with a licensed geocoder.
 
 - **Buttons:** one `primary` per screen (filled wine), `gold` only on wine surfaces, `secondary` (white with wine outline), `ghost`
   (text only). Labels are a verb and an object: "Send interest", "Scan an invitation", never "Submit" or "OK".

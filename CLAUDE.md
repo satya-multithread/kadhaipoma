@@ -35,6 +35,9 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 - **Events in v1 are real, in-person weddings only** (anyone's: family, friend, colleague…). Printed or digital
   invitations are both fine; online-only events are refused. Don't add other event types until the user asks
   (they plan to, from launch feedback).
+- **Religion & caste preference:** each profile says whether matches must share its religion (`same`/`any`) and,
+  when a caste is given, caste (`same`, `any` = caste no bar, or `chosen` castes). The feed applies it **both ways**
+  (`accepts()` in `services/discovery.ts`; the feed RPC/RLS must do the same in Supabase). Sub-caste is optional.
 - Never remove a core piece (family roles, events) because of a passing remark — ask the user first.
 - Access rules live in one place on the client (`services/permissions.ts`) and are **enforced by Supabase Row
   Level Security** on the server. The UI hiding a button is never the security boundary.
@@ -65,7 +68,9 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   so the field being typed into always sits just above the keyboard. Chat-style screens use the library's
   `KeyboardAvoidingView` and scroll to the latest message when the keyboard opens. Never use a plain `ScrollView`
   for a form. Pass the form's main button as FormScroll's `footer` so it stays above the keyboard. Dates and times
-  use the typed boxes in `components/DateTimeInputs.tsx`, never scroll wheels.
+  use `components/DateTimeField.tsx`: the phone's own picker (Android calendar/clock; iOS wheel in a sheet with
+  Cancel/Done), read back in words. Never free-typed digits. Places of birth use `components/PlaceField.tsx`, which
+  resolves to a real town with latitude, longitude and time zone (horoscopes depend on them).
 - **UI UX Pro Max skill** (`.claude/skills/ui-ux-pro-max`, third-party, offline): use it for UX rules (accessibility,
   touch targets, forms, navigation) and its pre-delivery checklist (`references/pro-rules.md`). Search it with
   `python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<query>" --stack react-native` (or `--domain ux`) from the

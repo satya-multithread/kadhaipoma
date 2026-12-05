@@ -2,10 +2,13 @@ import { FormScroll } from '@/components/FormScroll';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Text } from 'react-native';
-import { DateInput, TimeInput } from '@/components/DateTimeInputs';
-import { Button, Card, Field, styles } from '@/components/ui';
+import { DateTimeField } from '@/components/DateTimeField';
+import { PlaceField } from '@/components/PlaceField';
+import { Button, Card, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { generateHoroscope } from '@/services/horoscope';
+import { placeLabel } from '@/services/places';
+import type { Place } from '@/types/domain';
 import { saveBirthAndHoroscope } from '@/services/profiles';
 import { useSession } from '@/state/session';
 import { birthDetailsSchema } from '@/types/schemas';
@@ -16,7 +19,7 @@ export default function BirthDetailsScreen() {
   const { session, account, activeProfile, refresh } = useSession();
   const [birthDate, setBirthDate] = useState('');
   const [birthTime, setBirthTime] = useState('');
-  const [birthPlace, setBirthPlace] = useState('');
+  const [place, setPlace] = useState<Place | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -28,7 +31,10 @@ export default function BirthDetailsScreen() {
     const parsed = birthDetailsSchema.safeParse({
       birthDate,
       birthTime,
-      birthPlace,
+      birthPlace: place ? placeLabel(place) : '',
+      birthLatitude: place?.latitude,
+      birthLongitude: place?.longitude,
+      birthTimezone: place?.timezone,
     });
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Please complete all three fields');
     setError(null);
@@ -53,7 +59,7 @@ export default function BirthDetailsScreen() {
           title="Generate horoscope"
           onPress={submit}
           loading={loading}
-          disabled={!birthDate || !birthTime || !birthPlace.trim()}
+          disabled={!birthDate || !birthTime || !place}
         />
       }
     >
@@ -63,17 +69,16 @@ export default function BirthDetailsScreen() {
       </Text>
 
       <Card>
-        <DateInput label="Date of birth" value={birthDate} onChange={setBirthDate} maximumDate={new Date()} />
-        <TimeInput label="Time of birth" value={birthTime} onChange={setBirthTime} />
-        <Field
-          label="Place of birth"
-          value={birthPlace}
-          onChangeText={setBirthPlace}
-          placeholder="Town / city, e.g. Tiruchirappalli"
-          hint="Used for the exact latitude, longitude and time zone."
-          returnKeyType="go"
-          onSubmitEditing={submit}
+        <DateTimeField
+          label="Date of birth"
+          mode="date"
+          value={birthDate}
+          onChange={setBirthDate}
+          maximumDate={new Date()}
+          minimumDate={new Date(1940, 0, 1)}
         />
+        <DateTimeField label="Time of birth" mode="time" value={birthTime} onChange={setBirthTime} />
+        <PlaceField label="Place of birth" value={place} onChange={setPlace} />
       </Card>
 
       <Text style={[styles.muted, { marginVertical: space(4), fontSize: 12 }]}>

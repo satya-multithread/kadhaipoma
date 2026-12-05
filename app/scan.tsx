@@ -3,7 +3,7 @@ import { FormScroll } from '@/components/FormScroll';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Image, Platform, ScrollView, Text, View } from 'react-native';
-import { DateInput, TimeInput } from '@/components/DateTimeInputs';
+import { DateTimeField } from '@/components/DateTimeField';
 import { Button, Card, Field, Pill, styles } from '@/components/ui';
 import { USE_MOCKS } from '@/services/config';
 import { geocodeVenue, parseInvitation } from '@/services/invitation';
@@ -170,8 +170,8 @@ export default function ScanScreen() {
         <Field label="Groom" value={data.groomName} onChangeText={set('groomName')} />
         <Field label="Venue" value={data.venueName} onChangeText={set('venueName')} />
         <Field label="Venue address" value={data.venueAddress} onChangeText={set('venueAddress')} multiline />
-        <DateInput label="Date" value={data.date} onChange={set('date')} minimumYear={new Date().getFullYear() - 1} />
-        <TimeInput label="Muhurtham / start time" value={data.time} onChange={set('time')} />
+        <DateTimeField label="Date" mode="date" value={data.date} onChange={set('date')} initial={new Date()} />
+        <DateTimeField label="Muhurtham / start time" mode="time" value={data.time} onChange={set('time')} />
       </Card>
 
       <Text style={[styles.muted, { fontSize: 12 }]}>
