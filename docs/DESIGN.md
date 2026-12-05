@@ -4,6 +4,10 @@ Read this before changing any screen. The goal: an app a family would trust with
 future. It should feel **warm, calm and premium**, like a good wedding invitation, never like a generic template
 or a dating app.
 
+For UX rules and a final checklist, also use the UI UX Pro Max skill in `.claude/skills/ui-ux-pro-max` (how to run it:
+CLAUDE.md, Design). This guide decides the look: its generic suggestions for dating apps (glassmorphism, aurora,
+pink gradients) don't apply to Kadhaipoma.
+
 Tokens live in `constants/theme.ts`; shared pieces in `components/ui.tsx`. Use them. Don't hard-code colours,
 sizes or shadows in screens.
 

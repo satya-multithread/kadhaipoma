@@ -65,6 +65,11 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   so the field being typed into always sits just above the keyboard. Chat-style screens use the library's
   `KeyboardAvoidingView` and scroll to the latest message when the keyboard opens. Never use a plain `ScrollView`
   for a form.
+- **UI UX Pro Max skill** (`.claude/skills/ui-ux-pro-max`, third-party, offline): use it for UX rules (accessibility,
+  touch targets, forms, navigation) and its pre-delivery checklist (`references/pro-rules.md`). Search it with
+  `python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<query>" --stack react-native` (or `--domain ux`) from the
+  project root. Where its style or colour suggestions differ from `docs/DESIGN.md`, DESIGN.md wins. Don't run its
+  `--persist` option; the design system lives in DESIGN.md.
 - Tab screens use `components/TabScreen.tsx` (no navigation header; the screen draws its own serif title).
 
 ## Code style
