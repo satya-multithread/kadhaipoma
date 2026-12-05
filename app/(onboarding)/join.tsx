@@ -47,7 +47,10 @@ export default function JoinScreen() {
   }
 
   return (
-    <FormScroll contentContainerStyle={{ padding: space(5), gap: space(4) }}>
+    <FormScroll
+      contentContainerStyle={{ padding: space(5), gap: space(4) }}
+      footer={<Button title={`Join ${first}’s family`} onPress={join} loading={saving} />}
+    >
       <View style={{ gap: space(2) }}>
         <Text style={{ fontSize: 40 }}>👪</Text>
         <Text style={styles.h1}>Vanakkam!</Text>
@@ -89,8 +92,6 @@ export default function JoinScreen() {
           Shown on {first}’s profile to other families, with your name. {about.length}/{ABOUT_MAX}
         </Text>
       </Card>
-
-      <Button title={`Join ${first}’s family`} onPress={join} loading={saving} />
       <Button
         title="This isn’t for me: create my own profile"
         variant="ghost"

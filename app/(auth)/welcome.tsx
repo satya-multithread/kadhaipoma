@@ -1,12 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
+import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, type IconName } from '@/components/ui';
-import { colors, fonts, space } from '@/constants/theme';
+import { colors, fonts, space, wineGradient } from '@/constants/theme';
 
 const POINTS: [IconName, string][] = [
   ['people-outline', 'For you, or for your son, daughter or sibling'],
@@ -18,15 +17,8 @@ const POINTS: [IconName, string][] = [
 /** The first screen: Kanjeevaram wine and temple gold, like the cover of a wedding invitation. */
 export default function Welcome() {
   const router = useRouter();
-  // Light status bar on the wine cover only; back to dark when another screen takes focus.
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle('light');
-      return () => setStatusBarStyle('dark');
-    }, []),
-  );
   return (
-    <LinearGradient colors={['#7E2A40', '#4A1222']} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={{ flex: 1 }}>
+    <LinearGradient colors={wineGradient} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }}>
         <View style={{ flex: 1, padding: space(7), justifyContent: 'center' }}>
           <View style={s.seal}>
@@ -65,8 +57,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   sealText: { fontFamily: fonts.displayBold, fontSize: 36, lineHeight: 40, color: colors.gold },
-  name: { fontFamily: fonts.displayBold, fontSize: 52, lineHeight: 58, color: '#FBF3E4', marginTop: space(6) },
+  name: { fontFamily: fonts.displayBold, fontSize: 52, lineHeight: 58, color: colors.ivory, marginTop: space(6) },
   rule: { width: 48, height: 2, borderRadius: 1, backgroundColor: colors.gold, marginTop: space(3) },
-  tagline: { fontSize: 17, lineHeight: 25, color: '#F1E4D6', marginTop: space(4) },
-  point: { flex: 1, fontSize: 15, lineHeight: 21, color: '#F1E4D6' },
+  tagline: { fontSize: 17, lineHeight: 25, color: colors.ivorySoft, marginTop: space(4) },
+  point: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.ivorySoft },
 });

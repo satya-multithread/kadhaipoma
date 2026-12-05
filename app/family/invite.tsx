@@ -98,6 +98,8 @@ export default function InviteFamilyScreen() {
           value={value}
           onChangeText={setValue}
           placeholder={method === 'phone' ? '98765 43210' : 'name@example.com'}
+          returnKeyType="send"
+          onSubmitEditing={() => value.trim().length >= 5 && send()}
           keyboardType={method === 'phone' ? 'phone-pad' : 'email-address'}
           autoCapitalize="none"
           hint={

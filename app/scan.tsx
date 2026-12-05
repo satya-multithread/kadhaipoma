@@ -3,7 +3,7 @@ import { FormScroll } from '@/components/FormScroll';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Image, Platform, ScrollView, Text, View } from 'react-native';
-import { DateTimeField } from '@/components/DateTimeField';
+import { DateInput, TimeInput } from '@/components/DateTimeInputs';
 import { Button, Card, Field, Pill, styles } from '@/components/ui';
 import { USE_MOCKS } from '@/services/config';
 import { geocodeVenue, parseInvitation } from '@/services/invitation';
@@ -149,7 +149,10 @@ export default function ScanScreen() {
 
   if (!data) return null;
   return (
-    <FormScroll contentContainerStyle={{ padding: space(5), gap: space(4) }}>
+    <FormScroll
+      contentContainerStyle={{ padding: space(5), gap: space(4) }}
+      footer={<Button title="Add wedding" onPress={confirm} loading={phase === 'saving'} />}
+    >
       <View
         style={{
           flexDirection: 'row',
@@ -167,15 +170,13 @@ export default function ScanScreen() {
         <Field label="Groom" value={data.groomName} onChangeText={set('groomName')} />
         <Field label="Venue" value={data.venueName} onChangeText={set('venueName')} />
         <Field label="Venue address" value={data.venueAddress} onChangeText={set('venueAddress')} multiline />
-        <DateTimeField label="Date" mode="date" value={data.date} onChange={set('date')} />
-        <DateTimeField label="Muhurtham / start time" mode="time" value={data.time} onChange={set('time')} />
+        <DateInput label="Date" value={data.date} onChange={set('date')} minimumYear={new Date().getFullYear() - 1} />
+        <TimeInput label="Muhurtham / start time" value={data.time} onChange={set('time')} />
       </Card>
 
       <Text style={[styles.muted, { fontSize: 12 }]}>
         🔒 The invitation image isn’t shown to anyone. Only guests who scan the same invitation join this wedding.
       </Text>
-
-      <Button title="Add wedding" onPress={confirm} loading={phase === 'saving'} />
       <Button title="Start over" variant="ghost" onPress={reset} />
     </FormScroll>
   );

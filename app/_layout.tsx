@@ -8,7 +8,8 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { colors, fonts } from '@/constants/theme';
+import { wineHeader } from '@/constants/navigation';
+import { colors } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/state/session';
 import { ShortlistProvider } from '@/state/shortlist';
 import { StoreProvider } from '@/state/store';
@@ -27,7 +28,7 @@ export default function RootLayout() {
         <SessionProvider>
           <StoreProvider>
             <ShortlistProvider>
-              <StatusBar style="dark" />
+              <StatusBar style="light" />
               <Gate />
             </ShortlistProvider>
           </StoreProvider>
@@ -53,15 +54,7 @@ function Gate() {
   return (
     <Stack
       screenOptions={{
-        headerTintColor: colors.primary,
-        headerStyle: { backgroundColor: colors.bg },
-        headerTitleStyle: {
-          color: colors.text,
-          fontFamily: fonts.display,
-          fontSize: 18,
-        },
-        contentStyle: { backgroundColor: colors.bg },
-        headerShadowVisible: false,
+        ...wineHeader,
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />

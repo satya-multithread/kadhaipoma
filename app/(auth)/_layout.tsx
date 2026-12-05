@@ -1,16 +1,13 @@
 import { Stack } from 'expo-router';
 import React from 'react';
-import { colors, fonts } from '@/constants/theme';
+import { wineHeader } from '@/constants/navigation';
+import { colors } from '@/constants/theme';
 
 export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
-        headerTintColor: colors.primary,
-        headerStyle: { backgroundColor: colors.bg },
-        headerTitleStyle: { color: colors.text, fontFamily: fonts.display, fontSize: 18 },
-        contentStyle: { backgroundColor: colors.bg },
-        headerShadowVisible: false,
+        ...wineHeader,
       }}
     >
       <Stack.Screen name="welcome" options={{ headerShown: false }} />

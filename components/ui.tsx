@@ -86,7 +86,7 @@ export function Pill({ text, tone = 'muted', icon }: { text: string; tone?: Pill
   );
 }
 
-/** A screen title for tab screens: serif title with an optional line under it. */
+/** A tab screen's title, drawn on the wine band: ivory serif title, short gold rule, soft ivory line under it. */
 export function ScreenHeader({
   title,
   subtitle,
@@ -99,9 +99,9 @@ export function ScreenHeader({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
       <View style={{ flex: 1, gap: space(1) }}>
-        <Text style={styles.display}>{title}</Text>
-        <View style={styles.rule} />
-        {subtitle ? <Text style={styles.muted}>{subtitle}</Text> : null}
+        <Text style={[styles.display, { color: colors.ivory }]}>{title}</Text>
+        <View style={[styles.rule, { backgroundColor: colors.gold }]} />
+        {subtitle ? <Text style={[styles.muted, { color: colors.ivorySoft }]}>{subtitle}</Text> : null}
       </View>
       {right}
     </View>

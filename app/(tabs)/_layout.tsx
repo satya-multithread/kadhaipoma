@@ -8,14 +8,17 @@ import { listMyWeddings } from '@/services/discovery';
 import { useSession } from '@/state/session';
 import { useStore } from '@/state/store';
 
-/** Outline when idle, filled when active (docs/DESIGN.md). */
+/** Soft ivory for idle tabs on the wine bar. */
+const TAB_IDLE = 'rgba(241,228,214,0.62)';
+
+/** Outline when idle, filled gold when active (docs/DESIGN.md). */
 const icon =
   (name: string) =>
   ({ focused }: { focused: boolean }) => (
     <Ionicons
       name={(focused ? name : `${name}-outline`) as IconName}
       size={23}
-      color={focused ? colors.primary : colors.faint}
+      color={focused ? colors.gold : TAB_IDLE}
     />
   );
 
@@ -37,13 +40,13 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.faint,
+        tabBarActiveTintColor: colors.gold,
+        tabBarInactiveTintColor: TAB_IDLE,
         tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
         tabBarItemStyle: { paddingHorizontal: 0 },
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          backgroundColor: colors.primaryDark,
+          borderTopColor: 'rgba(227,194,122,0.25)',
           ...(Platform.OS === 'web' ? { height: 64, paddingTop: 6 } : {}),
         },
         headerShown: false,

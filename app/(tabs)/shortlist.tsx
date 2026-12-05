@@ -46,9 +46,9 @@ export default function ShortlistScreen() {
     .filter((m): m is MatchProfile => !!m);
 
   return (
-    <TabScreen>
-      <ScreenHeader title="Shortlist" subtitle="Everyone in the family on this profile sees the same list." />
-
+    <TabScreen
+      header={<ScreenHeader title="Shortlist" subtitle="Everyone in the family on this profile sees the same list." />}
+    >
       {decide && !decide.allowed && (
         <Card style={{ backgroundColor: colors.accentSoft, borderColor: colors.accentSoft }}>
           <Text style={[styles.body, { color: colors.accentInk }]}>{decide.reason}</Text>

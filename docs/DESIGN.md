@@ -20,8 +20,10 @@ sizes or shadows in screens.
 - **Wedding-invitation type.** Cormorant Garamond (bold) for names and screen titles; the system font for
   everything else, because it stays readable for parents and grandparents at any text size. Never more than these
   two.
-- **Signature surfaces** are wine with gold: the welcome screen and the Kalyana Virunthu block, like the cover of a
-  wedding invitation. Everything else stays ivory and white.
+- **Wine frames, ivory inside.** The frame of the app is wine and gold, like the welcome screen the founder chose:
+  the welcome screen, every navigation header (wine, ivory serif title, gold back arrow), the wine band at the top of
+  each tab screen, the tab bar (gold when active) and the Kalyana Virunthu block. The content in between stays light:
+  ivory background, white cards, wine buttons. Gold buttons only on wine.
 
 **Why this direction.** The UI UX Pro Max skill's luxury guidance (its "Luxury/Premium Brand" palette and "Luxury
 Serif" type pairing) is one deep, dark primary, one muted gold accent, warm stone neutrals, a refined serif and
@@ -78,6 +80,15 @@ One heading scale per screen. Section headings are short nouns ("More matches", 
 - Every tappable thing is at least 44 pt tall and answers the press (opacity 0.85 or a 0.98 scale).
 
 ## 5. Components
+
+- **Tab screens** use `components/TabScreen.tsx`: pass the title as `header` (a `ScreenHeader`), drawn on the wine
+  band; the content scrolls on ivory beneath. Stack headers come from `constants/navigation.ts` (`wineHeader`). The
+  status bar is light everywhere.
+- **Forms** use `components/FormScroll.tsx` and pass the main button as `footer`: it rides above the keyboard, so
+  nobody has to dismiss the keyboard to find it. The last text field's return key also submits.
+- **Dates and times** are typed into boxes (`components/DateTimeInputs.tsx`: DD / MM / YYYY and HH : MM with
+  AM / PM), with the result read back in words ("✓ Wednesday, 14 February 1996"). No scroll wheels: they're easy to
+  change by mistake.
 
 - **Buttons:** one `primary` per screen (filled wine), `gold` only on wine surfaces, `secondary` (white with wine outline), `ghost`
   (text only). Labels are a verb and an object: "Send interest", "Scan an invitation", never "Submit" or "OK".

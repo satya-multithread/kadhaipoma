@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, gradientFor, radius, space } from '@/constants/theme';
+import { colors, fonts, gradientFor, radius, space, wineGradient } from '@/constants/theme';
 import { fetchWeddingMatches, upcomingWeddings } from '@/services/discovery';
 import type { Profile, WeddingEvent, WeddingMatch } from '@/types/domain';
 import { Button, formatDate, styles } from './ui';
@@ -45,7 +45,7 @@ export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: Kalyana
   };
 
   return (
-    <LinearGradient colors={['#7E2A40', '#4A1222']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.wrap}>
+    <LinearGradient colors={wineGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.wrap}>
       <View style={{ gap: space(1) }}>
         <Text style={[styles.overline, { color: colors.gold }]}>Only on Kadhaipoma</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>

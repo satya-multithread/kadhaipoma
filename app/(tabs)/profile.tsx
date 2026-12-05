@@ -83,33 +83,37 @@ export default function ProfileScreen() {
   ];
 
   return (
-    <TabScreen>
-      <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
-        <MatchAvatar name={p.fullName} hasPhoto={false} size={84} />
-        <View style={{ flex: 1, gap: space(1.5) }}>
-          <Text style={styles.h1}>
-            {p.fullName}
-            {age != null ? `, ${age}` : ''}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
-            <Pill text={p.gender === 'female' ? 'Bride' : 'Groom'} tone="gold" />
-            <Pill
-              text={
-                p.candidateUserId
-                  ? account?.role === 'candidate'
-                    ? 'Your profile'
-                    : `${p.fullName.split(' ')[0]} is on the app`
-                  : `Managed by family`
-              }
-            />
-            {p.status === 'draft' && <Pill text="Draft — not visible to others yet" />}
+    <TabScreen
+      header={
+        <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
+          <MatchAvatar name={p.fullName} hasPhoto={false} size={84} />
+          <View style={{ flex: 1, gap: space(1.5) }}>
+            <Text style={[styles.h1, { color: colors.ivory }]}>
+              {p.fullName}
+              {age != null ? `, ${age}` : ''}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
+              <Pill text={p.gender === 'female' ? 'Bride' : 'Groom'} tone="gold" />
+              <Pill
+                text={
+                  p.candidateUserId
+                    ? account?.role === 'candidate'
+                      ? 'Your profile'
+                      : `${p.fullName.split(' ')[0]} is on the app`
+                    : `Managed by family`
+                }
+              />
+              {p.status === 'draft' && <Pill text="Draft — not visible to others yet" />}
+            </View>
+            {account?.role === 'family_guardian' && (
+              <Text style={[styles.muted, { marginTop: space(1), color: colors.ivorySoft }]}>
+                You’re signed in as {account.fullName}.
+              </Text>
+            )}
           </View>
-          {account?.role === 'family_guardian' && (
-            <Text style={[styles.muted, { marginTop: space(1) }]}>You’re signed in as {account.fullName}.</Text>
-          )}
         </View>
-      </View>
-
+      }
+    >
       <Button
         title="Edit details"
         icon="create-outline"

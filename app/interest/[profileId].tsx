@@ -63,7 +63,10 @@ export default function SendInterestScreen() {
   }
 
   return (
-    <FormScroll contentContainerStyle={{ padding: space(4), gap: space(4) }}>
+    <FormScroll
+      contentContainerStyle={{ padding: space(4), gap: space(4) }}
+      footer={<Button title={`Send interest to ${first}`} onPress={send} loading={sending} disabled={!ready} />}
+    >
       <Stack.Screen options={{ title: 'Send interest' }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
@@ -133,8 +136,6 @@ export default function SendInterestScreen() {
           </>
         )}
       </Card>
-
-      <Button title={`Send interest to ${first}`} onPress={send} loading={sending} disabled={!ready} />
       <Button title="Not now" variant="ghost" onPress={() => router.back()} />
     </FormScroll>
   );

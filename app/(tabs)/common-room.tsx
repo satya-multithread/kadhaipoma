@@ -15,12 +15,15 @@ const POINTS: [IconName, string][] = [
 /** Placeholder for the two-family group chat, built in Phase 3. */
 export default function CommonRoomScreen() {
   return (
-    <TabScreen>
-      <ScreenHeader
-        title="Common room"
-        subtitle="A private group where both families get to know each other."
-        right={<Pill text="Coming soon" tone="gold" />}
-      />
+    <TabScreen
+      header={
+        <ScreenHeader
+          title="Common room"
+          subtitle="A private group where both families get to know each other."
+          right={<Pill text="Coming soon" tone="gold" />}
+        />
+      }
+    >
       <Card style={{ gap: space(4) }}>
         {POINTS.map(([icon, text]) => (
           <View key={text} style={{ flexDirection: 'row', gap: space(3), alignItems: 'flex-start' }}>

@@ -86,7 +86,10 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <FormScroll contentContainerStyle={{ padding: space(4), gap: space(4) }}>
+    <FormScroll
+      contentContainerStyle={{ padding: space(4), gap: space(4) }}
+      footer={<Button title="Save changes" onPress={save} loading={saving} />}
+    >
       <Text style={styles.muted}>
         {self ? 'Change anything you entered when you signed up.' : `Change anything entered for ${first} at sign-up.`}{' '}
         Birth details and horoscope stay as they are.
@@ -160,8 +163,6 @@ export default function EditProfileScreen() {
           </>
         )}
       </Card>
-
-      <Button title="Save changes" onPress={save} loading={saving} />
       <Button title="Cancel" variant="ghost" onPress={() => router.back()} />
     </FormScroll>
   );

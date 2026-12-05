@@ -15,8 +15,7 @@ export default function EventsScreen() {
 
   if (events.length === 0) {
     return (
-      <TabScreen>
-        <ScreenHeader title="Weddings" />
+      <TabScreen header={<ScreenHeader title="Weddings" />}>
         <EmptyState
           icon="mail-open-outline"
           title="Going to a wedding soon?"
@@ -28,8 +27,10 @@ export default function EventsScreen() {
   }
 
   return (
-    <TabScreen contentContainerStyle={{ gap: space(3) }}>
-      <ScreenHeader title="Weddings" subtitle="Weddings you’re going to, and who you could meet there." />
+    <TabScreen
+      contentContainerStyle={{ gap: space(3) }}
+      header={<ScreenHeader title="Weddings" subtitle="Weddings you’re going to, and who you could meet there." />}
+    >
       <Button title="Scan another invitation" icon="scan-outline" onPress={() => router.push('/scan')} />
       <EventMap events={events} height={170} />
       {events.map((e) => (

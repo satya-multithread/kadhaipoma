@@ -15,6 +15,8 @@ export const colors = {
   accentSoft: '#F6EFE0',
   accentInk: '#7A5A1C', // gold for text on light backgrounds (passes 4.5:1)
   gold: '#E3C27A', // light gold for text and lines on the wine background
+  ivory: '#FBF3E4', // titles on wine
+  ivorySoft: '#F1E4D6', // body text on wine (passes 4.5:1)
   text: '#211A17',
   muted: '#6E645E',
   faint: '#A1978F',
@@ -51,6 +53,9 @@ export const portraitGradients: [string, string][] = [
   ['#6E4A6B', '#3A2338'], // plum silk
   ['#9A5B3C', '#53291A'], // copper
 ];
+
+/** The wine gradient for signature surfaces: the welcome screen, tab headers, Kalyana Virunthu. */
+export const wineGradient: [string, string] = ['#7E2A40', '#4A1222'];
 
 export function gradientFor(name: string): [string, string] {
   let h = 0;

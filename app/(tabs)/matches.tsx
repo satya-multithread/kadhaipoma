@@ -68,16 +68,18 @@ export default function MatchesScreen() {
   );
 
   return (
-    <TabScreen>
-      <ScreenHeader
-        title={isGuardian ? `Matches for ${firstName}` : 'Your matches'}
-        subtitle={
-          matches == null
-            ? `Finding ${who} for ${isGuardian ? firstName : 'you'}…`
-            : `${countLabel(matches.length)} · best horoscope match first`
-        }
-      />
-
+    <TabScreen
+      header={
+        <ScreenHeader
+          title={isGuardian ? `Matches for ${firstName}` : 'Your matches'}
+          subtitle={
+            matches == null
+              ? `Finding ${who} for ${isGuardian ? firstName : 'you'}…`
+              : `${countLabel(matches.length)} · best horoscope match first`
+          }
+        />
+      }
+    >
       <MatchFilterBar filters={filters} options={options} onChange={setFilters} />
 
       {matches == null ? (
