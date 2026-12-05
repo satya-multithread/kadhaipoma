@@ -1,4 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { AstroIcon } from '@/components/AstroIcon';
+import { type AstroKind, findSign } from '@/constants/astro';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 import { MatchAvatar } from '@/components/MatchCard';
@@ -126,9 +128,10 @@ export default function MatchProfileScreen() {
 
       <Card style={{ gap: space(2) }}>
         <Text style={styles.title}>Horoscope</Text>
-        <Text style={styles.body}>
-          {m.rasi} rasi · {m.nakshatra} nakshatram
-        </Text>
+        <View style={{ flexDirection: 'row', gap: space(4) }}>
+          <SignTile kind="rasi" name={m.rasi} label="Rasi" />
+          <SignTile kind="nakshatra" name={m.nakshatra} label="Nakshatram" />
+        </View>
         {m.horoscopeMatch != null ? (
           <Text style={styles.muted}>{m.horoscopeMatch} of 10 poruthams match with your horoscope (demo values).</Text>
         ) : (
@@ -159,5 +162,20 @@ export default function MatchProfileScreen() {
         />
       </View>
     </ScrollView>
+  );
+}
+
+/** A rasi or star in its gold medallion, with the name and what the symbol is. */
+function SignTile({ kind, name, label }: { kind: AstroKind; name: string; label: string }) {
+  const sign = findSign(kind, name);
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(2.5) }}>
+      <AstroIcon kind={kind} name={name} size={44} medallion />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.caption}>{label}</Text>
+        <Text style={[styles.body, { fontWeight: '700' }]}>{name}</Text>
+        {sign ? <Text style={[styles.caption, { fontWeight: '400' }]}>{sign.symbol}</Text> : null}
+      </View>
+    </View>
   );
 }

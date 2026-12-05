@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { colors, radius, space } from '@/constants/theme';
 import { AGE_BANDS, PORUTHAM_OPTIONS, type FilterOptions } from '@/services/discovery';
 import { NO_FILTERS, type MatchFilters } from '@/types/domain';
+import { AstroIcon } from './AstroIcon';
 import { styles } from './ui';
 
 type FilterKey = keyof MatchFilters;
@@ -11,6 +12,8 @@ type FilterKey = keyof MatchFilters;
 interface Choice {
   value: string;
   label: string;
+  /** A rasi shows its symbol beside the name. */
+  rasi?: boolean;
 }
 
 interface FilterDef {
@@ -56,7 +59,7 @@ export function MatchFilterBar({ filters, options, onChange }: MatchFilterBarPro
       key: 'rasi',
       title: 'Star / Rasi',
       question: 'Which rasi?',
-      choices: options.rasis.map((r) => ({ value: r, label: r })),
+      choices: options.rasis.map((r) => ({ value: r, label: r, rasi: true })),
     },
     {
       key: 'minPorutham',
@@ -149,6 +152,7 @@ export function MatchFilterBar({ filters, options, onChange }: MatchFilterBarPro
                 <Chip
                   key={c.value}
                   label={c.label}
+                  rasi={c.rasi}
                   selected={String(filters[openDef.key]) === c.value}
                   onPress={() => choose(openDef.key, c.value)}
                 />
@@ -174,9 +178,10 @@ interface ChipProps {
   subtle?: boolean;
   chevron?: boolean;
   icon?: React.ComponentProps<typeof Ionicons>['name'];
+  rasi?: boolean;
 }
 
-function Chip({ label, selected, onPress, subtle, chevron, icon }: ChipProps) {
+function Chip({ label, selected, onPress, subtle, chevron, icon, rasi }: ChipProps) {
   const fg = selected ? '#fff' : subtle ? colors.primary : colors.text;
   return (
     <Pressable
@@ -186,6 +191,7 @@ function Chip({ label, selected, onPress, subtle, chevron, icon }: ChipProps) {
       style={({ pressed }) => [s.chip, selected && s.chipOn, subtle && s.chipSubtle, pressed && { opacity: 0.75 }]}
     >
       {icon && <Ionicons name={icon} size={14} color={fg} />}
+      {rasi && <AstroIcon kind="rasi" name={label} size={18} color={selected ? colors.gold : colors.accentInk} />}
       <Text style={[s.chipText, { color: fg }]}>{label}</Text>
       {chevron && <Ionicons name="chevron-down" size={14} color={selected ? '#fff' : colors.muted} />}
     </Pressable>

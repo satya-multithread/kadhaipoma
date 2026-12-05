@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { RasiStar } from './AstroIcon';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, gradientFor, radius, space } from '@/constants/theme';
@@ -124,7 +125,7 @@ export function MatchCard({
         <View style={{ padding: space(4), gap: space(2.5) }}>
           <View style={{ gap: space(1.5) }}>
             {basics ? <Fact icon="person-outline" text={basics} /> : null}
-            <Fact icon="moon-outline" text={`${m.rasi} rasi · ${m.nakshatra} nakshatram`} />
+            <RasiStar rasi={m.rasi} nakshatra={m.nakshatra} size={16} textStyle={s.signText} />
             {m.managedBy === 'family' && <Fact icon="people-outline" text="Profile run by the family" />}
           </View>
           {reasons.length > 0 && (
@@ -281,6 +282,7 @@ const s = StyleSheet.create({
   sub: { color: 'rgba(255,255,255,0.9)', fontSize: 14, marginTop: 2 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   factText: { flex: 1, fontSize: 14, color: colors.text },
+  signText: { fontSize: 14, color: colors.text },
   actions: {
     flexDirection: 'row',
     gap: space(2),

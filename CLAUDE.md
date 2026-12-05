@@ -77,6 +77,7 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   `python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<query>" --stack react-native` (or `--domain ux`) from the
   project root. Where its style or colour suggestions differ from `docs/DESIGN.md`, DESIGN.md wins. Don't run its
   `--persist` option; the design system lives in DESIGN.md.
+- Wherever a rasi or nakshatra name appears, show its icon with `components/AstroIcon.tsx` (`docs/ASTRO_SYMBOLS.md`).
 - Tab screens use `components/TabScreen.tsx` (wine header band, ivory content); stack headers use `wineHeader`
   from `constants/navigation.ts`.
 

@@ -93,6 +93,9 @@ One heading scale per screen. Section headings are short nouns ("More matches", 
 - **Dates and times** use `components/DateTimeField.tsx`: a field that opens the phone's own picker (Android's
   calendar and clock dialogs; on iPhone the wheel sits in a sheet and nothing changes until **Done**), then reads the
   value back in words ("Wednesday, 14 February 1996", "6:45 AM (morning)"). Never free-typed digits.
+- **Rasis and stars** always appear with their traditional symbol (`components/AstroIcon.tsx`; table in
+  `docs/ASTRO_SYMBOLS.md`): a small gold line icon beside the name, or a gold medallion where the sign is the
+  subject. These are our own drawings; never use emoji or zodiac glyphs (♈) for them.
 - **Place of birth** uses `components/PlaceField.tsx`: search, pick a real town, then a gold card shows the town,
   latitude/longitude and time zone so the family can check it before the horoscope is made. Search runs on
   Open-Meteo's free geocoder for now (non-commercial tier); before launch it moves behind a Supabase Edge Function
