@@ -49,6 +49,7 @@ Tamil wedding's colours: silk saree wine instead of black, temple gold instead o
 | `accentSoft` | #F6EFE0 | gold-tinted backgrounds (porutham badge, shortlisted) |
 | `gold` light gold | #E3C27A | text, icons, lines and the gold button on wine |
 | `success` / `successSoft` | #3B7650 / #E7F1EA | match reasons, interest sent |
+| `danger` | #B3261E | a required step that's missing: red border and a line saying what to do |
 | `text`, `muted`, `faint` | #211A17, #6E645E, #A1978F | three levels of text; never lighter than `faint` for anything people must read |
 | `border` | #E8E0D4 | hairlines; prefer a soft shadow (`shadow.card`) over a heavy border |
 
@@ -86,6 +87,9 @@ One heading scale per screen. Section headings are short nouns ("More matches", 
   status bar is light everywhere.
 - **Forms** use `components/FormScroll.tsx` and pass the main button as `footer`: it rides above the keyboard, so
   nobody has to dismiss the keyboard to find it. The last text field's return key also submits.
+  Don't grey out the main button while a required field is empty (people think the app is broken): keep it
+  tappable, and on tap say what's missing (an alert on phones), turn that field's border `danger` red with a line
+  under it, and focus it.
 - **Dates and times** use `components/DateTimeField.tsx`: a field that opens the phone's own picker (Android's
   calendar and clock dialogs; on iPhone the wheel sits in a sheet and nothing changes until **Done**), then reads the
   value back in words ("Wednesday, 14 February 1996", "6:45 AM (morning)"). Never free-typed digits.

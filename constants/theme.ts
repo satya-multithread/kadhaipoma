@@ -25,6 +25,7 @@ export const colors = {
   userBubble: '#6B1E33',
   success: '#3B7650',
   successSoft: '#E7F1EA',
+  danger: '#B3261E', // a required step that's missing (text and borders)
 };
 
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };
