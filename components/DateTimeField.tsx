@@ -26,7 +26,13 @@ export function DateTimeField({
       <Text style={styles.label}>{label}</Text>
       <Pressable style={styles.input} onPress={() => setOpen((o) => !o)} accessibilityRole="button">
         <Text style={{ fontSize: 16, color: value ? colors.text : colors.muted }}>
-          {value ? (mode === 'date' ? formatDate(value) : formatTime(value)) : mode === 'date' ? 'Select date' : 'Select time'}
+          {value
+            ? mode === 'date'
+              ? formatDate(value)
+              : formatTime(value)
+            : mode === 'date'
+              ? 'Select date'
+              : 'Select time'}
         </Text>
       </Pressable>
       {open && (

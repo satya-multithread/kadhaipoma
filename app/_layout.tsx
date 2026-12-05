@@ -1,4 +1,8 @@
-import { Fraunces_600SemiBold, Fraunces_700Bold, useFonts } from '@expo-google-fonts/fraunces';
+import {
+  CormorantGaramond_600SemiBold,
+  CormorantGaramond_700Bold,
+  useFonts,
+} from '@expo-google-fonts/cormorant-garamond';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
@@ -10,10 +14,10 @@ import { ShortlistProvider } from '@/state/shortlist';
 import { StoreProvider } from '@/state/store';
 
 export default function RootLayout() {
-  // Fraunces is the display face (docs/DESIGN.md). Fall back to the system font if it fails to load.
+  // Cormorant Garamond is the display face (docs/DESIGN.md). Fall back to the system font if it fails to load.
   const [fontsLoaded, fontError] = useFonts({
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
+    CormorantGaramond_600SemiBold,
+    CormorantGaramond_700Bold,
   });
   if (!fontsLoaded && !fontError) return null;
 

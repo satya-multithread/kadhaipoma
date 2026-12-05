@@ -55,7 +55,7 @@ function Portrait({ m }: { m: MatchProfile }) {
           </View>
         )}
       </View>
-      <LinearGradient colors={['rgba(37,22,26,0)', 'rgba(37,22,26,0.62)']} style={s.shade}>
+      <LinearGradient colors={['rgba(20,10,12,0)', 'rgba(20,10,12,0.7)']} style={s.shade}>
         <Text style={s.name} numberOfLines={1}>
           {m.name}, {m.age}
         </Text>
@@ -218,7 +218,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  initial: { fontFamily: fonts.display, color: 'rgba(255,255,255,0.92)' },
+  initial: { fontFamily: fonts.displayBold, color: colors.gold },
   lockDot: {
     position: 'absolute',
     bottom: 4,
@@ -232,9 +232,9 @@ const s = StyleSheet.create({
     position: 'absolute',
     alignSelf: 'center',
     top: 28,
-    fontFamily: fonts.display,
-    fontSize: 96,
-    color: 'rgba(255,255,255,0.35)',
+    fontFamily: fonts.displayBold,
+    fontSize: 120,
+    color: 'rgba(227,194,122,0.35)',
   },
   topRow: {
     position: 'absolute',
@@ -250,7 +250,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1.5),
-    backgroundColor: 'rgba(37,22,26,0.35)',
+    backgroundColor: 'rgba(20,10,12,0.4)',
     paddingHorizontal: space(2.5),
     paddingVertical: space(1.25),
     borderRadius: radius.pill,

@@ -14,12 +14,14 @@ export function EventMap({ events, height = 180 }: { events: WeddingEvent[]; hei
   const first = events[0].coords;
   return (
     <View style={[s.wrap, { height }]}>
-      <MapView
-        style={StyleSheet.absoluteFill}
-        initialRegion={{ ...first, latitudeDelta: 0.08, longitudeDelta: 0.08 }}
-      >
+      <MapView style={StyleSheet.absoluteFill} initialRegion={{ ...first, latitudeDelta: 0.08, longitudeDelta: 0.08 }}>
         {events.map((e) => (
-          <Marker key={e.id} coordinate={e.coords} title={e.venueName} description={`${e.brideName} & ${e.groomName}`} />
+          <Marker
+            key={e.id}
+            coordinate={e.coords}
+            title={e.venueName}
+            description={`${e.brideName} & ${e.groomName}`}
+          />
         ))}
       </MapView>
     </View>

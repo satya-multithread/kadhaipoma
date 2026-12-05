@@ -45,14 +45,14 @@ export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: Kalyana
   };
 
   return (
-    <LinearGradient colors={['#FCEFD3', '#F6DDB0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.wrap}>
+    <LinearGradient colors={['#7E2A40', '#4A1222']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.wrap}>
       <View style={{ gap: space(1) }}>
-        <Text style={styles.overline}>Only on Kadhaipoma</Text>
+        <Text style={[styles.overline, { color: colors.gold }]}>Only on Kadhaipoma</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-          <Ionicons name="flower" size={22} color={colors.primary} />
+          <Ionicons name="flower" size={22} color={colors.gold} />
           <Text style={s.title}>Kalyana Virunthu</Text>
         </View>
-        <Text style={[styles.body, { color: colors.accentInk }]}>
+        <Text style={[styles.body, { color: IVORY_SOFT }]}>
           {upcoming.length === 0
             ? 'Meet families at the weddings you’re already going to.'
             : `${who[0].toUpperCase()}${who.slice(1)} going to the same weddings as you. Meet them there, with both families around.`}
@@ -61,14 +61,14 @@ export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: Kalyana
 
       {upcoming.length === 0 ? (
         <View style={{ gap: space(3) }}>
-          <Text style={styles.body}>
+          <Text style={[styles.body, { color: IVORY_SOFT }]}>
             Going to a wedding in the next few months? Scan the invitation, and we’ll show you {who} from your circle
             who are going too.
           </Text>
-          <Button title="Scan a wedding invitation" icon="scan-outline" onPress={onScan} />
+          <Button title="Scan a wedding invitation" icon="scan-outline" variant="gold" onPress={onScan} />
         </View>
       ) : matches === null ? (
-        <ActivityIndicator color={colors.primary} style={{ marginVertical: space(4) }} />
+        <ActivityIndicator color={colors.gold} style={{ marginVertical: space(4) }} />
       ) : (
         <View style={{ gap: space(3) }}>
           {matches.length > 0 ? (
@@ -121,7 +121,7 @@ export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: Kalyana
             </ScrollView>
           ) : (
             hidden.length === 0 && (
-              <Text style={styles.muted}>
+              <Text style={[styles.muted, { color: IVORY_SOFT }]}>
                 No matches have said they’re going yet. We’ll show them here as families join.
               </Text>
             )
@@ -129,18 +129,18 @@ export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: Kalyana
 
           {hidden.map((e) => (
             <Pressable key={e.id} onPress={() => onOpenEvent(e.id)} accessibilityRole="button" style={s.hiddenRow}>
-              <Ionicons name="eye-off-outline" size={18} color={colors.muted} />
-              <Text style={[styles.body, { flex: 1, fontSize: 14 }]}>
+              <Ionicons name="eye-off-outline" size={18} color={colors.gold} />
+              <Text style={[styles.body, { flex: 1, fontSize: 14, color: IVORY_SOFT }]}>
                 See who’s coming to {e.brideName.split(' ')[0]} & {e.groomName.split(' ')[0]}’s wedding on{' '}
                 {formatDate(e.date)}. Turn on “Show my profile” for it.
               </Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+              <Ionicons name="chevron-forward" size={18} color={colors.gold} />
             </Pressable>
           ))}
 
           <Pressable onPress={onScan} accessibilityRole="button" style={s.scan}>
-            <Ionicons name="scan-outline" size={16} color={colors.primary} />
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>Scan another invitation</Text>
+            <Ionicons name="scan-outline" size={16} color={colors.gold} />
+            <Text style={{ color: colors.gold, fontWeight: '700' }}>Scan another invitation</Text>
           </Pressable>
         </View>
       )}
@@ -148,18 +148,23 @@ export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: Kalyana
   );
 }
 
+/** Soft ivory for body text on the wine block (passes 4.5:1). */
+const IVORY_SOFT = '#F1E4D6';
+
 const s = StyleSheet.create({
   wrap: {
     borderRadius: radius.lg,
     padding: space(5),
     gap: space(4),
     marginVertical: space(2),
+    borderWidth: 1,
+    borderColor: 'rgba(227,194,122,0.45)',
   },
   title: {
-    fontFamily: fonts.display,
-    fontSize: 26,
-    lineHeight: 32,
-    color: colors.primaryDark,
+    fontFamily: fonts.displayBold,
+    fontSize: 32,
+    lineHeight: 36,
+    color: '#FBF3E4',
   },
   person: {
     width: 156,
@@ -169,9 +174,9 @@ const s = StyleSheet.create({
   },
   tile: { height: 112, alignItems: 'center', justifyContent: 'center' },
   mono: {
-    fontFamily: fonts.display,
-    fontSize: 52,
-    color: 'rgba(255,255,255,0.55)',
+    fontFamily: fonts.displayBold,
+    fontSize: 60,
+    color: 'rgba(227,194,122,0.55)',
   },
   lock: {
     position: 'absolute',
@@ -194,7 +199,7 @@ const s = StyleSheet.create({
     paddingVertical: 3,
   },
   badgeText: { fontSize: 11, fontWeight: '800', color: colors.accentInk },
-  name: { fontFamily: fonts.display, fontSize: 17, color: colors.text },
+  name: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.text },
   at: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -206,7 +211,9 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(3),
-    backgroundColor: 'rgba(255,255,255,0.75)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(227,194,122,0.3)',
     borderRadius: radius.sm,
     padding: space(3),
   },

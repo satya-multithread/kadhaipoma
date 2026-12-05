@@ -59,7 +59,7 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 
 ## Design
 - **Read `docs/DESIGN.md` before changing any screen** and follow it: tokens from `constants/theme.ts`, shared
-  pieces from `components/ui.tsx` (Button, Card, Pill, ScreenHeader, SectionHeader, EmptyState), Fraunces for names
+  pieces from `components/ui.tsx` (Button, Card, Pill, ScreenHeader, SectionHeader, EmptyState), Cormorant Garamond for names
   and titles, Ionicons for UI icons (no emoji as icons), one primary action per screen.
 - **Keyboard:** every screen with a text field scrolls with `components/FormScroll.tsx` (react-native-keyboard-controller),
   so the field being typed into always sits just above the keyboard. Chat-style screens use the library's

@@ -17,7 +17,7 @@ export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'gold';
   icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
@@ -26,7 +26,7 @@ interface ButtonProps {
 
 export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, style }: ButtonProps) {
   const isPrimary = variant === 'primary';
-  const fg = isPrimary ? '#fff' : colors.primary;
+  const fg = isPrimary ? '#fff' : variant === 'gold' ? colors.primaryDark : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -36,6 +36,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
         styles.btn,
         isPrimary && styles.btnPrimary,
         variant === 'secondary' && styles.btnSecondary,
+        variant === 'gold' && { backgroundColor: colors.gold },
         (disabled || loading) && { opacity: 0.45 },
         pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] },
         style,
@@ -99,6 +100,7 @@ export function ScreenHeader({
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
       <View style={{ flex: 1, gap: space(1) }}>
         <Text style={styles.display}>{title}</Text>
+        <View style={styles.rule} />
         {subtitle ? <Text style={styles.muted}>{subtitle}</Text> : null}
       </View>
       {right}
@@ -193,13 +195,14 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: colors.text },
-  h1: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: colors.text },
+  display: { fontFamily: fonts.displayBold, fontSize: 36, lineHeight: 40, color: colors.text },
+  h1: { fontFamily: fonts.displayBold, fontSize: 30, lineHeight: 34, color: colors.text },
   h2: { fontSize: 18, fontWeight: '700', color: colors.text },
-  title: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: colors.text },
+  title: { fontFamily: fonts.displayBold, fontSize: 23, lineHeight: 28, color: colors.text },
   body: { fontSize: 15, color: colors.text, lineHeight: 22 },
   muted: { fontSize: 14, color: colors.muted, lineHeight: 20 },
   caption: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  rule: { width: 36, height: 2, borderRadius: 1, backgroundColor: colors.accent, marginVertical: space(1) },
   overline: {
     fontSize: 11,
     fontWeight: '700',
