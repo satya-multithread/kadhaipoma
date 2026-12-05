@@ -51,7 +51,8 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 - **Home is the matches feed**, like a standard matrimony app, with filters up front; the wedding feature shows
   as the **Kalyana Virunthu** section (founder's name; keep it). Tabs: Matches · Shortlist · Weddings · Common
   room · Profile.
-- **Sending an interest is never one tap:** the sender must give a reason (shown to the other side) and confirm,
+- **Sending an interest is never one tap:** the sender must give a reason and a line in their own words (both
+  shown to the other side; the line is required, 25–200 characters) and confirm,
   and a profile may send at most **20 interests per 7 days**. Enforce both in the service/RPC, not just the UI.
   Shortlisting stays one tap.
 - **Invited family/well-wishers** join with only name, relationship and a short paragraph about the bride/groom

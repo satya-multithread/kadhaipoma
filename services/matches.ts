@@ -24,6 +24,8 @@ export const INTEREST_REASONS = [
 ] as const;
 
 export const NOTE_MAX = 200;
+/** The note in their own words is required: a real sentence, not a word or two (founder's call). */
+export const NOTE_MIN = 25;
 
 export async function listSentInterests(profileId: string): Promise<SentInterest[]> {
   await delay(100);
@@ -37,7 +39,8 @@ export async function getInterestQuota(profileId: string): Promise<InterestQuota
 
 interface SendInterestInput {
   reason: string;
-  note?: string;
+  /** In the sender's own words, NOTE_MIN to NOTE_MAX characters. */
+  note: string;
 }
 
 export async function sendInterest(
@@ -56,8 +59,9 @@ export async function sendInterest(
   if (existing) return existing;
 
   if (!(INTEREST_REASONS as readonly string[]).includes(input.reason)) throw new Error('Pick why you’re interested.');
-  const note = input.note?.trim();
-  if (note && note.length > NOTE_MAX) throw new Error(`Keep the note under ${NOTE_MAX} characters.`);
+  const note = input.note.trim();
+  if (note.length < NOTE_MIN) throw new Error(`Write a line in your own words (at least ${NOTE_MIN} characters).`);
+  if (note.length > NOTE_MAX) throw new Error(`Keep the note under ${NOTE_MAX} characters.`);
   if (quotaFor(fromProfileId).remaining <= 0) {
     throw new Error(`You’ve sent ${WEEKLY_INTEREST_LIMIT} interests this week. You can send more in a few days.`);
   }

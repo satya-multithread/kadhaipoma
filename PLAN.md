@@ -905,6 +905,11 @@ real and in person.
 - ✅ **Shortlist** is one tap and shared by everyone on the profile.
 - ✅ **Sending an interest is never one tap:** pick why you're interested (shown to the other family), and confirm
   under a warning of the **limit of 20 interests per profile per week**. Enforced in the service, and later the RPC.
+- ✅ **A line in their own words is required** with every interest (25–200 characters), so real thoughts come
+  through, not just a chip (founder, 2026-12-05). Enforced in the service, and later the RPC.
+- 🔜 **Next phase: a short voice note** (about 30 seconds) as an alternative to typing the own-words line. Needs
+  `expo-audio` (a development build), storage in a private Supabase bucket readable only by the two sides, and
+  a report option. Not built yet.
 - ✅ **Family invites by phone or email.** Invited people answer only name, relationship and a short paragraph
   about the bride/groom, shown as "What the family says".
 

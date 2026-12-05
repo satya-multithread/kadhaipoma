@@ -22,7 +22,7 @@ interface ShortlistContextValue {
   hasSent: (matchId: string) => boolean;
   toggleShortlist: (matchId: string) => Promise<void>;
   /** Sends an interest (with its reason) and adds the profile to the shortlist. */
-  sendInterest: (matchId: string, reason: string, note?: string) => Promise<void>;
+  sendInterest: (matchId: string, reason: string, note: string) => Promise<void>;
 }
 
 const ShortlistContext = createContext<ShortlistContextValue | null>(null);
@@ -64,7 +64,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   );
 
   const sendInterest = useCallback(
-    async (matchId: string, reason: string, note?: string) => {
+    async (matchId: string, reason: string, note: string) => {
       if (!userId || !profileId) return;
       const interest = await sendInterestService(userId, profileId, matchId, { reason, note });
       setSent((s) => (s.some((i) => i.id === interest.id) ? s : [...s, interest]));

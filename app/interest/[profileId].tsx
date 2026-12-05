@@ -7,15 +7,16 @@ import { MatchAvatar } from '@/components/MatchCard';
 import { Button, Card, styles } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { getMatch } from '@/services/discovery';
-import { INTEREST_REASONS, NOTE_MAX, getInterestQuota } from '@/services/matches';
+import { INTEREST_REASONS, NOTE_MAX, NOTE_MIN, getInterestQuota } from '@/services/matches';
 import { useSession } from '@/state/session';
 import { useShortlist } from '@/state/shortlist';
 import type { InterestQuota, MatchProfile } from '@/types/domain';
 
 /**
- * Sending an interest is never one tap. Two things first:
- *   1. the weekly limit (20 a week), which the sender must acknowledge;
- *   2. why they're interested, which the other family sees, so they know why to accept or decline.
+ * Sending an interest is never one tap. Three things first:
+ *   1. why they're interested (a chip), which the other family sees, so they know why to accept or decline;
+ *   2. a line in their own words, required, so real thoughts come through (a voice note is planned, PLAN.md);
+ *   3. the weekly limit (20 a week), which the sender must acknowledge.
  */
 export default function SendInterestScreen() {
   const { profileId } = useLocalSearchParams<{ profileId: string }>();
@@ -43,7 +44,9 @@ export default function SendInterestScreen() {
   const m = match;
   const first = m.name.split(' ')[0];
   const outOfQuota = quota.remaining <= 0;
-  const ready = !!reason && understood && !outOfQuota && note.trim().length <= NOTE_MAX;
+  const noteLength = note.trim().length;
+  const noteOk = noteLength >= NOTE_MIN && noteLength <= NOTE_MAX;
+  const ready = !!reason && noteOk && understood && !outOfQuota;
 
   if (list.decide && !list.decide.allowed) {
     return <Text style={[styles.body, { padding: space(5) }]}>{list.decide.reason}</Text>;
@@ -53,7 +56,7 @@ export default function SendInterestScreen() {
     if (!reason) return;
     setSending(true);
     try {
-      await list.sendInterest(m.id, reason, note.trim() || undefined);
+      await list.sendInterest(m.id, reason, note.trim());
       router.back();
     } catch (e) {
       Alert.alert('Couldn’t send', e instanceof Error ? e.message : String(e));
@@ -89,18 +92,24 @@ export default function SendInterestScreen() {
           selected={reason ? [reason] : []}
           onToggle={setReason}
         />
-        <Text style={styles.label}>Add a line in your own words (optional)</Text>
+        <Text style={styles.label}>In your own words</Text>
+        <Text style={[styles.hint, { marginTop: 0, marginBottom: space(2) }]}>
+          A sentence or two on what drew you to {first}. Families say yes to real words, not a template.
+        </Text>
         <TextInput
           value={note}
           onChangeText={setNote}
-          placeholder={`e.g. We liked that ${m.gender === 'female' ? 'she is close to her' : 'he is close to his'} family`}
+          placeholder={`e.g. We liked that ${m.gender === 'female' ? 'she is close to her' : 'he is close to his'} family and loves music, like our son`}
           placeholderTextColor={colors.muted}
+          accessibilityLabel="In your own words"
           multiline
           maxLength={NOTE_MAX}
-          style={[styles.input, { minHeight: 72, textAlignVertical: 'top' }]}
+          style={[styles.input, { minHeight: 88, textAlignVertical: 'top' }]}
         />
-        <Text style={styles.hint}>
-          {note.length}/{NOTE_MAX}
+        <Text style={[styles.hint, noteOk && { color: colors.success }]}>
+          {noteLength < NOTE_MIN
+            ? `${NOTE_MIN - noteLength} more character${NOTE_MIN - noteLength === 1 ? '' : 's'} needed`
+            : `✓ ${note.length}/${NOTE_MAX}`}
         </Text>
       </Card>
 
