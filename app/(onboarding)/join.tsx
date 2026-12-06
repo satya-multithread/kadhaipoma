@@ -5,7 +5,7 @@ import { Alert, Text, TextInput, View } from 'react-native';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { Button, Card, Field, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
-import { INVITE_RELATIONS, acceptInvite } from '@/services/family';
+import { acceptInvite, joinRelationFor, joinRelationsFor } from '@/services/family';
 import { useSession } from '@/state/session';
 import type { InviteRelation } from '@/types/domain';
 import { joinFamilySchema } from '@/types/schemas';
@@ -20,7 +20,9 @@ export default function JoinScreen() {
   const router = useRouter();
   const { session, pendingInvite, refresh } = useSession();
   const [fullName, setFullName] = useState('');
-  const [relation, setRelation] = useState<InviteRelation | null>(null);
+  // Start from what the inviter picked (Father, Mother, Friend); Brother/Sister and Relative are narrowed down here.
+  const invitedAs = pendingInvite?.invite.invitedAs ?? 'relative';
+  const [relation, setRelation] = useState<InviteRelation | null>(joinRelationFor(invitedAs));
   const [about, setAbout] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -74,7 +76,7 @@ export default function JoinScreen() {
         <Field label="Your name" value={fullName} onChangeText={setFullName} placeholder="e.g. Saraswathi Raman" />
         <ChoiceChips
           label={`Who are you to ${first}?`}
-          options={INVITE_RELATIONS}
+          options={joinRelationsFor(invitedAs)}
           selected={relation ? [relation] : []}
           onToggle={(v) => setRelation(v as InviteRelation)}
         />

@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { FormScroll } from '@/components/FormScroll';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { ChoiceChips } from '@/components/ChoiceChips';
 import { Button, Card, Field, styles } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { USE_MOCKS } from '@/services/config';
-import { cancelInvite, createInvite, listInvites } from '@/services/family';
+import { INVITE_FOR, cancelInvite, createInvite, listInvites } from '@/services/family';
 import { getFamilyLinks } from '@/services/profiles';
 import { useSession } from '@/state/session';
-import type { FamilyInvite, FamilyLink, SignInMethod } from '@/types/domain';
+import type { FamilyInvite, FamilyLink, InviteFor, SignInMethod } from '@/types/domain';
 
 /** Invite a family member or well-wisher to the profile by phone or email. */
 export default function InviteFamilyScreen() {
@@ -18,6 +20,9 @@ export default function InviteFamilyScreen() {
   const [invites, setInvites] = useState<FamilyInvite[]>([]);
   const [family, setFamily] = useState<(FamilyLink & { guardianName: string })[]>([]);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [invitedAs, setInvitedAs] = useState<InviteFor | null>(null);
+  /** Set when Send is tapped without picking who they are (docs/DESIGN.md: say what's missing). */
+  const [askWho, setAskWho] = useState(false);
 
   const profileId = activeProfile?.id;
   useEffect(() => {
@@ -31,13 +36,25 @@ export default function InviteFamilyScreen() {
   const self = activeProfile.candidateUserId === session.userId;
 
   async function send() {
+    if (value.trim().length < 5) {
+      const what = method === 'phone' ? 'their mobile number' : 'their email';
+      if (Platform.OS !== 'web') Alert.alert('Add the contact', `Enter ${what} first.`);
+      return;
+    }
+    if (!invitedAs) {
+      setAskWho(true);
+      if (Platform.OS !== 'web') Alert.alert('Who are they?', `Pick who they are to ${self ? 'you' : first}.`);
+      return;
+    }
     setSending(true);
     setSentTo(null);
     try {
-      const invite = await createInvite(session!.userId, activeProfile!.id, method, value);
+      const invite = await createInvite(session!.userId, activeProfile!.id, method, value, invitedAs);
       setInvites(await listInvites(activeProfile!.id));
-      setSentTo(shown(invite));
+      setSentTo(`${labelOf(invite.invitedAs)}, ${shown(invite)}`);
       setValue('');
+      setInvitedAs(null);
+      setAskWho(false);
     } catch (e) {
       Alert.alert('Couldn’t send the invite', e instanceof Error ? e.message : String(e));
     } finally {
@@ -98,8 +115,7 @@ export default function InviteFamilyScreen() {
           value={value}
           onChangeText={setValue}
           placeholder={method === 'phone' ? '98765 43210' : 'name@example.com'}
-          returnKeyType="send"
-          onSubmitEditing={() => value.trim().length >= 5 && send()}
+          returnKeyType="done"
           keyboardType={method === 'phone' ? 'phone-pad' : 'email-address'}
           autoCapitalize="none"
           hint={
@@ -108,7 +124,24 @@ export default function InviteFamilyScreen() {
               : 'We’ll email them a link.'
           }
         />
-        <Button title="Send invite" onPress={send} loading={sending} disabled={value.trim().length < 5} />
+        <ChoiceChips
+          label={`Who are they to ${self ? 'you' : first}?`}
+          options={INVITE_FOR}
+          selected={invitedAs ? [invitedAs] : []}
+          onToggle={(v) => {
+            setInvitedAs(v as InviteFor);
+            setAskWho(false);
+          }}
+        />
+        {askWho && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5), marginBottom: space(3) }}>
+            <Ionicons name="alert-circle" size={16} color={colors.danger} />
+            <Text style={{ flex: 1, color: colors.danger, fontSize: 13, fontWeight: '600' }}>
+              Pick one so they join with the right relationship.
+            </Text>
+          </View>
+        )}
+        <Button title="Send invite" onPress={send} loading={sending} icon="paper-plane-outline" />
         {sentTo && (
           <Text style={[styles.muted, { marginTop: space(3), color: colors.success }]}>
             ✓ Invite ready for {sentTo}. When they sign in with it, they’ll join {self ? 'your' : `${first}’s`} family
@@ -130,7 +163,10 @@ export default function InviteFamilyScreen() {
                 gap: space(3),
               }}
             >
-              <Text style={[styles.body, { flex: 1 }]}>{shown(i)}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.body, { fontWeight: '700' }]}>{labelOf(i.invitedAs)}</Text>
+                <Text style={styles.muted}>{shown(i)}</Text>
+              </View>
               <Pressable onPress={() => cancel(i.id)} accessibilityRole="button" hitSlop={8}>
                 <Text style={{ color: colors.primary, fontWeight: '700' }}>Cancel</Text>
               </Pressable>
@@ -151,6 +187,10 @@ export default function InviteFamilyScreen() {
       )}
     </FormScroll>
   );
+}
+
+function labelOf(v: InviteFor | undefined) {
+  return INVITE_FOR.find((r) => r.value === v)?.label ?? 'Family';
 }
 
 function shown(i: FamilyInvite) {

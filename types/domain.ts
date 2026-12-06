@@ -105,10 +105,14 @@ export type InviteRelation =
   | 'friend';
 
 /** An invitation sent by phone or email for someone to join a profile as family or a well-wisher. */
+/** Who the person being invited is, picked by whoever sends the invite (kept short on purpose). */
+export type InviteFor = 'father' | 'mother' | 'sibling' | 'relative' | 'friend';
+
 export interface FamilyInvite {
   id: string;
   profileId: string;
   invitedBy: string;
+  invitedAs: InviteFor;
   method: SignInMethod;
   /** Normalised phone ("+91…") or email: they join by signing in with it. */
   identifier: string;

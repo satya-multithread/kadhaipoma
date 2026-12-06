@@ -1,4 +1,4 @@
-import type { Account, FamilyInvite, FamilyLink, InviteRelation, PendingInvite, Relationship, SignInMethod } from '@/types/domain';
+import type { Account, FamilyInvite, FamilyLink, InviteFor, InviteRelation, PendingInvite, Relationship, SignInMethod } from '@/types/domain';
 import { type JoinFamily, emailSchema, joinFamilySchema, phoneSchema } from '@/types/schemas';
 import { toIdentifier } from './auth';
 import { delay } from './config';
@@ -25,6 +25,32 @@ export const INVITE_RELATIONS: { value: InviteRelation; label: string }[] = [
   { value: 'friend', label: 'Friend / well-wisher' },
 ];
 
+/** The five choices when sending an invite. The person joining can still be more precise (e.g. brother, aunt). */
+export const INVITE_FOR: { value: InviteFor; label: string }[] = [
+  { value: 'father', label: 'Father' },
+  { value: 'mother', label: 'Mother' },
+  { value: 'sibling', label: 'Brother / Sister' },
+  { value: 'relative', label: 'Relative' },
+  { value: 'friend', label: 'Friend / well-wisher' },
+];
+
+/** What the join screen starts with for an invite: only where the choice is unambiguous. */
+export function joinRelationFor(invitedAs: InviteFor): InviteRelation | null {
+  return invitedAs === 'father' || invitedAs === 'mother' || invitedAs === 'friend' ? invitedAs : null;
+}
+
+/** The detailed choices that fit an invite, so a "Relative" isn't offered Father or Mother. */
+export function joinRelationsFor(invitedAs: InviteFor): { value: InviteRelation; label: string }[] {
+  const fits: Record<InviteFor, InviteRelation[]> = {
+    father: ['father'],
+    mother: ['mother'],
+    sibling: ['brother', 'sister'],
+    relative: ['grandparent', 'uncle_aunt', 'cousin'],
+    friend: ['friend'],
+  };
+  return INVITE_RELATIONS.filter((r) => fits[invitedAs].includes(r.value));
+}
+
 const TO_RELATIONSHIP: Record<InviteRelation, Relationship> = {
   father: 'father',
   mother: 'mother',
@@ -46,8 +72,10 @@ export async function createInvite(
   profileId: string,
   method: SignInMethod,
   value: string,
+  invitedAs: InviteFor | null,
 ): Promise<FamilyInvite> {
   await delay(400);
+  if (!invitedAs || !INVITE_FOR.some((r) => r.value === invitedAs)) throw new Error('Pick who they are.');
   const profile = db.profiles.get(profileId);
   if (!profile) throw new Error('Profile not found');
   if (!isOnProfile(userId, { profile, links: linksOf(profileId) })) throw new Error('You can’t invite people to this profile.');
@@ -61,12 +89,16 @@ export async function createInvite(
     throw new Error('They’re already on this profile.');
   }
   const pending = db.familyInvites.find((i) => i.profileId === profileId && i.identifier === identifier && i.status === 'pending');
-  if (pending) return pending;
+  if (pending) {
+    pending.invitedAs = invitedAs;
+    return pending;
+  }
 
   const invite: FamilyInvite = {
     id: newId('inv'),
     profileId,
     invitedBy: userId,
+    invitedAs,
     method,
     identifier,
     status: 'pending',
