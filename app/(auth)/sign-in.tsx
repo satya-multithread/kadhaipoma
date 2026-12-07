@@ -10,10 +10,12 @@ import { DEMO_ACCOUNTS } from '@/services/mocks/db';
 import { useSession } from '@/state/session';
 import type { SignInMethod } from '@/types/domain';
 import { emailSchema, phoneSchema } from '@/types/schemas';
+import { useT } from '@/state/language';
 
 export default function SignIn() {
   const router = useRouter();
   const { setPendingSignIn } = useSession();
+  const t = useT();
   const [method, setMethod] = useState<SignInMethod>('phone');
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +23,7 @@ export default function SignIn() {
 
   async function send(m: SignInMethod = method, v: string = value) {
     const parsed = (m === 'phone' ? phoneSchema : emailSchema).safeParse(m === 'phone' ? v.replace(/\D/g, '') : v);
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Check what you entered');
+    if (!parsed.success) return setError(t(parsed.error.issues[0]?.message ?? 'Check what you entered'));
     setError(null);
     setLoading(true);
     try {
@@ -38,9 +40,9 @@ export default function SignIn() {
   return (
     <FormScroll contentContainerStyle={{ padding: space(5), gap: space(5) }}>
       <View>
-        <Text style={ui.h2}>Sign in or create an account</Text>
+        <Text style={ui.h2}>{t('Sign in or create an account')}</Text>
         <Text style={[ui.muted, { marginTop: space(1) }]}>
-          We’ll send you a 6-digit code. No passwords to remember.
+          {t('We’ll send you a 6-digit code. No passwords to remember.')}
         </Text>
       </View>
 
@@ -49,6 +51,7 @@ export default function SignIn() {
           <Pressable
             key={m}
             accessibilityRole="button"
+            accessibilityState={{ selected: method === m }}
             onPress={() => {
               setMethod(m);
               setValue('');
@@ -57,14 +60,14 @@ export default function SignIn() {
             style={[s.segmentItem, method === m && s.segmentActive]}
           >
             <Text style={[s.segmentText, method === m && { color: '#fff' }]}>
-              {m === 'phone' ? 'Mobile number' : 'Email'}
+              {t(m === 'phone' ? 'Mobile number' : 'Email')}
             </Text>
           </Pressable>
         ))}
       </View>
 
       <View>
-        <Text style={ui.label}>{method === 'phone' ? 'Mobile number' : 'Email address'}</Text>
+        <Text style={ui.label}>{t(method === 'phone' ? 'Mobile number' : 'Email address')}</Text>
         <View style={{ flexDirection: 'row', gap: space(2) }}>
           {method === 'phone' && (
             <View style={[ui.input, { justifyContent: 'center' }]}>
@@ -88,7 +91,7 @@ export default function SignIn() {
         {error ? <Text style={s.error}>{error}</Text> : null}
       </View>
 
-      <Button title="Send code" onPress={() => send()} loading={loading} disabled={!value.trim()} />
+      <Button title={t('Send code')} onPress={() => send()} loading={loading} disabled={!value.trim()} />
 
       {USE_MOCKS && (
         <Card style={{ gap: space(2) }}>
@@ -99,7 +102,7 @@ export default function SignIn() {
           {DEMO_ACCOUNTS.map((d) => (
             <Pressable key={d.email} onPress={() => send('email', d.email)} accessibilityRole="button" style={s.demo}>
               <Text style={{ color: colors.primary, fontWeight: '600' }}>{d.label}</Text>
-              <Text style={[ui.muted, { fontSize: 12 }]}>{d.email}</Text>
+              <Text style={[ui.muted, { fontSize: 13 }]}>{d.email}</Text>
             </Pressable>
           ))}
         </Card>

@@ -8,10 +8,13 @@ import { MatchAvatar } from '@/components/MatchCard';
 import { Button, Card, styles } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { getMatch } from '@/services/discovery';
+import { hasFullDetails } from '@/services/profiles';
+import { usesAstrology } from '@/services/permissions';
 import { INTEREST_REASONS, NOTE_MAX, NOTE_MIN, getInterestQuota } from '@/services/matches';
 import { useSession } from '@/state/session';
 import { useShortlist } from '@/state/shortlist';
 import type { InterestQuota, MatchProfile } from '@/types/domain';
+import { useT } from '@/state/language';
 
 /**
  * Sending an interest is never one tap. Three things first:
@@ -23,6 +26,7 @@ export default function SendInterestScreen() {
   const { profileId } = useLocalSearchParams<{ profileId: string }>();
   const router = useRouter();
   const { activeProfile: viewer } = useSession();
+  const t = useT();
   const list = useShortlist();
   const [match, setMatch] = useState<MatchProfile | null | undefined>(undefined);
   const [quota, setQuota] = useState<InterestQuota | null>(null);
@@ -44,7 +48,7 @@ export default function SendInterestScreen() {
   if (match === undefined || quota === null) {
     return <ActivityIndicator color={colors.primary} style={{ marginTop: space(10) }} />;
   }
-  if (match === null) return <Text style={[styles.muted, { padding: space(5) }]}>This profile isn’t available.</Text>;
+  if (match === null) return <Text style={[styles.muted, { padding: space(5) }]}>{t('This profile isn’t available.')}</Text>;
 
   const m = match;
   const first = m.name.split(' ')[0];
@@ -56,15 +60,28 @@ export default function SendInterestScreen() {
   const shownMissing = missing && missing === stillMissing ? missing : null;
 
   if (list.decide && !list.decide.allowed) {
-    return <Text style={[styles.body, { padding: space(5) }]}>{list.decide.reason}</Text>;
+    return <Text style={[styles.body, { padding: space(5) }]}>{t(list.decide.reason)}</Text>;
+  }
+  if (viewer && !hasFullDetails(viewer)) {
+    return (
+      <View style={{ padding: space(5), gap: space(4) }}>
+        <Text style={styles.body}>
+          {t('Before sending an invite, finish the profile so {name}’s family knows the basics. It takes about three minutes.', { name: first })}
+        </Text>
+        <Button
+          title={t('Finish the profile')}
+          onPress={() => router.replace({ pathname: '/finish-profile', params: { then: `/interest/${m.id}` } })}
+        />
+      </View>
+    );
   }
 
   /** Tells the person what's left, in words and in red, instead of a button that silently does nothing. */
   function explainMissing(step: 'reason' | 'note' | 'confirm') {
     setMissing(step);
-    const [title, text] = MISSING_TEXT[step](first, NOTE_MIN - noteLength);
+    const [title, text, vars] = MISSING_TEXT[step](first, NOTE_MIN - noteLength);
     if (step === 'note') noteInput.current?.focus(); // brings the box up above the keyboard
-    if (Platform.OS !== 'web') Alert.alert(title, text);
+    if (Platform.OS !== 'web') Alert.alert(t(title), t(text, vars));
   }
 
   async function send() {
@@ -75,7 +92,7 @@ export default function SendInterestScreen() {
       await list.sendInterest(m.id, reason, note.trim());
       router.back();
     } catch (e) {
-      Alert.alert('Couldn’t send', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('Couldn’t send'), e instanceof Error ? t(e.message) : String(e));
     } finally {
       setSending(false);
     }
@@ -85,10 +102,10 @@ export default function SendInterestScreen() {
     <FormScroll
       contentContainerStyle={{ padding: space(4), gap: space(4) }}
       footer={
-        <Button title={`Send interest to ${first}`} onPress={send} loading={sending} disabled={outOfQuota} icon="heart" />
+        <Button title={t('Invite {name}’s family to talk', { name: first })} onPress={send} loading={sending} disabled={outOfQuota} icon="chatbubbles" />
       }
     >
-      <Stack.Screen options={{ title: 'Send interest' }} />
+      <Stack.Screen options={{ title: t('Kadhaipoma?') }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
         <MatchAvatar name={m.name} hasPhoto={m.hasPhoto} size={56} />
@@ -97,34 +114,37 @@ export default function SendInterestScreen() {
             {m.name}, {m.age}
           </Text>
           <Text style={styles.muted}>
-            {m.profession} · {m.city}
+            {m.profession} · {t(m.city)}
           </Text>
         </View>
       </View>
+      <Text style={[styles.body, { color: colors.accentInk, fontWeight: '600' }]}>{t('Invite their family to talk')}</Text>
 
       <Card style={{ gap: space(1) }}>
-        <Text style={[styles.h2, { marginBottom: space(2) }]}>1. Why are you interested?</Text>
-        {shownMissing === 'reason' && <Missing text="Pick one reason below." />}
+        <Text style={[styles.h2, { marginBottom: space(2) }]}>{t('1. Why this match?')}</Text>
+        {shownMissing === 'reason' && <Missing text={t('Pick one reason below.')} />}
         <ChoiceChips
-          label={`${first}’s family will see this, so they know why to say yes.`}
-          options={INTEREST_REASONS.map((r) => ({ value: r, label: r }))}
+          label={t('{name}’s family will see this, so they know why to say yes.', { name: first })}
+          options={INTEREST_REASONS.filter(
+            (r) => r !== 'Our horoscopes match well' || (usesAstrology(viewer) && m.sharesHoroscope),
+          ).map((r) => ({ value: r, label: t(r) }))}
           selected={reason ? [reason] : []}
           onToggle={setReason}
         />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={styles.label}>In your own words (required)</Text>
+          <Text style={styles.label}>{t('In your own words (required)')}</Text>
         </View>
         <Text style={[styles.hint, { marginTop: 0, marginBottom: space(2) }]}>
-          A sentence or two on what drew you to {first}. Families say yes to real words, not a template.
+          {t('A sentence or two on what drew you to {name}. Families say yes to real words, not a template.', { name: first })}
         </Text>
         <View style={[s.noteBox, shownMissing === 'note' && s.noteBoxMissing]}>
           <TextInput
             ref={noteInput}
             value={note}
             onChangeText={setNote}
-            placeholder={`e.g. We liked that ${m.gender === 'female' ? 'she is close to her' : 'he is close to his'} family and loves music, like our son`}
+            placeholder={t(m.gender === 'female' ? 'e.g. We liked that she is close to her family and loves music, like our son' : 'e.g. We liked that he is close to his family and loves music, like our daughter')}
             placeholderTextColor={colors.muted}
-            accessibilityLabel="In your own words"
+            accessibilityLabel={t('In your own words')}
             multiline
             maxLength={NOTE_MAX}
             style={s.noteInput}
@@ -133,11 +153,11 @@ export default function SendInterestScreen() {
             onPress={() => {
               setMicTapped(true);
               if (Platform.OS !== 'web') {
-                Alert.alert('Voice notes are coming soon', 'For now, please type a line in your own words.');
+                Alert.alert(t('Voice notes are coming soon'), t('For now, please type a line in your own words.'));
               }
             }}
             accessibilityRole="button"
-            accessibilityLabel="Record a voice note (coming soon)"
+            accessibilityLabel={t('Record a voice note (coming soon)')}
             hitSlop={8}
             style={s.mic}
           >
@@ -146,15 +166,15 @@ export default function SendInterestScreen() {
         </View>
         {micTapped && (
           <Text style={[styles.hint, { color: colors.accentInk }]}>
-            Voice notes are coming soon. For now, please type a line.
+            {t('Voice notes are coming soon. For now, please type a line.')}
           </Text>
         )}
         {shownMissing === 'note' && (
-          <Missing text="Please write a line in your own words. Families say yes to real thoughts." />
+          <Missing text={t('Please write a line in your own words. Families say yes to real thoughts.')} />
         )}
         <Text style={[styles.hint, noteOk && { color: colors.success }]}>
           {noteLength < NOTE_MIN
-            ? `${NOTE_MIN - noteLength} more character${NOTE_MIN - noteLength === 1 ? '' : 's'} needed`
+            ? t('{n} more characters needed', { n: NOTE_MIN - noteLength })
             : `✓ ${note.length}/${NOTE_MAX}`}
         </Text>
       </Card>
@@ -165,19 +185,17 @@ export default function SendInterestScreen() {
           borderColor: outOfQuota ? colors.primary : colors.accent,
         }}
       >
-        <Text style={styles.h2}>2. Before you send</Text>
+        <Text style={styles.h2}>{t('2. Before you send')}</Text>
         {outOfQuota ? (
           <Text style={styles.body}>
-            You’ve already sent {quota.limit} interests this week, the weekly limit. You can send more in a few days.
+            {t('You’ve already sent {n} invites this week, the weekly limit. You can send more in a few days.', { n: quota.limit })}
           </Text>
         ) : (
           <>
             <Text style={styles.body}>
-              ⚠️ Each profile can send only {quota.limit} interests a week, so every interest counts. You have{' '}
-              <Text style={{ fontWeight: '800' }}>{quota.remaining}</Text> left this week. Once sent, it can’t be taken
-              back.
+              {t('⚠️ Each profile can send only {n} invites a week, so every invite counts. You have {left} left this week. Once sent, it can’t be taken back.', { n: quota.limit, left: quota.remaining })}
             </Text>
-            {shownMissing === 'confirm' && <Missing text="Tick this box to confirm." />}
+            {shownMissing === 'confirm' && <Missing text={t('Tick this box to confirm.')} />}
             <Pressable
               onPress={() => setUnderstood(!understood)}
               accessibilityRole="checkbox"
@@ -186,24 +204,26 @@ export default function SendInterestScreen() {
             >
               <View style={[s.box, understood && s.boxOn, shownMissing === 'confirm' && s.boxMissing]}>{understood && <Text style={s.tick}>✓</Text>}</View>
               <Text style={[styles.body, { flex: 1 }]}>
-                I’ve read {first}’s profile and I’m sure about sending this interest.
+                {t('I’ve read {name}’s profile and I’m sure about sending this invite.', { name: first })}
               </Text>
             </Pressable>
           </>
         )}
       </Card>
-      <Button title="Not now" variant="ghost" onPress={() => router.back()} />
+      <Button title={t('Not now')} variant="ghost" onPress={() => router.back()} />
     </FormScroll>
   );
 }
 
-const MISSING_TEXT: Record<'reason' | 'note' | 'confirm', (first: string, short: number) => [string, string]> = {
-  reason: (first) => ['Pick a reason', `Choose why you’re interested in ${first}. Their family sees it.`],
-  note: (_first, short) => [
-    'Add a line in your own words',
-    `Families say yes to real thoughts. Please write a sentence or two${short > 0 ? ` (${short} more characters)` : ''}.`,
-  ],
-  confirm: () => ['One last tick', 'Please tick the box to confirm you’re sure about sending this interest.'],
+/** Title and message (English keys for `t()`, with their values) for a step that's still missing. */
+type MissingText = [string, string, Record<string, string | number>];
+const MISSING_TEXT: Record<'reason' | 'note' | 'confirm', (first: string, short: number) => MissingText> = {
+  reason: (first) => ['Pick a reason', 'Choose why you’d like to talk to {name}’s family. They see it.', { name: first }],
+  note: (_first, short) =>
+    short > 0
+      ? ['Add a line in your own words', 'Families say yes to real thoughts. Please write a sentence or two ({n} more characters).', { n: short }]
+      : ['Add a line in your own words', 'Families say yes to real thoughts. Please write a sentence or two.', {}],
+  confirm: () => ['One last tick', 'Please tick the box to confirm you’re sure about sending this invite.', {}],
 };
 
 /** Red line under a step that still needs doing. */

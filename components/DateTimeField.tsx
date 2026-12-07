@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radius, space } from '@/constants/theme';
 import { describe } from './dateTimeText';
 import { styles } from './ui';
+import { useLanguage } from '@/state/language';
 
 /**
  * Date or time field using the phone's own picker, so only real dates and times can be chosen.
@@ -26,6 +27,7 @@ interface DateTimeFieldProps {
 
 export function DateTimeField({ label, mode, value, onChange, maximumDate, minimumDate, initial }: DateTimeFieldProps) {
   const [open, setOpen] = useState(false);
+  const { lang, t } = useLanguage();
   const [draft, setDraft] = useState<Date>(() => toDate(mode, value, initial));
   const insets = useSafeAreaInsets();
 
@@ -47,7 +49,7 @@ export function DateTimeField({ label, mode, value, onChange, maximumDate, minim
     setOpen(true);
   }
 
-  const shown = value ? describe(mode, value) : null;
+  const shown = value ? describe(mode, value, lang) : null;
 
   return (
     <View style={{ marginBottom: space(4) }}>
@@ -60,18 +62,18 @@ export function DateTimeField({ label, mode, value, onChange, maximumDate, minim
       >
         <Ionicons name={mode === 'date' ? 'calendar-outline' : 'time-outline'} size={20} color={colors.primary} />
         <Text style={[s.value, !shown && { color: colors.faint }]}>
-          {shown ?? (mode === 'date' ? 'Tap to choose the date' : 'Tap to choose the time')}
+          {shown ?? t(mode === 'date' ? 'Tap to choose the date' : 'Tap to choose the time')}
         </Text>
         <Ionicons name="chevron-forward" size={18} color={colors.faint} />
       </Pressable>
 
       {Platform.OS === 'ios' && (
         <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-          <Pressable style={s.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Cancel" />
+          <Pressable style={s.backdrop} onPress={() => setOpen(false)} accessibilityLabel={t('Cancel')} />
           <View style={[s.sheet, { paddingBottom: space(4) + insets.bottom }]}>
             <View style={s.bar}>
               <Pressable onPress={() => setOpen(false)} accessibilityRole="button" hitSlop={10}>
-                <Text style={s.cancel}>Cancel</Text>
+                <Text style={s.cancel}>{t('Cancel')}</Text>
               </Pressable>
               <Text style={s.title}>{label}</Text>
               <Pressable
@@ -82,7 +84,7 @@ export function DateTimeField({ label, mode, value, onChange, maximumDate, minim
                 accessibilityRole="button"
                 hitSlop={10}
               >
-                <Text style={s.done}>Done</Text>
+                <Text style={s.done}>{t('Done')}</Text>
               </Pressable>
             </View>
             <DateTimePicker
@@ -96,7 +98,7 @@ export function DateTimeField({ label, mode, value, onChange, maximumDate, minim
               onValueChange={(_e, d) => setDraft(d)}
               style={{ alignSelf: 'stretch' }}
             />
-            <Text style={s.preview}>{describe(mode, fromDate(mode, draft))}</Text>
+            <Text style={s.preview}>{describe(mode, fromDate(mode, draft), lang)}</Text>
           </View>
         </Modal>
       )}

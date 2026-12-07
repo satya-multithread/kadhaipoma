@@ -18,8 +18,8 @@ function homeFor(signedIn: boolean, account: Account | null, invited: boolean) {
       return '/basics' as const;
     case 'birth':
       return '/birth' as const;
-    case 'interests':
-      return '/interests' as const;
+    case 'horoscope':
+      return '/horoscope' as const;
     case 'done':
       return '/matches' as const;
   }

@@ -3,7 +3,7 @@ import { type JoinFamily, emailSchema, joinFamilySchema, phoneSchema } from '@/t
 import { toIdentifier } from './auth';
 import { delay } from './config';
 import { db, newId } from './mocks/db';
-import { isOnProfile } from './permissions';
+import { canInvite, isOnProfile } from './permissions';
 
 /**
  * Inviting family members and well-wishers to a profile by phone or email.
@@ -78,7 +78,7 @@ export async function createInvite(
   if (!invitedAs || !INVITE_FOR.some((r) => r.value === invitedAs)) throw new Error('Pick who they are.');
   const profile = db.profiles.get(profileId);
   if (!profile) throw new Error('Profile not found');
-  if (!isOnProfile(userId, { profile, links: linksOf(profileId) })) throw new Error('You can’t invite people to this profile.');
+  if (!canInvite(userId, { profile, links: linksOf(profileId) })) throw new Error('Friends and well-wishers can’t invite others.');
 
   const check = method === 'phone' ? phoneSchema.safeParse(value.replace(/\D/g, '').slice(-10)) : emailSchema.safeParse(value);
   if (!check.success) throw new Error(check.error.issues[0]?.message ?? 'Check the number or email');
@@ -118,7 +118,7 @@ export async function cancelInvite(userId: string, inviteId: string): Promise<vo
   const invite = db.familyInvites.find((i) => i.id === inviteId);
   if (!invite) return;
   const profile = db.profiles.get(invite.profileId);
-  if (!profile || !isOnProfile(userId, { profile, links: linksOf(invite.profileId) })) throw new Error('Not allowed.');
+  if (!profile || !canInvite(userId, { profile, links: linksOf(invite.profileId) })) throw new Error('Not allowed.');
   invite.status = 'cancelled';
 }
 

@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
-import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+  KeyboardStickyView,
+} from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, space } from '@/constants/theme';
 
@@ -11,6 +15,23 @@ interface FormScrollProps {
   footer?: React.ReactNode;
 }
 
+type ViewInstance = React.ComponentRef<typeof View>;
+
+interface FormScrollApi {
+  /**
+   * Scrolls so `view` sits at the top of the visible area. For a field whose suggestions open below it (place
+   * search): with the field at the top, the list has the room above the keyboard instead of hiding behind it.
+   */
+  bringToTop: (view: ViewInstance | null) => void;
+}
+
+const FormScrollContext = createContext<FormScrollApi>({ bringToTop: () => {} });
+
+/** Lets a field inside a FormScroll ask to be scrolled to the top (no-op outside one). */
+export function useFormScroll(): FormScrollApi {
+  return useContext(FormScrollContext);
+}
+
 /**
  * The scroll view for every screen with text fields. When the keyboard opens, or focus moves to another field,
  * it scrolls so the field being typed into sits just above the keyboard; earlier fields scroll off the top.
@@ -18,14 +39,27 @@ interface FormScrollProps {
  */
 export function FormScroll({ children, contentContainerStyle, footer }: FormScrollProps) {
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  const contentRef = useRef<ViewInstance>(null);
+  const bringToTop = useCallback((view: ViewInstance | null) => {
+    const content = contentRef.current;
+    if (!view || !content) return;
+    view.measureLayout(content, (_x: number, y: number) => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - space(3)), animated: true });
+    });
+  }, []);
+  const api = useMemo(() => ({ bringToTop }), [bringToTop]);
   return (
     <View style={{ flex: 1 }}>
       <KeyboardAwareScrollView
+        ref={scrollRef}
         bottomOffset={footer ? 112 : 32}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={contentContainerStyle}
       >
-        {children}
+        <View ref={contentRef} collapsable={false}>
+          <FormScrollContext.Provider value={api}>{children}</FormScrollContext.Provider>
+        </View>
       </KeyboardAwareScrollView>
       {footer ? (
         <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>

@@ -2,23 +2,29 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { LiveMatchCard } from '@/components/MatchCard';
+import { UnavailableRow } from '@/components/UnavailableRow';
 import { TabScreen } from '@/components/TabScreen';
 import { Card, EmptyState, ScreenHeader, SectionHeader, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { getMatch } from '@/services/discovery';
 import { useSession } from '@/state/session';
 import { useShortlist } from '@/state/shortlist';
+import { useUnavailable } from '@/state/useUnavailable';
 import type { MatchProfile } from '@/types/domain';
+import { useT } from '@/state/language';
 
-/** Shortlisted profiles and interests sent, for the profile the user is acting for. Shared with the family. */
-export default function ShortlistScreen() {
+/** Favourites (the heart list) and interests sent, for the profile the user is acting for. Shared with the family. */
+export default function FavouritesScreen() {
   const router = useRouter();
+  const t = useT();
   const { activeProfile: viewer } = useSession();
   const { shortlisted, sentTo, sent: sentInterests, decide } = useShortlist();
   const [profiles, setProfiles] = useState<Record<string, MatchProfile> | null>(null);
 
   const ids = [...new Set([...sentTo, ...shortlisted])];
   const idsKey = ids.join(',');
+  // Saved profiles that paused or married since: "No longer available" instead of their card.
+  const gone = useUnavailable(ids);
 
   useEffect(() => {
     if (!viewer) return;
@@ -47,11 +53,11 @@ export default function ShortlistScreen() {
 
   return (
     <TabScreen
-      header={<ScreenHeader title="Shortlist" subtitle="Everyone in the family on this profile sees the same list." />}
+      header={<ScreenHeader title={t('Favourites')} subtitle={t('Everyone in the family on this profile sees the same list.')} />}
     >
       {decide && !decide.allowed && (
         <Card style={{ backgroundColor: colors.accentSoft, borderColor: colors.accentSoft }}>
-          <Text style={[styles.body, { color: colors.accentInk }]}>{decide.reason}</Text>
+          <Text style={[styles.body, { color: colors.accentInk }]}>{t(decide.reason)}</Text>
         </Card>
       )}
 
@@ -59,16 +65,16 @@ export default function ShortlistScreen() {
         <ActivityIndicator color={colors.primary} style={{ marginTop: space(8) }} />
       ) : ids.length === 0 ? (
         <EmptyState
-          icon="star-outline"
-          title="Nothing shortlisted yet"
-          text="Tap Shortlist on any match to keep them here, and send an interest when you’re ready."
-          action={{ title: 'See matches', icon: 'heart-outline', onPress: () => router.push('/matches') }}
+          icon="heart-outline"
+          title={t('No favourites yet')}
+          text={t('Tap the heart on any match to keep them here.')}
+          action={{ title: t('See matches'), icon: 'people-outline', onPress: () => router.push('/matches') }}
         />
       ) : (
         <>
           {sent.length > 0 && (
             <View style={{ gap: space(3) }}>
-              <SectionHeader title="Interest sent" detail={`${sent.length} waiting for a reply`} />
+              <SectionHeader title={t('Invite sent')} detail={t('{n} waiting for a reply', { n: sent.length })} />
               {sent.map((m) => {
                 const interest = sentInterests.find((i) => i.toProfileId === m.id);
                 return (
@@ -76,7 +82,7 @@ export default function ShortlistScreen() {
                     <LiveMatchCard match={m} onPress={() => openMatch(m.id)} />
                     {interest && (
                       <Text style={[styles.muted, { fontSize: 13, paddingHorizontal: space(2) }]}>
-                        Your reason: “{interest.reason}”{interest.note ? ` · ${interest.note}` : ''}
+                        {t('Your reason')}: “{t(interest.reason)}”{interest.note ? ` · ${interest.note}` : ''}
                       </Text>
                     )}
                   </View>
@@ -86,10 +92,19 @@ export default function ShortlistScreen() {
           )}
           {saved.length > 0 && (
             <View style={{ gap: space(3) }}>
-              <SectionHeader title="Shortlisted" detail={String(saved.length)} />
+              {sent.length > 0 && <SectionHeader title={t('Favourites')} detail={String(saved.length)} />}
               {saved.map((m) => (
                 <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />
               ))}
+            </View>
+          )}
+          {ids.some((id) => gone[id]) && (
+            <View style={{ gap: space(2) }}>
+              {ids
+                .filter((id) => gone[id])
+                .map((id) => (
+                  <UnavailableRow key={id} name={gone[id]} />
+                ))}
             </View>
           )}
         </>

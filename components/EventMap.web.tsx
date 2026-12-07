@@ -11,6 +11,8 @@ export function EventMap({ events, height = 180 }: { events: WeddingEvent[]; hei
   return (
     <Pressable
       onPress={() => Linking.openURL(googleMapsUrl(e))}
+      accessibilityRole="link"
+      accessibilityLabel="Open the venue in Google Maps"
       style={{
         height,
         borderRadius: radius.md,
@@ -24,7 +26,7 @@ export function EventMap({ events, height = 180 }: { events: WeddingEvent[]; hei
       <Text style={{ fontSize: 30 }}>📍</Text>
       <Text style={{ color: colors.text, fontWeight: '700', marginTop: 4 }}>{e.venueName}</Text>
       <View style={{ marginTop: 2 }}>
-        <Text style={{ color: colors.muted, fontSize: 12 }}>Map shows on the phone · tap to open Google Maps</Text>
+        <Text style={{ color: colors.muted, fontSize: 13 }}>Map shows on the phone · tap to open Google Maps</Text>
       </View>
     </Pressable>
   );

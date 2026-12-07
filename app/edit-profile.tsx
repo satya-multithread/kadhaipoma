@@ -4,13 +4,20 @@ import React, { useState } from 'react';
 import { Alert, Text } from 'react-native';
 import { ChoiceChips, type ChipOption } from '@/components/ChoiceChips';
 import { Button, Card, Field, styles } from '@/components/ui';
+import { CountStepper } from '@/components/CountStepper';
+import { useLanguage } from '@/state/language';
 import { space } from '@/constants/theme';
 import {
   DIET,
+  EDUCATION_LEVELS,
   EMPLOYMENT,
+  INCOME_LATER,
+  MONTHLY_INCOME,
+  YEARLY_INCOME,
   LANGUAGES,
   MARITAL,
   RELIGIONS,
+  describeSiblings,
   formatHeight,
   parseHeight,
   partnerCasteLabels,
@@ -19,7 +26,7 @@ import {
 } from '@/services/onboardingScript';
 import { updateProfile } from '@/services/profiles';
 import { useSession } from '@/state/session';
-import type { Diet, EmploymentType, MaritalStatus, PartnerCaste, PartnerReligion, Profile } from '@/types/domain';
+import type { Diet, EmploymentType, MaritalStatus, PartnerCaste, PartnerReligion, Profile, Siblings } from '@/types/domain';
 import { type ProfileEdit, profileEditSchema } from '@/types/schemas';
 
 const fromRecord = <K extends string>(r: Record<K, string>): ChipOption[] =>
@@ -29,8 +36,10 @@ const fromList = (xs: string[]): ChipOption[] => xs.map((x) => ({ value: x, labe
 /** Height as typed, e.g. "5′6″", shown back without the centimetres. */
 const heightText = (cm?: number) => (cm ? formatHeight(cm).split(' ')[0] : '');
 
-interface Draft extends Omit<ProfileEdit, 'heightCm' | 'partnerCastes'> {
+interface Draft extends Omit<ProfileEdit, 'heightCm' | 'partnerCastes' | 'income'> {
   height: string;
+  /** The income band picked, or INCOME_LATER. */
+  incomeRange: string;
   /** The other castes they're open to, typed with commas. */
   partnerCastesText: string;
 }
@@ -38,7 +47,7 @@ interface Draft extends Omit<ProfileEdit, 'heightCm' | 'partnerCastes'> {
 function draftFrom(p: Profile): Draft {
   return {
     fullName: p.fullName,
-    maritalStatus: p.maritalStatus,
+    maritalStatus: p.maritalStatus ?? 'never_married',
     height: heightText(p.heightCm),
     city: p.city ?? '',
     religion: p.religion ?? '',
@@ -55,7 +64,23 @@ function draftFrom(p: Profile): Draft {
     employer: p.employer ?? '',
     workCity: p.workCity ?? '',
     diet: p.diet ?? 'vegetarian',
+    educationLevel: p.educationLevel ?? '',
+    incomeRange: p.income?.range ?? INCOME_LATER,
+    siblings: p.siblings,
   };
+}
+
+const NO_SIBLINGS: Siblings = { elderBrothers: 0, youngerBrothers: 0, elderSisters: 0, youngerSisters: 0 };
+const SIBLING_ROWS: { key: keyof Siblings; label: string }[] = [
+  { key: 'elderBrothers', label: 'Elder brothers' },
+  { key: 'youngerBrothers', label: 'Younger brothers' },
+  { key: 'elderSisters', label: 'Elder sisters' },
+  { key: 'youngerSisters', label: 'Younger sisters' },
+];
+
+/** Salary bands for jobs, yearly bands for business and self-employed. */
+function incomeBands(type: EmploymentType): string[] {
+  return type === 'business' || type === 'self_employed' ? YEARLY_INCOME : MONTHLY_INCOME;
 }
 
 /** "Edit details": change what was entered during sign-up. Open to the bride/groom and their linked family. */
@@ -64,6 +89,7 @@ export default function EditProfileScreen() {
   const { session, activeProfile, refresh } = useSession();
   const [draft, setDraft] = useState<Draft | null>(activeProfile ? draftFrom(activeProfile) : null);
   const [saving, setSaving] = useState(false);
+  const { t, lang } = useLanguage();
 
   if (!activeProfile || !draft || !session) return null;
   const d = draft;
@@ -74,9 +100,13 @@ export default function EditProfileScreen() {
   const caste = (d.community ?? '').trim();
 
   async function save() {
-    const { height, partnerCastesText, ...rest } = d;
+    const { height, partnerCastesText, incomeRange, ...rest } = d;
+    const bands = incomeBands(d.employmentType);
     const parsed = profileEditSchema.safeParse({
       ...rest,
+      income: bands.includes(incomeRange)
+        ? { period: bands === YEARLY_INCOME ? 'yearly' : 'monthly', range: incomeRange }
+        : undefined,
       heightCm: parseHeight(height) ?? 0,
       partnerCastes: splitCastes(partnerCastesText).filter((c) => c.toLowerCase() !== caste.toLowerCase()),
     });
@@ -156,6 +186,21 @@ export default function EditProfileScreen() {
         />
       </Card>
 
+      <Card style={{ gap: space(1) }}>
+        <Text style={[styles.h2, { marginBottom: space(1) }]}>{t('Siblings')}</Text>
+        <Text style={[styles.muted, { marginBottom: space(2) }]}>
+          {describeSiblings(d.siblings, lang) ?? t('Not added yet')}
+        </Text>
+        {SIBLING_ROWS.map((r) => (
+          <CountStepper
+            key={r.key}
+            label={t(r.label)}
+            value={d.siblings?.[r.key] ?? 0}
+            onChange={(n) => set('siblings', { ...NO_SIBLINGS, ...d.siblings, [r.key]: n })}
+          />
+        ))}
+      </Card>
+
       <Card>
         <Text style={[styles.h2, { marginBottom: space(1) }]}>Looking for</Text>
         <Text style={[styles.muted, { marginBottom: space(3) }]}>
@@ -189,7 +234,13 @@ export default function EditProfileScreen() {
 
       <Card>
         <Text style={[styles.h2, { marginBottom: space(3) }]}>Education & work</Text>
-        <Field label="Highest education" value={d.education} onChangeText={(v) => set('education', v)} />
+        <ChoiceChips
+          label="Highest education"
+          options={fromList(EDUCATION_LEVELS)}
+          selected={d.educationLevel ? [d.educationLevel] : []}
+          onToggle={(v) => set('educationLevel', v)}
+        />
+        <Field label="Degree or course" value={d.education} onChangeText={(v) => set('education', v)} />
         <ChoiceChips
           label="Works in"
           options={fromRecord(EMPLOYMENT)}
@@ -205,6 +256,16 @@ export default function EditProfileScreen() {
             />
             <Field label="Role" value={d.profession} onChangeText={(v) => set('profession', v)} />
             <Field label="Work city" value={d.workCity} onChangeText={(v) => set('workCity', v)} />
+            <ChoiceChips
+              label={
+                incomeBands(d.employmentType) === YEARLY_INCOME
+                  ? 'Yearly income (private: only a family whose invite is accepted sees it)'
+                  : 'Monthly salary (private: only a family whose invite is accepted sees it)'
+              }
+              options={fromList([...incomeBands(d.employmentType), INCOME_LATER])}
+              selected={[incomeBands(d.employmentType).includes(d.incomeRange) ? d.incomeRange : INCOME_LATER]}
+              onToggle={(v) => set('incomeRange', v)}
+            />
           </>
         )}
       </Card>

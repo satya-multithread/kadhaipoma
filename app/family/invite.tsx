@@ -167,7 +167,12 @@ export default function InviteFamilyScreen() {
                 <Text style={[styles.body, { fontWeight: '700' }]}>{labelOf(i.invitedAs)}</Text>
                 <Text style={styles.muted}>{shown(i)}</Text>
               </View>
-              <Pressable onPress={() => cancel(i.id)} accessibilityRole="button" hitSlop={8}>
+              <Pressable
+                onPress={() => cancel(i.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Cancel the invite to ${i.identifier}`}
+                hitSlop={12}
+              >
                 <Text style={{ color: colors.primary, fontWeight: '700' }}>Cancel</Text>
               </Pressable>
             </Card>

@@ -6,6 +6,10 @@ match cards, a profile's Horoscope section, your own horoscope card, and the ras
 `<AstroIcon kind="rasi" | "nakshatra" name=… />` or `<RasiStar rasi nakshatra />` from `components/AstroIcon.tsx`;
 names are matched in any common spelling (Uthiram = Uttara Phalguni).
 
+**Icon only, no description (founder, 2026-12-06).** The tables below are for building the icons. The app never
+writes what a symbol is ("Makara (crocodile)", "Drum (mridangam)"), on screen or in screen-reader labels: it
+confuses families. Show the icon with the rasi or star name only.
+
 Symbols differ a little between texts. Where a source gives several, we picked the one most familiar in Tamil
 homes and easiest to recognise at a small size; the alternatives are noted.
 

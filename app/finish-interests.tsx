@@ -1,3 +1,4 @@
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FormScroll } from '@/components/FormScroll';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -10,14 +11,20 @@ import {
   listInterestTags,
   setProfileInterests,
 } from '@/services/interests';
-import { setOnboardingStep } from '@/services/profiles';
 import { useSession } from '@/state/session';
 import type { InterestCategory, InterestTag } from '@/types/domain';
+import { useT } from '@/state/language';
 
 const COLLAPSED_COUNT = 12;
 
-/** One screen of tappable chips, about 30 seconds, skippable. Feeds "interests in common" matching. */
+/**
+ * The last step of "Finish the profile": one screen of tappable chips, about 30 seconds, skippable.
+ * Feeds "interests in common" matching. Goes back to where "Finish the profile" was opened from.
+ */
 export default function InterestsScreen() {
+  const router = useRouter();
+  const { then } = useLocalSearchParams<{ then?: string }>();
+  const t = useT();
   const { session, account, activeProfile, refresh } = useSession();
   const [tags, setTags] = useState<InterestTag[] | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -65,8 +72,10 @@ export default function InterestsScreen() {
     setError(null);
     try {
       if (save) await setProfileInterests(activeProfile.id, [...selected]);
-      await setOnboardingStep(session.userId, 'done');
-      await refresh(); // the root gate now moves to the main app
+      await refresh();
+      // Carry on to what they were doing (e.g. Send interest), or go back to where they came from.
+      if (then) router.replace(then as Href);
+      else router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setSaving(false);
@@ -87,9 +96,9 @@ export default function InterestsScreen() {
         }}
       >
         <View>
-          <Text style={ui.h2}>{forSelf || !name ? 'A little about what you enjoy' : `What does ${name} enjoy?`}</Text>
+          <Text style={ui.h2}>{forSelf || !name ? t('A little about what you enjoy') : t('What does {name} enjoy?', { name })}</Text>
           <Text style={[ui.muted, { marginTop: space(1) }]}>
-            Tap up to {MAX_PICKS_PER_CATEGORY} in each. We use these to show what you have in common with a match.
+            {t('Tap up to {n} in each. We use these to show what you have in common with a match.', { n: MAX_PICKS_PER_CATEGORY })}
           </Text>
         </View>
 
@@ -108,12 +117,12 @@ export default function InterestsScreen() {
                   alignItems: 'baseline',
                 }}
               >
-                <Text style={[ui.body, { fontWeight: '700' }]}>{title}</Text>
-                <Text style={[ui.muted, { fontSize: 12 }]}>
+                <Text style={[ui.body, { fontWeight: '700' }]}>{t(title)}</Text>
+                <Text style={[ui.muted, { fontSize: 13 }]}>
                   {count}/{MAX_PICKS_PER_CATEGORY}
                 </Text>
               </View>
-              <Text style={[ui.muted, { fontSize: 13, marginTop: -space(2) }]}>{hint}</Text>
+              <Text style={[ui.muted, { fontSize: 13, marginTop: -space(2) }]}>{t(hint)}</Text>
               <View style={s.chips}>
                 {visible.map((t) => {
                   const on = selected.has(t.id);
@@ -138,14 +147,14 @@ export default function InterestsScreen() {
               <View style={{ flexDirection: 'row', gap: space(4) }}>
                 {all.length > COLLAPSED_COUNT && (
                   <Pressable onPress={() => setExpanded((e) => toggleIn(e, category))} accessibilityRole="button">
-                    <Text style={s.link}>{isOpen ? 'Show fewer' : `Show all ${all.length}`}</Text>
+                    <Text style={s.link}>{isOpen ? t('Show fewer') : t('Show all {n}', { n: all.length })}</Text>
                   </Pressable>
                 )}
                 <Pressable
                   onPress={() => setOtherFor(otherFor === category ? null : category)}
                   accessibilityRole="button"
                 >
-                  <Text style={s.link}>+ Other</Text>
+                  <Text style={s.link}>{t('+ Other')}</Text>
                 </Pressable>
               </View>
               {otherFor === category && (
@@ -153,13 +162,13 @@ export default function InterestsScreen() {
                   <TextInput
                     value={otherText}
                     onChangeText={setOtherText}
-                    placeholder="Type a name"
+                    placeholder={t('Type a name')}
                     placeholderTextColor={colors.muted}
                     style={[ui.input, { flex: 1 }]}
                     autoFocus
                     onSubmitEditing={() => addOther(category)}
                   />
-                  <Button title="Add" variant="secondary" onPress={() => addOther(category)} />
+                  <Button title={t('Add')} variant="secondary" onPress={() => addOther(category)} />
                 </View>
               )}
             </Card>
@@ -170,11 +179,11 @@ export default function InterestsScreen() {
 
       <View style={s.footer}>
         <Button
-          title={selected.size ? `Save & continue (${selected.size})` : 'Save & continue'}
+          title={selected.size ? `${t('Save & continue')} (${selected.size})` : t('Save & continue')}
           onPress={() => finish(true)}
           loading={saving}
         />
-        <Button title="Skip for now" variant="ghost" onPress={() => finish(false)} disabled={saving} />
+        <Button title={t('Skip for now')} variant="ghost" onPress={() => finish(false)} disabled={saving} />
       </View>
     </View>
   );
@@ -190,6 +199,8 @@ function toggleIn<T>(set: Set<T>, v: T) {
 const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },
   chip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: space(2),
     paddingHorizontal: space(3.5),
     borderRadius: 999,

@@ -4,12 +4,14 @@ import { Pressable, Text } from 'react-native';
 import { wineHeader } from '@/constants/navigation';
 import { colors } from '@/constants/theme';
 import { useSession } from '@/state/session';
+import { useT } from '@/state/language';
 
 export default function OnboardingLayout() {
   const { signOut } = useSession();
+  const t = useT();
   const signOutButton = () => (
     <Pressable onPress={signOut} accessibilityRole="button" hitSlop={8}>
-      <Text style={{ color: colors.gold, fontWeight: '600' }}>Sign out</Text>
+      <Text style={{ color: colors.gold, fontWeight: '600' }}>{t('Sign out')}</Text>
     </Pressable>
   );
 
@@ -21,11 +23,10 @@ export default function OnboardingLayout() {
         headerRight: signOutButton,
       }}
     >
-      <Stack.Screen name="join" options={{ title: 'Join the family' }} />
-      <Stack.Screen name="basics" options={{ title: 'Create profile' }} />
-      <Stack.Screen name="birth" options={{ title: 'Birth details' }} />
-      <Stack.Screen name="horoscope" options={{ title: 'Horoscope' }} />
-      <Stack.Screen name="interests" options={{ title: 'Interests' }} />
+      <Stack.Screen name="join" options={{ title: t('Join the family') }} />
+      <Stack.Screen name="basics" options={{ title: t('Create profile') }} />
+      <Stack.Screen name="birth" options={{ title: t('Birth details') }} />
+      <Stack.Screen name="horoscope" options={{ title: t('Horoscope') }} />
     </Stack>
   );
 }

@@ -12,6 +12,7 @@ import { wineHeader } from '@/constants/navigation';
 import { SessionProvider, useSession } from '@/state/session';
 import { ShortlistProvider } from '@/state/shortlist';
 import { StoreProvider } from '@/state/store';
+import { LanguageProvider, useT } from '@/state/language';
 
 export default function RootLayout() {
   // Cormorant Garamond is the display face (docs/DESIGN.md). Fall back to the system font if it fails to load.
@@ -23,16 +24,18 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <KeyboardProvider>
-        <SessionProvider>
-          <StoreProvider>
-            <ShortlistProvider>
-              <StatusBar style="light" />
-              <Gate />
-            </ShortlistProvider>
-          </StoreProvider>
-        </SessionProvider>
-      </KeyboardProvider>
+      <LanguageProvider>
+        <KeyboardProvider>
+          <SessionProvider>
+            <StoreProvider>
+              <ShortlistProvider>
+                <StatusBar style="light" />
+                <Gate />
+              </ShortlistProvider>
+            </StoreProvider>
+          </SessionProvider>
+        </KeyboardProvider>
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }
@@ -49,6 +52,7 @@ function Gate() {
   const { status, account } = useSession();
   const signedIn = status === 'signedIn';
   const onboarded = signedIn && account?.onboardingStep === 'done';
+  const t = useT();
 
   return (
     <Stack
@@ -68,12 +72,24 @@ function Gate() {
 
       <Stack.Protected guard={onboarded} redirectTo="/">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="event/[id]" options={{ title: 'Wedding' }} />
-        <Stack.Screen name="profile/[id]" options={{ title: 'Profile' }} />
-        <Stack.Screen name="scan" options={{ title: 'Scan invitation' }} />
-        <Stack.Screen name="edit-profile" options={{ title: 'Edit details' }} />
-        <Stack.Screen name="family/invite" options={{ title: 'Invite family' }} />
-        <Stack.Screen name="interest/[profileId]" options={{ title: 'Send interest', presentation: 'modal' }} />
+        <Stack.Screen name="event/[id]" options={{ title: t('Wedding') }} />
+        <Stack.Screen name="profile/[id]" options={{ title: t('Profile') }} />
+        <Stack.Screen name="scan" options={{ title: t('Scan invitation') }} />
+        <Stack.Screen name="edit-profile" options={{ title: t('Edit details') }} />
+        <Stack.Screen name="family/invite" options={{ title: t('Invite family') }} />
+        <Stack.Screen name="interest/[profileId]" options={{ title: t('Kadhaipoma?'), presentation: 'modal' }} />
+        <Stack.Screen name="finish-profile" options={{ title: t('Finish the profile') }} />
+        <Stack.Screen name="finish-interests" options={{ title: t('Interests') }} />
+        <Stack.Screen name="notifications" options={{ title: t('Notifications') }} />
+        <Stack.Screen name="invites" options={{ title: t('Invites') }} />
+        <Stack.Screen name="conversation/[id]" options={{ title: t('Conversation') }} />
+        <Stack.Screen name="settings/index" options={{ title: t('Settings') }} />
+        <Stack.Screen name="settings/purchases" options={{ title: t('My purchases') }} />
+        <Stack.Screen name="settings/payments" options={{ title: t('Payment methods') }} />
+        <Stack.Screen name="settings/help" options={{ title: t('Help & support') }} />
+        <Stack.Screen name="settings/legal" options={{ title: '' }} />
+        <Stack.Screen name="birth-details" options={{ title: t('Birth details') }} />
+        <Stack.Screen name="married" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
   );

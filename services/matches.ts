@@ -1,7 +1,9 @@
 import type { InterestQuota, SentInterest } from '@/types/domain';
 import { delay } from './config';
 import { db, newId } from './mocks/db';
+import { MATCH_POOL } from './mocks/matches';
 import { canDecideFor } from './permissions';
+import { hasFullDetails } from './profiles';
 
 /**
  * Interests sent from the matches feed (source = discover). Accepting, declining and the chats that open on
@@ -32,6 +34,59 @@ export async function listSentInterests(profileId: string): Promise<SentInterest
   return db.sentInterests.filter((i) => i.fromProfileId === profileId);
 }
 
+/** Invites other families sent to this profile ("would like to talk"), newest first. Declined ones drop off. */
+export async function listReceivedInterests(profileId: string): Promise<SentInterest[]> {
+  await delay(100);
+  return db.sentInterests
+    .filter((i) => i.toProfileId === profileId && i.status !== 'declined')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * Accept ("Accept") or decline ("Not now") an invite this profile received. Same rule as sending: if the
+ * candidate is on the app only they answer, otherwise the family. Accepting never needs a photo (CLAUDE.md).
+ * Phase 5: the `respond_to_interest` RPC checks the same on the server.
+ */
+export async function respondToInterest(
+  userId: string,
+  profileId: string,
+  interestId: string,
+  accept: boolean,
+): Promise<SentInterest> {
+  await delay(250);
+  const profile = db.profiles.get(profileId);
+  if (!profile) throw new Error('Profile not found');
+  const right = canDecideFor(userId, { profile, links: db.familyLinks.filter((l) => l.profileId === profileId) });
+  if (!right.allowed) throw new Error(right.reason);
+  const interest = db.sentInterests.find((i) => i.id === interestId && i.toProfileId === profileId);
+  if (!interest) throw new Error('This invite isn’t available any more.');
+  if (interest.status !== 'pending') return interest;
+  interest.status = accept ? 'accepted' : 'declined';
+  interest.respondedAt = new Date().toISOString();
+  return { ...interest };
+}
+
+/** The accepted invite between two profiles, either way round (null if none). */
+export function acceptedBetween(a: string, b: string): SentInterest | null {
+  return (
+    db.sentInterests.find(
+      (i) =>
+        i.status === 'accepted' &&
+        ((i.fromProfileId === a && i.toProfileId === b) || (i.fromProfileId === b && i.toProfileId === a)),
+    ) ?? null
+  );
+}
+
+/** Display name of any profile, ours or another family's (mock: seed personas and the match pool). */
+export function profileName(profileId: string): string {
+  return db.profiles.get(profileId)?.fullName ?? MATCH_POOL.find((p) => p.id === profileId)?.name ?? 'A family';
+}
+
+/** Whether this profile's bride/groom is verified (the tick in the bell list). */
+export function isVerified(profileId: string): boolean {
+  return !!(db.profiles.get(profileId)?.verifiedAt ?? MATCH_POOL.find((p) => p.id === profileId)?.verifiedAt);
+}
+
 export async function getInterestQuota(profileId: string): Promise<InterestQuota> {
   await delay(100);
   return quotaFor(profileId);
@@ -54,16 +109,17 @@ export async function sendInterest(
   if (!profile) throw new Error('Profile not found');
   const right = canDecideFor(userId, { profile, links: db.familyLinks.filter((l) => l.profileId === fromProfileId) });
   if (!right.allowed) throw new Error(right.reason);
+  if (!hasFullDetails(profile)) throw new Error('Finish the profile first, so the other family knows the basics.');
 
   const existing = db.sentInterests.find((i) => i.fromProfileId === fromProfileId && i.toProfileId === toProfileId);
   if (existing) return existing;
 
-  if (!(INTEREST_REASONS as readonly string[]).includes(input.reason)) throw new Error('Pick why you’re interested.');
+  if (!(INTEREST_REASONS as readonly string[]).includes(input.reason)) throw new Error('Pick why you’d like to talk.');
   const note = input.note.trim();
   if (note.length < NOTE_MIN) throw new Error(`Write a line in your own words (at least ${NOTE_MIN} characters).`);
   if (note.length > NOTE_MAX) throw new Error(`Keep the note under ${NOTE_MAX} characters.`);
   if (quotaFor(fromProfileId).remaining <= 0) {
-    throw new Error(`You’ve sent ${WEEKLY_INTEREST_LIMIT} interests this week. You can send more in a few days.`);
+    throw new Error(`You’ve sent ${WEEKLY_INTEREST_LIMIT} invites this week. You can send more in a few days.`);
   }
 
   const interest: SentInterest = {

@@ -7,6 +7,8 @@ import { DateTimeField } from '@/components/DateTimeField';
 import { Button, Card, Field, Pill, styles } from '@/components/ui';
 import { USE_MOCKS } from '@/services/config';
 import { geocodeVenue, parseInvitation } from '@/services/invitation';
+import { hasFullDetails } from '@/services/profiles';
+import { useSession } from '@/state/session';
 import { eventKey, useStore } from '@/state/store';
 import { colors, radius, space } from '@/constants/theme';
 import type { InvitationExtraction } from '@/types/domain';
@@ -15,6 +17,7 @@ type Phase = 'pick' | 'reading' | 'review' | 'saving';
 
 export default function ScanScreen() {
   const router = useRouter();
+  const { activeProfile } = useSession();
   const { state, dispatch } = useStore();
   const [phase, setPhase] = useState<Phase>('pick');
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -82,6 +85,21 @@ export default function ScanScreen() {
   }
 
   const set = (k: keyof InvitationExtraction) => (v: string) => setData((d) => (d ? { ...d, [k]: v } : d));
+
+  // Other families at the wedding will see the profile, so it needs the basics first (state/finishFirst.ts).
+  if (activeProfile && !hasFullDetails(activeProfile)) {
+    return (
+      <View style={{ padding: space(5), gap: space(4) }}>
+        <Text style={styles.body}>
+          Families at the wedding will see this profile, so finish it first. It takes about three minutes.
+        </Text>
+        <Button
+          title="Finish the profile"
+          onPress={() => router.replace({ pathname: '/finish-profile', params: { then: '/scan' } })}
+        />
+      </View>
+    );
+  }
 
   if (phase === 'pick' || phase === 'reading') {
     return (
@@ -174,7 +192,7 @@ export default function ScanScreen() {
         <DateTimeField label="Muhurtham / start time" mode="time" value={data.time} onChange={set('time')} />
       </Card>
 
-      <Text style={[styles.muted, { fontSize: 12 }]}>
+      <Text style={[styles.muted, { fontSize: 13 }]}>
         🔒 The invitation image isn’t shown to anyone. Only guests who scan the same invitation join this wedding.
       </Text>
       <Button title="Start over" variant="ghost" onPress={reset} />

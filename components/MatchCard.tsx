@@ -1,14 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RasiStar } from './AstroIcon';
-import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, gradientFor, radius, space } from '@/constants/theme';
+import { formatPorutham } from '@/services/horoscope';
 import { formatHeight } from '@/services/onboardingScript';
-import { useRouter } from 'expo-router';
+import { useFinishFirst } from '@/state/finishFirst';
 import { useShortlist } from '@/state/shortlist';
+import { useSession } from '@/state/session';
+import { usesAstrology } from '@/services/permissions';
 import type { MatchProfile } from '@/types/domain';
+import { HeartButton } from './HeartButton';
 import { Card, type IconName, Pill } from './ui';
+import { NameWithBadge } from './VerifiedBadge';
+import { useT } from '@/state/language';
 
 interface MatchAvatarProps {
   name: string;
@@ -39,27 +45,53 @@ export function MatchAvatar({ name, hasPhoto, size = 72 }: MatchAvatarProps) {
   );
 }
 
-/** The large portrait at the top of a match card: gradient, monogram, name over a soft shade. */
-function Portrait({ m }: { m: MatchProfile }) {
+/**
+ * The large portrait at the top of a match card: gradient, monogram, name over a soft shade, and the porutham
+ * score at the top right in the same glass pill as the photo note (sparkle and score in gold). With no horoscope of their own yet, the viewer sees how to get one instead.
+ */
+function Portrait({ m, poruthamHint, astrology }: { m: MatchProfile; poruthamHint: boolean; astrology: boolean }) {
+  const t = useT();
   return (
     <LinearGradient colors={gradientFor(m.name)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.portrait}>
       <Text style={s.monogram}>{m.name.trim().charAt(0).toUpperCase()}</Text>
       <View style={s.topRow}>
         <View style={s.glass}>
           <Ionicons name={m.hasPhoto ? 'lock-closed' : 'image-outline'} size={12} color="#fff" />
-          <Text style={s.glassText}>{m.hasPhoto ? 'Photo after interest is accepted' : 'No photo yet'}</Text>
+          <Text style={s.glassText} numberOfLines={1}>
+            {t(m.hasPhoto ? 'Photo after acceptance' : 'No photo yet')}
+          </Text>
         </View>
-        {m.horoscopeMatch != null && (
-          <View style={s.porutham}>
-            <Ionicons name="sparkles" size={12} color={colors.accentInk} />
-            <Text style={s.poruthamText}>{m.horoscopeMatch}/10</Text>
+        {!astrology ? null : !m.sharesHoroscope ? (
+          <View style={s.glass}>
+            <Text style={s.glassText} numberOfLines={1}>
+              {t('Horoscope not a priority')}
+            </Text>
           </View>
-        )}
+        ) : m.horoscopeMatch != null ? (
+          // Same glass pill as "Photo after acceptance"; only the sparkle and the score are gold.
+          <View
+            style={s.glass}
+            accessible
+            accessibilityLabel={t('Porutham {score}', { score: formatPorutham(m.horoscopeMatch) })}
+          >
+            <Ionicons name="sparkles" size={12} color={colors.gold} />
+            <Text style={s.glassText} numberOfLines={1}>
+              {t('Porutham')} <Text style={{ color: colors.gold }}>{formatPorutham(m.horoscopeMatch)}</Text>
+            </Text>
+          </View>
+        ) : poruthamHint ? (
+          <View style={s.glass}>
+            <Ionicons name="sparkles-outline" size={12} color={colors.gold} />
+            <Text style={s.glassText} numberOfLines={1}>
+              {t('Add birth details to see porutham')}
+            </Text>
+          </View>
+        ) : null}
       </View>
       <LinearGradient colors={['rgba(20,10,12,0)', 'rgba(20,10,12,0.7)']} style={s.shade}>
-        <Text style={s.name} numberOfLines={1}>
+        <NameWithBadge verified={m.verified} style={s.name} numberOfLines={1}>
           {m.name}, {m.age}
-        </Text>
+        </NameWithBadge>
         <Text style={s.sub} numberOfLines={1}>
           {m.profession} · {m.city}
         </Text>
@@ -82,8 +114,15 @@ function Fact({ icon, text }: { icon: IconName; text: string }) {
 interface MatchCardProps {
   match: MatchProfile;
   onPress: () => void;
+  /** In Favourites (the profile's shared shortlist). */
   shortlisted: boolean;
   interestSent: boolean;
+  /** They invited us (reply on their profile) or the invite is accepted (talk on their profile). */
+  invite?: 'received' | 'accepted' | null;
+  /** The viewer has no horoscope yet, so no porutham: say how to get one. */
+  poruthamHint?: boolean;
+  /** The viewer's horoscope matching setting. Off: no porutham, rasi or star on the card at all. */
+  astrology?: boolean;
   /** False when this user can't send interests for the profile (e.g. a guardian when the candidate is on the app). */
   canSend: boolean;
   onToggleShortlist: () => Promise<void>;
@@ -97,20 +136,13 @@ export function MatchCard({
   shortlisted,
   interestSent,
   canSend,
+  poruthamHint = false,
+  astrology = true,
+  invite = null,
   onToggleShortlist,
   onSendInterest,
 }: MatchCardProps) {
-  const [busy, setBusy] = useState<'star' | null>(null);
-  async function run(kind: 'star', fn: () => Promise<void>) {
-    setBusy(kind);
-    try {
-      await fn();
-    } catch (e) {
-      Alert.alert('Couldn’t do that', e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
-  }
+  const t = useT();
   const reasons = m.reasons.filter((r) => !r.endsWith('porutham')).slice(0, 3);
   const basics = [formatHeight(m.heightCm).split(' ')[0], m.community, m.motherTongue].filter(Boolean).join(' · ');
   return (
@@ -118,15 +150,17 @@ export function MatchCard({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`Open ${m.name}'s profile`}
+        accessibilityLabel={t('Open {name}’s profile', { name: m.name })}
         style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}
       >
-        <Portrait m={m} />
+        <Portrait m={m} poruthamHint={astrology && poruthamHint} astrology={astrology} />
         <View style={{ padding: space(4), gap: space(2.5) }}>
           <View style={{ gap: space(1.5) }}>
             {basics ? <Fact icon="person-outline" text={basics} /> : null}
-            <RasiStar rasi={m.rasi} nakshatra={m.nakshatra} size={16} textStyle={s.signText} />
-            {m.managedBy === 'family' && <Fact icon="people-outline" text="Profile run by the family" />}
+            {astrology && m.sharesHoroscope && (
+              <RasiStar rasi={m.rasi} nakshatra={m.nakshatra} size={16} textStyle={s.signText} />
+            )}
+            {m.managedBy === 'family' && <Fact icon="people-outline" text={t('Profile run by the family')} />}
           </View>
           {reasons.length > 0 && (
             <View
@@ -137,50 +171,47 @@ export function MatchCard({
               }}
             >
               {reasons.map((r) => (
-                <Pill key={r} text={r} tone="green" icon="checkmark" />
+                <Pill key={r} text={t(r)} tone="green" icon="checkmark" />
               ))}
             </View>
           )}
         </View>
       </Pressable>
       <View style={s.actions}>
-        <Pressable
-          onPress={() => run('star', onToggleShortlist)}
-          accessibilityRole="button"
-          accessibilityLabel={shortlisted ? `Remove ${m.name} from shortlist` : `Shortlist ${m.name}`}
-          style={({ pressed }) => [s.action, shortlisted && s.actionOn, pressed && { opacity: 0.8 }]}
-        >
-          {busy === 'star' ? (
-            <ActivityIndicator size="small" color={colors.accent} />
-          ) : (
-            <>
-              <Ionicons
-                name={shortlisted ? 'star' : 'star-outline'}
-                size={16}
-                color={shortlisted ? colors.accent : colors.text}
-              />
-              <Text style={[s.actionText, shortlisted && { color: colors.accentInk }]}>
-                {shortlisted ? 'Shortlisted' : 'Shortlist'}
-              </Text>
-            </>
-          )}
-        </Pressable>
-        {interestSent ? (
+        {invite === 'accepted' || invite === 'received' ? (
+          <Pressable
+            onPress={onPress}
+            accessibilityRole="button"
+            style={({ pressed }) => [s.action, invite === 'accepted' ? s.send : s.reply, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons
+              name={invite === 'accepted' ? 'chatbubbles' : 'mail-unread-outline'}
+              size={16}
+              color={invite === 'accepted' ? '#fff' : colors.accentInk}
+            />
+            <Text style={[s.actionText, { color: invite === 'accepted' ? '#fff' : colors.accentInk }]}>
+              {t(invite === 'accepted' ? 'Talk' : 'They’d like to talk')}
+            </Text>
+          </Pressable>
+        ) : interestSent ? (
           <View style={[s.action, s.sent]}>
             <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-            <Text style={[s.actionText, { color: colors.success }]}>Interest sent</Text>
+            <Text style={[s.actionText, { color: colors.success }]}>{t('Invite sent')}</Text>
           </View>
         ) : canSend ? (
           <Pressable
             onPress={onSendInterest}
             accessibilityRole="button"
-            accessibilityLabel={`Send interest to ${m.name}`}
+            accessibilityLabel={t('Invite {name}’s family to talk', { name: m.name })}
             style={({ pressed }) => [s.action, s.send, pressed && { opacity: 0.85 }]}
           >
-            <Ionicons name="heart" size={16} color="#fff" />
-            <Text style={[s.actionText, { color: '#fff' }]}>Send interest</Text>
+            <Ionicons name="chatbubbles" size={16} color="#fff" />
+            <Text style={[s.actionText, { color: '#fff' }]}>{t('Kadhaipoma?')}</Text>
           </Pressable>
-        ) : null}
+        ) : (
+          <View style={{ flex: 1 }} />
+        )}
+        <HeartButton saved={shortlisted} onToggle={onToggleShortlist} name={m.name} />
       </View>
     </Card>
   );
@@ -189,26 +220,30 @@ export function MatchCard({
 interface LiveMatchCardProps {
   match: MatchProfile;
   onPress: () => void;
+  /** The viewer has no horoscope yet: show "Add birth details to see porutham" on the card. */
+  poruthamHint?: boolean;
 }
 
 /** A match card wired to the shared shortlist and interests of the profile the user is acting for. */
-export function LiveMatchCard({ match, onPress }: LiveMatchCardProps) {
+export function LiveMatchCard({ match, onPress, poruthamHint }: LiveMatchCardProps) {
   const list = useShortlist();
-  const router = useRouter();
+  const finishFirst = useFinishFirst();
+  const { activeProfile } = useSession();
   return (
     <MatchCard
       match={match}
+      astrology={usesAstrology(activeProfile)}
       onPress={onPress}
       shortlisted={list.isShortlisted(match.id)}
       interestSent={list.hasSent(match.id)}
+      invite={(() => {
+        const st = list.inviteState(match.id);
+        return st === 'accepted' || st === 'received' ? st : null;
+      })()}
       canSend={list.decide?.allowed ?? false}
+      poruthamHint={poruthamHint}
       onToggleShortlist={() => list.toggleShortlist(match.id)}
-      onSendInterest={() =>
-        router.push({
-          pathname: '/interest/[profileId]',
-          params: { profileId: match.id },
-        })
-      }
+      onSendInterest={() => finishFirst.go(`/interest/${match.id}`)}
     />
   );
 }
@@ -243,31 +278,24 @@ const s = StyleSheet.create({
     left: space(3),
     right: space(3),
     flexDirection: 'row',
+    // Two long pills (e.g. Tamil) wrap to a second line rather than being cut off.
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: space(2),
   },
+  // The small pills on the portrait (photo note, porutham, horoscope not a priority): one style, one line each.
   glass: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(1.5),
-    backgroundColor: 'rgba(20,10,12,0.4)',
-    paddingHorizontal: space(2.5),
-    paddingVertical: space(1.25),
-    borderRadius: radius.pill,
-    flexShrink: 1,
-  },
-  glassText: { color: '#fff', fontSize: 11, fontWeight: '600' },
-  porutham: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: space(1),
-    backgroundColor: colors.accentSoft,
-    paddingHorizontal: space(2.5),
-    paddingVertical: space(1.25),
+    backgroundColor: 'rgba(20,10,12,0.4)',
+    paddingHorizontal: space(2),
+    height: 28,
     borderRadius: radius.pill,
+    maxWidth: '100%',
   },
-  poruthamText: { color: colors.accentInk, fontSize: 12, fontWeight: '800' },
+  glassText: { color: '#fff', fontSize: 12, fontWeight: '600', flexShrink: 1 },
   shade: {
     paddingHorizontal: space(4),
     paddingTop: space(8),
@@ -285,7 +313,8 @@ const s = StyleSheet.create({
   signText: { fontSize: 14, color: colors.text },
   actions: {
     flexDirection: 'row',
-    gap: space(2),
+    alignItems: 'center',
+    gap: space(3),
     paddingHorizontal: space(4),
     paddingBottom: space(4),
   },
@@ -301,8 +330,8 @@ const s = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  actionOn: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   send: { backgroundColor: colors.primary, borderColor: colors.primary },
+  reply: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   sent: {
     backgroundColor: colors.successSoft,
     borderColor: colors.successSoft,

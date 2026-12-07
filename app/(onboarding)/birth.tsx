@@ -1,90 +1,44 @@
-import { FormScroll } from '@/components/FormScroll';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Text } from 'react-native';
-import { DateTimeField } from '@/components/DateTimeField';
-import { PlaceField } from '@/components/PlaceField';
+import { ScrollView, Text, View } from 'react-native';
+import { BirthDetailsForm } from '@/components/BirthDetailsForm';
 import { Button, Card, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
-import { generateHoroscope } from '@/services/horoscope';
-import { placeLabel } from '@/services/places';
-import type { Place } from '@/types/domain';
-import { saveBirthAndHoroscope } from '@/services/profiles';
-import { useSession } from '@/state/session';
-import { birthDetailsSchema } from '@/types/schemas';
+import { useT } from '@/state/language';
 
-/** Structured entry for the fields that must be exact (never free chat). */
+/**
+ * Birth details at sign-up. First, once: does the family follow astrology (jathagam) for matching? Not every family
+ * believes in it (founder, 2026-12-07). Yes → date, time and place, then the horoscope. No → only the date of
+ * birth (for age), horoscope matching off, straight to matches. Either can be changed later in Settings.
+ */
 export default function BirthDetailsScreen() {
   const router = useRouter();
-  const { session, account, activeProfile, refresh } = useSession();
-  const [birthDate, setBirthDate] = useState('');
-  const [birthTime, setBirthTime] = useState('');
-  const [place, setPlace] = useState<Place | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const t = useT();
+  const [choice, setChoice] = useState<'horoscope' | 'dateOnly' | null>(null);
 
-  const forSelf = account?.role === 'candidate';
-  const name = activeProfile?.fullName.split(' ')[0];
-
-  async function submit() {
-    if (!session || !activeProfile) return;
-    const parsed = birthDetailsSchema.safeParse({
-      birthDate,
-      birthTime,
-      birthPlace: place ? placeLabel(place) : '',
-      birthLatitude: place?.latitude,
-      birthLongitude: place?.longitude,
-      birthTimezone: place?.timezone,
-    });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Please complete all three fields');
-    setError(null);
-    setLoading(true);
-    try {
-      const horoscope = await generateHoroscope(parsed.data);
-      await saveBirthAndHoroscope(session.userId, activeProfile.id, parsed.data, horoscope);
-      await refresh();
-      router.replace('/horoscope');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
-    }
+  if (choice) {
+    return (
+      <BirthDetailsForm
+        mode={choice}
+        duringOnboarding
+        onSaved={() => {
+          if (choice === 'horoscope') router.replace('/horoscope');
+          // dateOnly: onboarding is done, so the root gate moves to the main app by itself.
+        }}
+      />
+    );
   }
 
   return (
-    <FormScroll
-      contentContainerStyle={{ padding: space(5) }}
-      footer={
-        <Button
-          title="Generate horoscope"
-          onPress={submit}
-          loading={loading}
-          disabled={!birthDate || !birthTime || !place}
-        />
-      }
-    >
-      <Text style={styles.h2}>{forSelf || !name ? 'Your birth details' : `${name}’s birth details`}</Text>
-      <Text style={[styles.muted, { marginTop: space(1), marginBottom: space(5) }]}>
-        We use these to generate the horoscope (jathagam) — no need to upload a scanned copy.
-      </Text>
-
-      <Card>
-        <DateTimeField
-          label="Date of birth"
-          mode="date"
-          value={birthDate}
-          onChange={setBirthDate}
-          maximumDate={new Date()}
-          minimumDate={new Date(1940, 0, 1)}
-        />
-        <DateTimeField label="Time of birth" mode="time" value={birthTime} onChange={setBirthTime} />
-        <PlaceField label="Place of birth" value={place} onChange={setPlace} />
+    <ScrollView contentContainerStyle={{ padding: space(5), gap: space(4) }}>
+      <Card style={{ gap: space(4), borderColor: colors.accent }}>
+        <Text style={styles.h2}>{t('Does your family follow astrology (jathagam) for matching?')}</Text>
+        <Text style={styles.muted}>{t('You can change this any time in Settings.')}</Text>
+        <View style={{ gap: space(2.5) }}>
+          <Button title={t('Yes')} icon="sparkles-outline" onPress={() => setChoice('horoscope')} />
+          <Button title={t('No, we don’t')} variant="secondary" onPress={() => setChoice('dateOnly')} />
+        </View>
       </Card>
-
-      <Text style={[styles.muted, { marginVertical: space(4), fontSize: 12 }]}>
-        🔒 Other families see only the horoscope summary. The exact birth time stays private to your family.
-      </Text>
-      {error ? <Text style={{ color: colors.primary, marginBottom: space(3) }}>{error}</Text> : null}
-    </FormScroll>
+    </ScrollView>
   );
 }

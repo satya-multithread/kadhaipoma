@@ -7,6 +7,7 @@ import { colors, fonts } from '@/constants/theme';
 import { listMyWeddings } from '@/services/discovery';
 import { useSession } from '@/state/session';
 import { useStore } from '@/state/store';
+import { useLanguage } from '@/state/language';
 
 /** Soft ivory for idle tabs on the wine bar. */
 const TAB_IDLE = 'rgba(241,228,214,0.62)';
@@ -32,6 +33,8 @@ function icon(name: string) {
 export default function TabsLayout() {
   const { activeProfile } = useSession();
   const { dispatch } = useStore();
+  const { lang, t } = useLanguage();
+  // Tab labels are short in Tamil so they fit under the icons.
   const profileId = activeProfile?.id;
 
   // Load the weddings this profile is already attending (a fresh list per profile).
@@ -49,7 +52,7 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.gold,
         tabBarInactiveTintColor: TAB_IDLE,
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
         tabBarItemStyle: { paddingHorizontal: 0 },
         tabBarStyle: {
           backgroundColor: colors.primaryDark,
@@ -63,11 +66,12 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="matches" options={{ title: 'Matches', tabBarIcon: icon('heart') }} />
-      <Tabs.Screen name="shortlist" options={{ title: 'Shortlist', tabBarIcon: icon('star') }} />
-      <Tabs.Screen name="events" options={{ title: 'Weddings', tabBarIcon: icon('flower') }} />
-      <Tabs.Screen name="common-room" options={{ title: 'Common room', tabBarIcon: icon('chatbubbles') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-circle') }} />
+      <Tabs.Screen name="matches" options={{ title: t('Matches'), tabBarIcon: icon('people') }} />
+      {/* Favourites: the heart list (the profile's shared shortlist underneath). Route name kept. */}
+      <Tabs.Screen name="shortlist" options={{ title: lang === 'ta' ? 'பிடித்தவை' : 'Favourites', tabBarIcon: icon('heart') }} />
+      <Tabs.Screen name="events" options={{ title: lang === 'ta' ? 'திருமணம்' : 'Weddings', tabBarIcon: icon('flower') }} />
+      <Tabs.Screen name="common-room" options={{ title: t('Common room'), tabBarIcon: icon('chatbubbles') }} />
+      <Tabs.Screen name="profile" options={{ title: t('Profile'), tabBarIcon: icon('person-circle') }} />
     </Tabs>
   );
 }

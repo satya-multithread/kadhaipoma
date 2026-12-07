@@ -45,6 +45,8 @@ const s = StyleSheet.create({
   chip: {
     paddingHorizontal: space(3.5),
     paddingVertical: space(2),
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.border,

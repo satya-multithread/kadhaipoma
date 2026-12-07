@@ -5,12 +5,18 @@ import { ActivityIndicator, Pressable, Text } from 'react-native';
 import { KalyanaVirunthu } from '@/components/KalyanaVirunthu';
 import { LiveMatchCard } from '@/components/MatchCard';
 import { MatchFilterBar } from '@/components/MatchFilterBar';
+import { StillLookingCard } from '@/components/StillLookingCard';
 import { TabScreen } from '@/components/TabScreen';
-import { EmptyState, ScreenHeader, SectionHeader, styles } from '@/components/ui';
-import { colors, space } from '@/constants/theme';
-import { type FilterOptions, fetchMatches, getFilterOptions } from '@/services/discovery';
+import { Button, Card, EmptyState, ScreenHeader, SectionHeader, styles } from '@/components/ui';
+import { colors, radius, space } from '@/constants/theme';
+import { type FilterOptions, NO_FILTER_OPTIONS, fetchMatches, getFilterOptions } from '@/services/discovery';
+import { getHoroscope, isCasteNoBar } from '@/services/profiles';
+import { usesAstrology } from '@/services/permissions';
 import { describePartnerPreference } from '@/services/onboardingScript';
+import { useFinishFirst } from '@/state/finishFirst';
+import { useLanguage } from '@/state/language';
 import { useSession } from '@/state/session';
+import { useShortlist } from '@/state/shortlist';
 import { useStore } from '@/state/store';
 import { type MatchFilters, type MatchProfile, NO_FILTERS } from '@/types/domain';
 
@@ -25,17 +31,30 @@ export default function MatchesScreen() {
   const router = useRouter();
   const { account, activeProfile: viewer } = useSession();
   const { state } = useStore();
-  const [filters, setFilters] = useState<MatchFilters>(NO_FILTERS);
-  const [options, setOptions] = useState<FilterOptions>({
-    communities: [],
-    cities: [],
-    rasis: [],
+  const finishFirst = useFinishFirst();
+  const { waiting } = useShortlist();
+  const { lang, t } = useLanguage();
+  // The caste filter starts from the saved preference; changing it only narrows this view (Settings saves it).
+  const startFilters = (): MatchFilters => ({
+    ...NO_FILTERS,
+    community: viewer?.community && viewer.partnerCaste === 'same' ? viewer.community : null,
   });
+  const [filters, setFilters] = useState<MatchFilters>(startFilters);
+  const prefKey = `${viewer?.id}|${viewer?.partnerCaste}|${viewer?.usesAstrology}`;
+  const [filtersFor, setFiltersFor] = useState(prefKey);
+  if (filtersFor !== prefKey) {
+    setFiltersFor(prefKey);
+    setFilters(startFilters());
+  }
+  const [options, setOptions] = useState<FilterOptions>(NO_FILTER_OPTIONS);
   const [matches, setMatches] = useState<MatchProfile[] | null>(null);
+  // No horoscope of their own yet = no porutham; the cards then say how to get one.
+  const [hasHoroscope, setHasHoroscope] = useState(true);
 
   useEffect(() => {
     if (!viewer) return;
     getFilterOptions(viewer).then(setOptions);
+    getHoroscope(viewer.id).then((h) => setHasHoroscope(h != null));
   }, [viewer]);
 
   useEffect(() => {
@@ -57,10 +76,16 @@ export default function MatchesScreen() {
   const firstName = viewer.fullName.split(' ')[0];
   const isGuardian = account?.role === 'family_guardian';
   const who = viewer.gender === 'female' ? 'grooms' : 'brides';
-  const countLabel = (n: number) => `${n} ${n === 1 ? who.slice(0, -1) : who}`;
-  const preference = describePartnerPreference(viewer);
+  const countLabel = (n: number) => `${n} ${t(n === 1 ? who.slice(0, -1) : who)}`;
+  const preference = describePartnerPreference(viewer, lang);
   const narrowed =
     viewer.partnerReligion === 'same' || (!!viewer.community && (viewer.partnerCaste ?? 'any') !== 'any');
+  const astrology = usesAstrology(viewer);
+  const savedCaste = viewer.community
+    ? isCasteNoBar(viewer)
+      ? t('Caste no bar')
+      : [viewer.community, ...(viewer.partnerCaste === 'chosen' ? (viewer.partnerCastes ?? []) : [])].join(', ')
+    : undefined;
   const openMatch = (id: string) => router.push({ pathname: '/profile/[id]', params: { id } });
 
   const virunthu = (
@@ -68,7 +93,7 @@ export default function MatchesScreen() {
       viewer={viewer}
       events={state.events}
       onOpenEvent={(id) => router.push({ pathname: '/event/[id]', params: { id } })}
-      onScan={() => router.push('/scan')}
+      onScan={() => finishFirst.go('/scan')}
     />
   );
 
@@ -76,28 +101,74 @@ export default function MatchesScreen() {
     <TabScreen
       header={
         <ScreenHeader
-          title={isGuardian ? `Matches for ${firstName}` : 'Your matches'}
+          title={isGuardian ? t('Matches for {name}', { name: firstName }) : t('Your matches')}
           subtitle={
             matches == null
-              ? `Finding ${who} for ${isGuardian ? firstName : 'you'}…`
-              : `${countLabel(matches.length)} · best horoscope match first`
+              ? t('Finding matches…')
+              : astrology
+                ? `${countLabel(matches.length)} · ${t('best horoscope match first')}`
+                : countLabel(matches.length)
           }
         />
       }
     >
-      <MatchFilterBar filters={filters} options={options} onChange={setFilters} />
+      <StillLookingCard />
+      {waiting.length > 0 && (
+        <Pressable
+          onPress={() => router.push('/invites')}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space(3),
+              minHeight: 52,
+              paddingHorizontal: space(4),
+              borderRadius: radius.md,
+              backgroundColor: colors.accentSoft,
+              borderWidth: 1,
+              borderColor: colors.accent,
+            },
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons name="mail-unread-outline" size={20} color={colors.accentInk} />
+          <Text style={[styles.body, { flex: 1, fontWeight: '700', color: colors.accentInk }]}>
+            {t(waiting.length === 1 ? '1 family would like to talk' : '{n} families would like to talk', {
+              n: waiting.length,
+            })}
+          </Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.accentInk} />
+        </Pressable>
+      )}
+      {!finishFirst.ready && (
+        <Card style={{ gap: space(3), backgroundColor: colors.accentSoft, borderColor: colors.accentSoft }}>
+          <Text style={styles.h2}>{isGuardian ? t('Finish {name}’s profile', { name: firstName }) : t('Finish your profile')}</Text>
+          <Text style={styles.body}>
+            {t('Look around as much as you like. Before you send an invite, families will want a few basics: religion, education, work and so on. It takes about three minutes.')}
+          </Text>
+          <Button title={t('Finish the profile')} variant="secondary" onPress={() => router.push('/finish-profile')} />
+        </Card>
+      )}
+      <MatchFilterBar
+        filters={filters}
+        options={options}
+        onChange={setFilters}
+        astrology={astrology}
+        savedCaste={savedCaste}
+      />
       {narrowed && (
         <Pressable
           onPress={() => router.push('/edit-profile')}
           accessibilityRole="button"
-          accessibilityLabel={`Looking for ${preference}. Change`}
+          accessibilityLabel={`${t('Looking for')} ${preference}. ${t('Change')}`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 44 }}
         >
           <Ionicons name="people-outline" size={16} color={colors.accentInk} />
           <Text style={[styles.caption, { flex: 1, color: colors.muted }]}>
-            Looking for <Text style={{ color: colors.text, fontWeight: '600' }}>{preference}</Text>
+            {t('Looking for')} <Text style={{ color: colors.text, fontWeight: '600' }}>{preference}</Text>
           </Text>
-          <Text style={[styles.caption, { color: colors.primary, fontWeight: '600' }]}>Change</Text>
+          <Text style={[styles.caption, { color: colors.primary, fontWeight: '600' }]}>{t('Change')}</Text>
         </Pressable>
       )}
 
@@ -106,24 +177,24 @@ export default function MatchesScreen() {
       ) : matches.length === 0 ? (
         <EmptyState
           icon="options-outline"
-          title={`No ${who} match all these filters`}
-          text="Try removing a filter or two. New profiles join every week."
+          title={t('No matches for all these filters')}
+          text={t('Try removing a filter or two. New profiles join every week.')}
           action={{
-            title: 'Clear filters',
+            title: t('Clear filters'),
             onPress: () => setFilters(NO_FILTERS),
           }}
         />
       ) : (
-        matches.slice(0, FIRST_BATCH).map((m) => <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />)
+        matches.slice(0, FIRST_BATCH).map((m) => <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} poruthamHint={!hasHoroscope} />)
       )}
 
       {virunthu}
 
       {matches != null && matches.length > FIRST_BATCH && (
         <>
-          <SectionHeader title="More matches" detail={`${matches.length - FIRST_BATCH} more`} />
+          <SectionHeader title={t('More matches')} detail={t('{n} more', { n: matches.length - FIRST_BATCH })} />
           {matches.slice(FIRST_BATCH).map((m) => (
-            <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} />
+            <LiveMatchCard key={m.id} match={m} onPress={() => openMatch(m.id)} poruthamHint={!hasHoroscope} />
           ))}
         </>
       )}

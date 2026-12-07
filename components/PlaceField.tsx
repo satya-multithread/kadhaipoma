@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, radius, space } from '@/constants/theme';
 import { formatCoordinates, formatTimezone, placeLabel, searchPlaces } from '@/services/places';
 import type { Place } from '@/types/domain';
+import { useFormScroll } from './FormScroll';
 import { styles } from './ui';
+import { useT } from '@/state/language';
 
 interface PlaceFieldProps {
   label: string;
@@ -12,18 +14,25 @@ interface PlaceFieldProps {
   onChange: (p: Place | null) => void;
 }
 
+/** At most this many suggestions, so the list fits between the field and the keyboard. */
+const MAX_RESULTS = 5;
+
 /**
  * Search box for a town or city. The family types, picks the right place from the list, and sees its latitude,
  * longitude and time zone to confirm it. Free text alone is never accepted: the horoscope depends on the exact place.
  */
 export function PlaceField({ label, value, onChange }: PlaceFieldProps) {
   const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  const t = useT();
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  const { bringToTop } = useFormScroll();
   /** The last finished search; results only count while they belong to what's in the box now. */
   const [found, setFound] = useState<{ query: string; places: Place[]; error: string | null } | null>(null);
   const q = query.trim();
   const searching = !value && q.length >= 2;
   const current = searching && found?.query === q ? found : null;
-  const results = current?.places ?? null;
+  const results = current?.places.slice(0, MAX_RESULTS) ?? null;
   const error = current?.error ?? null;
   const loading = searching && !current;
 
@@ -43,6 +52,15 @@ export function PlaceField({ label, value, onChange }: PlaceFieldProps) {
       ctrl.abort();
     };
   }, [q, searching]);
+
+  // While typing, keep the field at the top of the screen so the suggestions open in the space above the
+  // keyboard, not behind it. Again when results arrive, after the keyboard's own scroll has settled.
+  const hasResults = (results?.length ?? 0) > 0;
+  useEffect(() => {
+    if (!focused || value) return;
+    const timer = setTimeout(() => bringToTop(box.current), 250);
+    return () => clearTimeout(timer);
+  }, [focused, hasResults, value, bringToTop]);
 
   if (value) {
     return (
@@ -65,34 +83,36 @@ export function PlaceField({ label, value, onChange }: PlaceFieldProps) {
             accessibilityRole="button"
             style={s.change}
           >
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>Not right? Change place</Text>
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>{t('Not right? Change place')}</Text>
           </Pressable>
         </View>
-        <Text style={styles.hint}>Please check this is the right town: the horoscope is worked out from it.</Text>
+        <Text style={styles.hint}>{t('Please check this is the right town: the horoscope is worked out from it.')}</Text>
       </View>
     );
   }
 
   return (
-    <View style={{ marginBottom: space(4) }}>
+    <View ref={box} collapsable={false} style={{ marginBottom: space(4) }}>
       <Text style={styles.label}>{label}</Text>
       <View style={[styles.input, s.search]}>
         <Ionicons name="search" size={18} color={colors.muted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search town or city, e.g. Salem"
+          placeholder={t('Search town or city, e.g. Salem')}
           placeholderTextColor={colors.faint}
           autoCorrect={false}
           accessibilityLabel={`${label}: search`}
           style={s.searchInput}
           returnKeyType="search"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
         />
         {loading && <ActivityIndicator size="small" color={colors.primary} />}
       </View>
       {error ? <Text style={[styles.hint, { color: colors.primary }]}>{error}</Text> : null}
       {results && results.length === 0 && !loading ? (
-        <Text style={styles.hint}>No town found with that name. Check the spelling, or try the nearest big town.</Text>
+        <Text style={styles.hint}>{t('No town found with that name. Check the spelling, or try the nearest big town.')}</Text>
       ) : null}
       {results && results.length > 0 ? (
         <View style={s.list}>
@@ -119,8 +139,10 @@ export function PlaceField({ label, value, onChange }: PlaceFieldProps) {
           ))}
         </View>
       ) : (
-        <Text style={styles.hint}>Type the town, then pick it from the list.</Text>
+        <Text style={styles.hint}>{t('Type the town, then pick it from the list.')}</Text>
       )}
+      {/* Room below while searching, so the field can always scroll up to the top. */}
+      {focused && <View style={{ height: 320 }} />}
     </View>
   );
 }

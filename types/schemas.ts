@@ -10,37 +10,57 @@ export const emailSchema = z
 
 export const otpSchema = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code');
 
-/** Everything the onboarding bot must have collected before the profile is created. */
-export const onboardingBasicsSchema = z
+/** What the sign-up chat collects before the profile is created: who it's for, the name(s), bride or groom. */
+export const onboardingStartSchema = z
   .object({
     profileFor: z.enum(['self', 'son', 'daughter', 'brother', 'sister', 'relative']),
     guardianName: z.string().trim().min(2).optional(),
     relationship: z.enum(['father', 'mother', 'sibling', 'relative', 'other']).optional(),
     fullName: z.string().trim().min(2),
     gender: z.enum(['female', 'male']),
-    maritalStatus: z.enum(['never_married', 'divorced', 'widowed', 'awaiting_divorce']),
-    religion: z.string().min(1),
-    community: z.string().trim().optional(),
-    subCaste: z.string().trim().optional(),
-    partnerReligion: z.enum(['same', 'any']),
-    partnerCaste: z.enum(['same', 'any', 'chosen']).optional(),
-    partnerCastes: z.array(z.string().trim().min(1)).optional(),
-    motherTongue: z.string().min(1),
-    languagesKnown: z.array(z.string()).min(1),
-    city: z.string().trim().min(2),
-    education: z.string().trim().min(2),
-    employmentType: z.enum(['private', 'government', 'business', 'self_employed', 'not_working']),
-    profession: z.string().trim().optional(),
-    employer: z.string().trim().optional(),
-    workCity: z.string().trim().optional(),
-    heightCm: z.number().int().min(120).max(230),
-    diet: z.enum(['vegetarian', 'eggetarian', 'non_vegetarian', 'vegan']),
   })
   .refine((a) => a.profileFor === 'self' || (a.guardianName && a.relationship), {
     message: 'A guardian needs their own name and relationship',
   });
 
-export type OnboardingBasics = z.infer<typeof onboardingBasicsSchema>;
+export type OnboardingStart = z.infer<typeof onboardingStartSchema>;
+
+/**
+ * The rest of the essentials (PLAN.md §1b), asked by "Finish the profile" before the first interest or wedding
+ * scan. A profile without them can browse matches and shortlist, but can't send interests or join a wedding.
+ */
+const count = z.number().int().min(0).max(9);
+export const siblingsSchema = z.object({
+  elderBrothers: count,
+  youngerBrothers: count,
+  elderSisters: count,
+  youngerSisters: count,
+});
+
+export const profileDetailsSchema = z.object({
+  maritalStatus: z.enum(['never_married', 'divorced', 'widowed', 'awaiting_divorce']),
+  religion: z.string().min(1),
+  community: z.string().trim().optional(),
+  subCaste: z.string().trim().optional(),
+  partnerReligion: z.enum(['same', 'any']),
+  partnerCaste: z.enum(['same', 'any', 'chosen']).optional(),
+  partnerCastes: z.array(z.string().trim().min(1)).optional(),
+  motherTongue: z.string().min(1),
+  languagesKnown: z.array(z.string()).min(1),
+  city: z.string().trim().min(2),
+  educationLevel: z.string().min(1),
+  education: z.string().trim().min(2),
+  employmentType: z.enum(['private', 'government', 'business', 'self_employed', 'not_working']),
+  profession: z.string().trim().optional(),
+  employer: z.string().trim().optional(),
+  workCity: z.string().trim().optional(),
+  heightCm: z.number().int().min(120).max(230),
+  diet: z.enum(['vegetarian', 'eggetarian', 'non_vegetarian', 'vegan']),
+  income: z.object({ period: z.enum(['monthly', 'yearly']), range: z.string().min(1) }).optional(),
+  siblings: siblingsSchema.optional(),
+});
+
+export type ProfileDetails = z.infer<typeof profileDetailsSchema>;
 
 export const birthDetailsSchema = z.object({
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick the date of birth'),
@@ -68,12 +88,15 @@ export const profileEditSchema = z.object({
   partnerCastes: z.array(z.string().trim().min(1)),
   motherTongue: z.string().min(1, 'Pick the mother tongue'),
   languagesKnown: z.array(z.string()).min(1, 'Pick at least one language'),
+  educationLevel: z.string().optional(),
   education: z.string().trim().min(2, 'Enter the highest education'),
   employmentType: z.enum(['private', 'government', 'business', 'self_employed', 'not_working']),
   profession: z.string().trim().optional(),
   employer: z.string().trim().optional(),
   workCity: z.string().trim().optional(),
   diet: z.enum(['vegetarian', 'eggetarian', 'non_vegetarian', 'vegan']),
+  income: z.object({ period: z.enum(['monthly', 'yearly']), range: z.string().min(1) }).optional(),
+  siblings: siblingsSchema.optional(),
 }).refine((v) => !v.community || v.partnerCaste !== 'chosen' || v.partnerCastes.length > 0, {
   message: partnerCastesMessage,
 });

@@ -1,14 +1,23 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { sendInterest as sendInterestService, listSentInterests } from '@/services/matches';
+import {
+  listReceivedInterests,
+  listSentInterests,
+  respondToInterest,
+  sendInterest as sendInterestService,
+} from '@/services/matches';
+import { listNotifications, markNotificationsRead } from '@/services/notifications';
 import { canDecideFor } from '@/services/permissions';
 import { getFamilyLinks } from '@/services/profiles';
 import { listShortlist, toggleShortlist as toggleShortlistService } from '@/services/shortlists';
-import type { DecideRight, SentInterest } from '@/types/domain';
+import type { AppNotification, DecideRight, SentInterest } from '@/types/domain';
 import { useSession } from './session';
 
+/** Where things stand with one other family (shown in the UI as an "invite"). */
+export type InviteState = 'none' | 'sent' | 'received' | 'accepted';
+
 /**
- * Shortlist and sent interests for the profile the user is acting for, shared by every screen
- * (matches feed, match profile, Shortlist tab).
+ * Favourites (the shortlist), invites sent and received, and the bell, for the profile the user is acting for,
+ * shared by every screen (matches feed, match profile, Favourites tab, Invites, Notifications).
  */
 interface ShortlistContextValue {
   shortlisted: string[];
@@ -23,6 +32,18 @@ interface ShortlistContextValue {
   toggleShortlist: (matchId: string) => Promise<void>;
   /** Sends an interest (with its reason) and adds the profile to the shortlist. */
   sendInterest: (matchId: string, reason: string, note: string) => Promise<void>;
+  /** Invites other families sent to this profile (pending and accepted; declined ones drop off). */
+  received: SentInterest[];
+  /** Received invites still waiting for an answer. */
+  waiting: SentInterest[];
+  inviteState: (matchId: string) => InviteState;
+  /** Accept or "Not now" a received invite. */
+  respond: (interestId: string, accept: boolean) => Promise<void>;
+  notifications: AppNotification[];
+  unread: number;
+  markAllRead: () => Promise<void>;
+  /** Reload invites and the bell (e.g. when a screen comes into focus). */
+  refresh: () => Promise<void>;
 }
 
 const ShortlistContext = createContext<ShortlistContextValue | null>(null);
@@ -35,21 +56,31 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   const [sent, setSent] = useState<SentInterest[]>([]);
   const sentTo = useMemo(() => sent.map((i) => i.toProfileId), [sent]);
   const [decide, setDecide] = useState<DecideRight | null>(null);
+  const [received, setReceived] = useState<SentInterest[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   useEffect(() => {
     setShortlisted([]);
     setSent([]);
     setDecide(null);
+    setReceived([]);
+    setNotifications([]);
     if (!userId || !activeProfile) return;
     let live = true;
-    Promise.all([listShortlist(activeProfile.id), listSentInterests(activeProfile.id), getFamilyLinks(activeProfile.id)]).then(
-      ([list, sentList, links]) => {
-        if (!live) return;
-        setShortlisted(list);
-        setSent(sentList);
-        setDecide(canDecideFor(userId, { profile: activeProfile, links }));
-      },
-    );
+    Promise.all([
+      listShortlist(activeProfile.id),
+      listSentInterests(activeProfile.id),
+      getFamilyLinks(activeProfile.id),
+      listReceivedInterests(activeProfile.id),
+      listNotifications(userId, activeProfile.id),
+    ]).then(([list, sentList, links, receivedList, notes]) => {
+      if (!live) return;
+      setShortlisted(list);
+      setSent(sentList);
+      setDecide(canDecideFor(userId, { profile: activeProfile, links }));
+      setReceived(receivedList);
+      setNotifications(notes);
+    });
     return () => {
       live = false;
     };
@@ -73,6 +104,49 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
     [userId, profileId, shortlisted],
   );
 
+  const refresh = useCallback(async () => {
+    if (!userId || !profileId) return;
+    const [sentList, receivedList, notes] = await Promise.all([
+      listSentInterests(profileId),
+      listReceivedInterests(profileId),
+      listNotifications(userId, profileId),
+    ]);
+    setSent(sentList);
+    setReceived(receivedList);
+    setNotifications(notes);
+  }, [userId, profileId]);
+
+  const respond = useCallback(
+    async (interestId: string, accept: boolean) => {
+      if (!userId || !profileId) return;
+      await respondToInterest(userId, profileId, interestId, accept);
+      await refresh();
+    },
+    [userId, profileId, refresh],
+  );
+
+  const markAllRead = useCallback(async () => {
+    if (!userId) return;
+    const ids = notifications.filter((n) => n.unread).map((n) => n.id);
+    if (ids.length === 0) return;
+    await markNotificationsRead(userId, ids);
+    setNotifications((ns) => ns.map((n) => ({ ...n, unread: false })));
+  }, [userId, notifications]);
+
+  const waiting = useMemo(() => received.filter((i) => i.status === 'pending'), [received]);
+
+  const inviteState = useCallback(
+    (matchId: string): InviteState => {
+      const mine = sent.find((i) => i.toProfileId === matchId);
+      const theirs = received.find((i) => i.fromProfileId === matchId);
+      if (mine?.status === 'accepted' || theirs?.status === 'accepted') return 'accepted';
+      if (theirs?.status === 'pending') return 'received';
+      if (mine) return 'sent';
+      return 'none';
+    },
+    [sent, received],
+  );
+
   const value = useMemo<ShortlistContextValue>(
     () => ({
       shortlisted,
@@ -83,8 +157,30 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
       hasSent: (id) => sentTo.includes(id),
       toggleShortlist,
       sendInterest,
+      received,
+      waiting,
+      inviteState,
+      respond,
+      notifications,
+      unread: notifications.filter((n) => n.unread).length,
+      markAllRead,
+      refresh,
     }),
-    [shortlisted, sentTo, sent, decide, toggleShortlist, sendInterest],
+    [
+      shortlisted,
+      sentTo,
+      sent,
+      decide,
+      toggleShortlist,
+      sendInterest,
+      received,
+      waiting,
+      inviteState,
+      respond,
+      notifications,
+      markAllRead,
+      refresh,
+    ],
   );
 
   return <ShortlistContext.Provider value={value}>{children}</ShortlistContext.Provider>;

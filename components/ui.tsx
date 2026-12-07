@@ -9,6 +9,7 @@ import {
   TextInputProps,
   View,
   ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { colors, fonts, radius, shadow, space } from '@/constants/theme';
 
@@ -80,8 +81,8 @@ export function Pill({ text, tone = 'muted', icon }: { text: string; tone?: Pill
   const t = PILL[tone];
   return (
     <View style={[styles.pill, { backgroundColor: t.bg }]}>
-      {icon && <Ionicons name={icon} size={12} color={t.fg} />}
-      <Text style={{ color: t.fg, fontSize: 12, fontWeight: '600' }}>{text}</Text>
+      {icon && <Ionicons name={icon} size={13} color={t.fg} />}
+      <Text style={{ color: t.fg, fontSize: 13, fontWeight: '600' }}>{text}</Text>
     </View>
   );
 }
@@ -104,6 +105,28 @@ export function ScreenHeader({
         {subtitle ? <Text style={[styles.muted, { color: colors.ivorySoft }]}>{subtitle}</Text> : null}
       </View>
       {right}
+    </View>
+  );
+}
+
+/**
+ * A "label: value" line in a details card. With large text turned up on the phone (common for parents and
+ * grandparents) the label goes above the value instead of squeezing both into one line.
+ */
+export function InfoRow({ label, value }: { label: string; value: string }) {
+  const { fontScale } = useWindowDimensions();
+  if (fontScale >= 1.3) {
+    return (
+      <View style={{ gap: space(0.5) }}>
+        <Text style={styles.muted}>{label}</Text>
+        <Text style={styles.body}>{value}</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={{ flexDirection: 'row', gap: space(3) }}>
+      <Text style={[styles.muted, { width: 124 }]}>{label}</Text>
+      <Text style={[styles.body, { flex: 1 }]}>{value}</Text>
     </View>
   );
 }
@@ -158,8 +181,8 @@ export const styles = StyleSheet.create({
   btnPrimary: { backgroundColor: colors.primary },
   btnSecondary: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.primary },
   btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  label: { fontSize: 13, fontWeight: '600', color: colors.muted, marginBottom: space(1.5) },
-  hint: { fontSize: 12, color: colors.muted, marginTop: space(1) },
+  label: { fontSize: 14, fontWeight: '600', color: colors.muted, marginBottom: space(1.5) },
+  hint: { fontSize: 13, color: colors.muted, marginTop: space(1) },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -199,12 +222,12 @@ export const styles = StyleSheet.create({
   h1: { fontFamily: fonts.displayBold, fontSize: 30, lineHeight: 34, color: colors.text },
   h2: { fontSize: 18, fontWeight: '700', color: colors.text },
   title: { fontFamily: fonts.displayBold, fontSize: 23, lineHeight: 28, color: colors.text },
-  body: { fontSize: 15, color: colors.text, lineHeight: 22 },
-  muted: { fontSize: 14, color: colors.muted, lineHeight: 20 },
-  caption: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  body: { fontSize: 16, color: colors.text, lineHeight: 24 },
+  muted: { fontSize: 15, color: colors.muted, lineHeight: 22 },
+  caption: { fontSize: 13, fontWeight: '600', color: colors.muted },
   rule: { width: 36, height: 2, borderRadius: 1, backgroundColor: colors.accent, marginVertical: space(1) },
   overline: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 1.2,
     textTransform: 'uppercase',

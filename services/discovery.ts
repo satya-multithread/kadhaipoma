@@ -3,6 +3,7 @@ import type {
   PartnerReligion,
   AgeBand,
   FamilyWord,
+  HeightBand,
   MatchFilters,
   MatchProfile,
   Profile,
@@ -11,7 +12,9 @@ import type {
 } from '@/types/domain';
 import { fetchAttendees } from './attendees';
 import { delay } from './config';
+import { keyFromSigns, keyOf, scorePoruthams, formatPorutham } from './horoscope';
 import { db } from './mocks/db';
+import { usesAstrology } from './permissions';
 import { MATCH_POOL, type PoolProfile, seededWeddings } from './mocks/matches';
 
 /**
@@ -28,23 +31,45 @@ export const AGE_BANDS: { value: AgeBand; label: string }[] = [
   { value: '36+', label: '36+' },
 ];
 
+export const HEIGHT_BANDS: { value: HeightBand; label: string }[] = [
+  { value: 'under-5ft', label: 'Under 5′0″' },
+  { value: '5ft-5ft5', label: '5′0″ – 5′5″' },
+  { value: '5ft6-5ft11', label: '5′6″ – 5′11″' },
+  { value: '6ft+', label: '6′0″ and above' },
+];
+
 export const PORUTHAM_OPTIONS: { value: number; label: string }[] = [
   { value: 5, label: '5+ of 10' },
   { value: 7, label: '7+ of 10' },
   { value: 8, label: '8+ of 10' },
 ];
 
+/** The choices each data-driven filter offers, from the profiles this viewer can see. */
 export interface FilterOptions {
   communities: string[];
   cities: string[];
   rasis: string[];
+  religions: string[];
+  motherTongues: string[];
+  languages: string[];
 }
+
+export const NO_FILTER_OPTIONS: FilterOptions = {
+  communities: [],
+  cities: [],
+  rasis: [],
+  religions: [],
+  motherTongues: [],
+  languages: [],
+};
 
 /** Matches for `viewer`, filtered and sorted by horoscope match (then by how much they have in common). */
 export async function fetchMatches(viewer: Profile, filters: MatchFilters): Promise<MatchProfile[]> {
   await delay(350);
-  return candidatesFor(viewer)
-    .map((p) => toMatch(viewer, p))
+  const pool = candidatesFor(viewer);
+  const scores = await poruthamScores(viewer, pool);
+  return pool
+    .map((p) => toMatch(viewer, p, scores.get(p.id) ?? null))
     .filter((m) => passes(m, filters))
     .sort((a, b) => (b.horoscopeMatch ?? 0) - (a.horoscopeMatch ?? 0) || b.reasons.length - a.reasons.length);
 }
@@ -53,7 +78,22 @@ export async function getMatch(viewer: Profile, matchId: string): Promise<MatchP
   await delay(150);
   // The whole pool, not just the feed, so a profile shortlisted before a preference changed still opens.
   const p = poolFor(viewer).find((c) => c.id === matchId);
-  return p ? toMatch(viewer, p) : null;
+  if (!p) return null;
+  const scores = await poruthamScores(viewer, [p]);
+  return toMatch(viewer, p, scores.get(p.id) ?? null);
+}
+
+/**
+ * Of these saved or invited profiles, the ones that paused or married since: lists show them as "No longer
+ * available" instead of their card. (Supabase: the feed RPC returns only active profiles; this is a small
+ * id → first-name lookup for the rest.)
+ */
+export async function unavailableProfiles(ids: string[]): Promise<{ id: string; name: string }[]> {
+  await delay(50);
+  return ids
+    .map((id) => db.profiles.get(id))
+    .filter((p): p is Profile => !!p && p.status !== 'active' && p.status !== 'draft')
+    .map((p) => ({ id: p.id, name: p.fullName.split(' ')[0] }));
 }
 
 /** The choices each filter offers, taken from the profiles this viewer can actually see. */
@@ -64,7 +104,10 @@ export async function getFilterOptions(viewer: Profile): Promise<FilterOptions> 
   return {
     communities: uniq(pool.map((p) => p.community)),
     cities: uniq(pool.map((p) => p.city)),
-    rasis: uniq(pool.map((p) => p.rasi)),
+    rasis: usesAstrology(viewer) ? uniq(pool.filter((p) => usesAstrology(p)).map((p) => p.rasi)) : [],
+    religions: uniq(pool.map((p) => p.religion)),
+    motherTongues: uniq(pool.map((p) => p.motherTongue)),
+    languages: uniq(pool.flatMap((p) => p.languagesKnown)),
   };
 }
 
@@ -145,9 +188,10 @@ export function accepts(who: Background, other: Background): boolean {
 }
 
 function personaToPool(p: Profile): PoolProfile | null {
-  const h = db.horoscopes.get(p.id);
+  const astro = usesAstrology(p);
+  const h = astro ? db.horoscopes.get(p.id) : undefined;
   const age = ageFrom(p.dateOfBirth);
-  if (!h || age == null) return null;
+  if ((astro && !h) || age == null) return null;
   return {
     id: p.id,
     name: p.fullName,
@@ -162,30 +206,68 @@ function personaToPool(p: Profile): PoolProfile | null {
     partnerCastes: p.partnerCastes,
     motherTongue: p.motherTongue ?? '',
     languagesKnown: p.languagesKnown,
-    maritalStatus: p.maritalStatus,
+    maritalStatus: p.maritalStatus ?? 'never_married',
     diet: p.diet ?? 'vegetarian',
     education: p.education ?? '',
     profession: p.profession ?? '',
-    rasi: h.rasi,
-    nakshatra: h.nakshatra,
+    rasi: h?.rasi ?? '',
+    nakshatra: h?.nakshatra ?? '',
     hasPhoto: false,
     managedBy: p.candidateUserId ? 'self' : 'family',
+    usesAstrology: astro,
+    siblings: p.siblings,
+    verifiedAt: p.verifiedAt,
   };
 }
 
-function toMatch(viewer: Profile, p: PoolProfile): MatchProfile {
+/**
+ * Porutham out of 10 from the horoscope engine, for the whole list in one call. The viewer needs a horoscope;
+ * if the engine can't be reached the feed still shows, without scores.
+ */
+async function poruthamScores(viewer: Profile, pool: PoolProfile[]): Promise<Map<string, number>> {
+  // Horoscope matching off on either side: no scores, and the engine isn't called (founder, 2026-12-07).
+  if (!usesAstrology(viewer)) return new Map();
+  pool = pool.filter((p) => usesAstrology(p));
+  if (pool.length === 0) return new Map();
   const viewerH = db.horoscopes.get(viewer.id);
-  const porutham = viewerH ? mockPorutham(viewerH.nakshatra, p.nakshatra) : null;
+  const viewerKey = viewerH ? keyOf(viewerH) : null;
+  if (!viewerKey) return new Map();
+  const candidates = pool.flatMap((p) => {
+    const h = db.horoscopes.get(p.id);
+    const key = h ? keyOf(h) : keyFromSigns(p.rasi, p.nakshatra);
+    return key ? [{ id: p.id, key }] : [];
+  });
+  try {
+    return await scorePoruthams(viewerKey, viewer.gender, candidates);
+  } catch (e) {
+    console.warn('Porutham scores unavailable:', e instanceof Error ? e.message : e);
+    return new Map();
+  }
+}
 
+function toMatch(viewer: Profile, p: PoolProfile, porutham: number | null): MatchProfile {
   const reasons: string[] = [];
-  if (porutham != null) reasons.push(`${porutham}/10 porutham`);
+  if (porutham != null) reasons.push(`${formatPorutham(porutham)} porutham`);
   const shared = p.languagesKnown.filter((l) => viewer.languagesKnown.includes(l));
   if (shared.length > 0) reasons.push(`Both speak ${shared.slice(0, 2).join(' & ')}`);
   if (viewer.community && p.community === viewer.community) reasons.push(`Same community`);
   if (viewer.city && p.city === viewer.city) reasons.push(`Also in ${p.city}`);
   if (viewer.diet && p.diet === viewer.diet) reasons.push(viewer.diet === 'vegetarian' ? 'Both vegetarian' : 'Same food preference');
 
-  return { ...p, horoscopeMatch: porutham, reasons, familyWords: familyWordsFor(p.id) };
+  // A profile with horoscope matching off doesn't share its rasi, star or chart with anyone.
+  const shares = usesAstrology(p);
+  // Only the yes/no leaves the server, never when or how they were verified.
+  const { verifiedAt, ...rest } = p;
+  return {
+    ...rest,
+    verified: !!verifiedAt,
+    rasi: shares ? p.rasi : '',
+    nakshatra: shares ? p.nakshatra : '',
+    sharesHoroscope: shares,
+    horoscopeMatch: porutham,
+    reasons,
+    familyWords: familyWordsFor(p.id),
+  };
 }
 
 /** Words from the family and well-wishers linked to a seed persona's profile. */
@@ -201,8 +283,14 @@ function familyWordsFor(profileId: string): FamilyWord[] {
 
 function passes(m: MatchProfile, f: MatchFilters) {
   if (f.age && !inBand(m.age, f.age)) return false;
+  if (f.height && !inHeightBand(m.heightCm, f.height)) return false;
+  if (f.maritalStatus && m.maritalStatus !== f.maritalStatus) return false;
+  if (f.religion && m.religion !== f.religion) return false;
   if (f.community && m.community !== f.community) return false;
+  if (f.motherTongue && m.motherTongue !== f.motherTongue) return false;
+  if (f.language && !m.languagesKnown.includes(f.language)) return false;
   if (f.city && m.city !== f.city) return false;
+  if (f.diet && m.diet !== f.diet) return false;
   if (f.rasi && m.rasi !== f.rasi) return false;
   if (f.minPorutham != null && (m.horoscopeMatch ?? 0) < f.minPorutham) return false;
   return true;
@@ -221,18 +309,18 @@ function inBand(age: number, band: AgeBand) {
   }
 }
 
-/**
- * Demo porutham score (4–9 out of 10), stable for the same pair of stars.
- * Production: the astrology provider computes the 10 poruthams server-side. NOT astrologically meaningful.
- */
-function mockPorutham(a: string, b: string) {
-  const [x, y] = [a, b].sort();
-  let h = 2166136261;
-  for (const ch of `${x}|${y}`) {
-    h ^= ch.charCodeAt(0);
-    h = Math.imul(h, 16777619);
+/** 5′0″ = 152 cm, 5′6″ = 168 cm, 6′0″ = 183 cm. */
+function inHeightBand(cm: number, band: HeightBand) {
+  switch (band) {
+    case 'under-5ft':
+      return cm < 152;
+    case '5ft-5ft5':
+      return cm >= 152 && cm < 168;
+    case '5ft6-5ft11':
+      return cm >= 168 && cm < 183;
+    case '6ft+':
+      return cm >= 183;
   }
-  return ((h >>> 0) % 6) + 4;
 }
 
 function ageFrom(dob: string | null) {

@@ -1,3 +1,4 @@
+import { LanguageToggle } from '@/components/LanguageToggle';
 import { FormScroll } from '@/components/FormScroll';
 import { Redirect, useRouter } from 'expo-router';
 import React, { useState } from 'react';
@@ -9,6 +10,7 @@ import { acceptInvite, joinRelationFor, joinRelationsFor } from '@/services/fami
 import { useSession } from '@/state/session';
 import type { InviteRelation } from '@/types/domain';
 import { joinFamilySchema } from '@/types/schemas';
+import { useT } from '@/state/language';
 
 const ABOUT_MAX = 600;
 
@@ -19,6 +21,7 @@ const ABOUT_MAX = 600;
 export default function JoinScreen() {
   const router = useRouter();
   const { session, pendingInvite, refresh } = useSession();
+  const t = useT();
   const [fullName, setFullName] = useState('');
   // Start from what the inviter picked (Father, Mother, Friend); Brother/Sister and Relative are narrowed down here.
   const invitedAs = pendingInvite?.invite.invitedAs ?? 'relative';
@@ -30,12 +33,11 @@ export default function JoinScreen() {
   if (!pendingInvite) return <Redirect href="/basics" />;
 
   const first = pendingInvite.profileName.split(' ')[0];
-  const subject = pendingInvite.profileGender === 'female' ? 'she' : 'he';
 
   async function join() {
     const parsed = joinFamilySchema.safeParse({ fullName, relation, about });
     if (!parsed.success) {
-      Alert.alert('Please check', parsed.error.issues[0]?.message ?? 'Some details are missing.');
+      Alert.alert(t('Please check'), t(parsed.error.issues[0]?.message ?? 'Some details are missing.'));
       return;
     }
     setSaving(true);
@@ -43,7 +45,7 @@ export default function JoinScreen() {
       await acceptInvite(session!.userId, session!.identifier, pendingInvite!.invite.id, parsed.data);
       await refresh(); // the root gate moves them into the app
     } catch (e) {
-      Alert.alert('Couldn’t join', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('Couldn’t join'), e instanceof Error ? t(e.message) : String(e));
       setSaving(false);
     }
   }
@@ -51,51 +53,52 @@ export default function JoinScreen() {
   return (
     <FormScroll
       contentContainerStyle={{ padding: space(5), gap: space(4) }}
-      footer={<Button title={`Join ${first}’s family`} onPress={join} loading={saving} />}
+      footer={<Button title={t('Join {name}’s family', { name: first })} onPress={join} loading={saving} />}
     >
       <View style={{ gap: space(2) }}>
+        <LanguageToggle />
         <Text style={{ fontSize: 40 }}>👪</Text>
-        <Text style={styles.h1}>Vanakkam!</Text>
+        <Text style={styles.h1}>{t('Vanakkam!')}</Text>
         <Text style={styles.body}>
-          {pendingInvite.invitedBySelf ? (
-            <>
-              <Text style={{ fontWeight: '700' }}>{pendingInvite.profileName}</Text> invited you to help find{' '}
-              {pendingInvite.profileGender === 'female' ? 'her' : 'his'} life partner.
-            </>
-          ) : (
-            <>
-              {pendingInvite.invitedByName} invited you to help find a match for{' '}
-              <Text style={{ fontWeight: '700' }}>{pendingInvite.profileName}</Text>.
-            </>
-          )}{' '}
-          Just three quick things and you’re in.
+          {pendingInvite.invitedBySelf
+            ? t(
+                pendingInvite.profileGender === 'female'
+                  ? '{name} invited you to help find her life partner.'
+                  : '{name} invited you to help find his life partner.',
+                { name: pendingInvite.profileName },
+              )
+            : t('{inviter} invited you to help find a match for {name}.', {
+                inviter: pendingInvite.invitedByName,
+                name: pendingInvite.profileName,
+              })}{' '}
+          {t('Just three quick things and you’re in.')}
         </Text>
       </View>
 
       <Card>
-        <Field label="Your name" value={fullName} onChangeText={setFullName} placeholder="e.g. Saraswathi Raman" />
+        <Field label={t('Your name')} value={fullName} onChangeText={setFullName} placeholder={t('e.g. Saraswathi Raman')} />
         <ChoiceChips
-          label={`Who are you to ${first}?`}
-          options={joinRelationsFor(invitedAs)}
+          label={t('Who are you to {name}?', { name: first })}
+          options={joinRelationsFor(invitedAs).map((o) => ({ ...o, label: t(o.label) }))}
           selected={relation ? [relation] : []}
           onToggle={(v) => setRelation(v as InviteRelation)}
         />
-        <Text style={styles.label}>A few lines about {first}</Text>
+        <Text style={styles.label}>{t('A few lines about {name}', { name: first })}</Text>
         <TextInput
           value={about}
           onChangeText={setAbout}
           multiline
           maxLength={ABOUT_MAX}
-          placeholder={`What should other families know about ${first}? What is ${subject} like at home, with family and friends?`}
+          placeholder={t('What should other families know about {name}? What are they like at home, with family and friends?', { name: first })}
           placeholderTextColor={colors.muted}
           style={[styles.input, { minHeight: 120, textAlignVertical: 'top' }]}
         />
         <Text style={styles.hint}>
-          Shown on {first}’s profile to other families, with your name. {about.length}/{ABOUT_MAX}
+          {t('Shown on {name}’s profile to other families, with your name.', { name: first })} {about.length}/{ABOUT_MAX}
         </Text>
       </Card>
       <Button
-        title="This isn’t for me: create my own profile"
+        title={t('This isn’t for me: create my own profile')}
         variant="ghost"
         onPress={() => router.replace('/basics')}
       />

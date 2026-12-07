@@ -8,9 +8,11 @@ import { requestOtp, verifyOtp } from '@/services/auth';
 import { USE_MOCKS } from '@/services/config';
 import { useSession } from '@/state/session';
 import { otpSchema } from '@/types/schemas';
+import { useT } from '@/state/language';
 
 export default function Verify() {
   const { pendingSignIn, completeSignIn } = useSession();
+  const t = useT();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -22,7 +24,7 @@ export default function Verify() {
 
   async function verify(c: string = code) {
     const parsed = otpSchema.safeParse(c);
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Enter the code');
+    if (!parsed.success) return setError(t(parsed.error.issues[0]?.message ?? 'Enter the code'));
     setError(null);
     setLoading(true);
     try {
@@ -37,20 +39,20 @@ export default function Verify() {
   async function resend() {
     setNotice(null);
     await requestOtp(method, value);
-    setNotice('A new code is on its way.');
+    setNotice(t('A new code is on its way.'));
   }
 
   return (
     <FormScroll contentContainerStyle={{ padding: space(5), gap: space(5) }}>
       <View>
-        <Text style={ui.h2}>Enter the 6-digit code</Text>
-        <Text style={[ui.muted, { marginTop: space(1) }]}>Sent to {shown}</Text>
+        <Text style={ui.h2}>{t('Enter the 6-digit code')}</Text>
+        <Text style={[ui.muted, { marginTop: space(1) }]}>{t('Sent to {to}', { to: shown })}</Text>
       </View>
 
       <TextInput
         value={code}
-        onChangeText={(t) => {
-          const digits = t.replace(/\D/g, '').slice(0, 6);
+        onChangeText={(typed) => {
+          const digits = typed.replace(/\D/g, '').slice(0, 6);
           setCode(digits);
           if (digits.length === 6) verify(digits);
         }}
@@ -62,14 +64,14 @@ export default function Verify() {
         placeholderTextColor={colors.muted}
         style={[ui.input, { fontSize: 28, letterSpacing: 12, textAlign: 'center' }]}
         autoFocus
-        accessibilityLabel="6-digit code"
+        accessibilityLabel={t('6-digit code')}
       />
       {error ? <Text style={{ color: colors.primary, fontSize: 13 }}>{error}</Text> : null}
       {notice ? <Text style={[ui.muted, { fontSize: 13 }]}>{notice}</Text> : null}
-      {USE_MOCKS && <Text style={[ui.muted, { fontSize: 12 }]}>Demo mode: the code is 123456.</Text>}
+      {USE_MOCKS && <Text style={[ui.muted, { fontSize: 13 }]}>{t('Demo mode: the code is 123456.')}</Text>}
 
-      <Button title="Verify" onPress={() => verify()} loading={loading} disabled={code.length !== 6} />
-      <Button title="Resend code" variant="ghost" onPress={resend} />
+      <Button title={t('Verify')} onPress={() => verify()} loading={loading} disabled={code.length !== 6} />
+      <Button title={t('Resend code')} variant="ghost" onPress={resend} />
     </FormScroll>
   );
 }

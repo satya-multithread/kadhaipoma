@@ -3,19 +3,22 @@ import React from 'react';
 import { ScrollView, type StyleProp, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, space, wineGradient } from '@/constants/theme';
+import { Bell } from './Bell';
 
 interface TabScreenProps {
   /** Shown on the wine band at the top (usually a ScreenHeader). */
   header: React.ReactNode;
   children: React.ReactNode;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  /** An extra button beside the bell, e.g. Settings on the Profile tab. */
+  right?: React.ReactNode;
 }
 
 /**
- * A tab screen: a wine band with the screen's title under the status bar (like the welcome screen), then the light
- * ivory content area that scrolls beneath it (docs/DESIGN.md).
+ * A tab screen: a wine band with the screen's title under the status bar (like the welcome screen) and the bell
+ * at the top right, then the light ivory content area that scrolls beneath it (docs/DESIGN.md).
  */
-export function TabScreen({ header, children, contentContainerStyle }: TabScreenProps) {
+export function TabScreen({ header, children, contentContainerStyle, right }: TabScreenProps) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -31,7 +34,11 @@ export function TabScreen({ header, children, contentContainerStyle }: TabScreen
           borderBottomRightRadius: radius.lg,
         }}
       >
-        {header}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space(2) }}>
+          <View style={{ flex: 1 }}>{header}</View>
+          {right}
+          <Bell />
+        </View>
       </LinearGradient>
       <ScrollView
         contentContainerStyle={[

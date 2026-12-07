@@ -4,7 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, gradientFor, radius, space, wineGradient } from '@/constants/theme';
 import { fetchWeddingMatches, upcomingWeddings } from '@/services/discovery';
+import { usesAstrology } from '@/services/permissions';
 import type { Profile, WeddingEvent, WeddingMatch } from '@/types/domain';
+import { NameWithBadge } from './VerifiedBadge';
 import { Button, formatDate, styles } from './ui';
 
 interface KalyanaVirunthuProps {
@@ -95,17 +97,17 @@ export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: Kalyana
                     <View style={s.lock}>
                       <Ionicons name="lock-closed" size={11} color={colors.primary} />
                     </View>
-                    {a.horoscopeMatch != null && (
+                    {usesAstrology(viewer) && a.horoscopeMatch != null && (
                       <View style={s.badge}>
-                        <Ionicons name="sparkles" size={10} color={colors.accentInk} />
+                        <Ionicons name="sparkles" size={11} color={colors.gold} />
                         <Text style={s.badgeText}>{a.horoscopeMatch}/10</Text>
                       </View>
                     )}
                   </LinearGradient>
                   <View style={{ padding: space(3), gap: 2 }}>
-                    <Text style={s.name} numberOfLines={1}>
+                    <NameWithBadge verified={a.verified} style={s.name} numberOfLines={1}>
                       {a.name}, {a.age}
-                    </Text>
+                    </NameWithBadge>
                     <Text style={[styles.muted, { fontSize: 13 }]} numberOfLines={1}>
                       {a.profession}
                     </Text>
@@ -193,12 +195,13 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: colors.accentSoft,
+    // The same dark glass pill as on match cards.
+    backgroundColor: 'rgba(20,10,12,0.4)',
     borderRadius: 999,
     paddingHorizontal: space(2),
     paddingVertical: 3,
   },
-  badgeText: { fontSize: 11, fontWeight: '800', color: colors.accentInk },
+  badgeText: { fontSize: 12, fontWeight: '600', color: colors.gold },
   name: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.text },
   at: {
     flexDirection: 'row',
@@ -206,7 +209,7 @@ const s = StyleSheet.create({
     gap: space(1),
     marginTop: space(1.5),
   },
-  atText: { flex: 1, fontSize: 12, fontWeight: '600', color: colors.primary },
+  atText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.primary },
   hiddenRow: {
     flexDirection: 'row',
     alignItems: 'center',

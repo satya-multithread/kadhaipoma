@@ -6,8 +6,10 @@ import { Button, Card, Pill, formatDate, formatTime, styles } from '@/components
 import { fetchAttendees, sendInterest } from '@/services/attendees';
 import { googleMapsUrl } from '@/services/invitation';
 import { useSession } from '@/state/session';
+import { usesAstrology } from '@/services/permissions';
 import { useStore } from '@/state/store';
 import { colors, space } from '@/constants/theme';
+import { NameWithBadge } from '@/components/VerifiedBadge';
 import type { Attendee } from '@/types/domain';
 
 export default function EventScreen() {
@@ -95,10 +97,10 @@ export default function EventScreen() {
             return (
               <Card key={a.id} style={{ gap: space(2) }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={styles.h2}>
+                  <NameWithBadge verified={a.verified} style={styles.h2}>
                     {a.name}, {a.age}
-                  </Text>
-                  {a.horoscopeMatch != null && <Pill text={`${a.horoscopeMatch}/10 porutham`} tone="gold" />}
+                  </NameWithBadge>
+                  {usesAstrology(activeProfile) && a.horoscopeMatch != null && <Pill icon="sparkles-outline" text={`Porutham ${a.horoscopeMatch}/10`} tone="gold" />}
                 </View>
                 <Text style={styles.muted}>
                   {a.profession} · {a.city}
@@ -118,7 +120,7 @@ export default function EventScreen() {
                     </Text>
                   </View>
                 ) : status === 'sent' ? (
-                  <Pill text="Interest sent — waiting for their family" />
+                  <Pill text="Invite sent — waiting for their family" />
                 ) : (
                   <Button title="We’d like to be introduced" onPress={() => interested(a)} loading={busy === a.id} />
                 )}

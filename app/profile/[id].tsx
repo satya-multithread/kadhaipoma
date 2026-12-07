@@ -1,16 +1,27 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { AstroIcon } from '@/components/AstroIcon';
-import { type AstroKind, findSign } from '@/constants/astro';
+import type { AstroKind } from '@/constants/astro';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { HeartButton } from '@/components/HeartButton';
+import { InvitePanel } from '@/components/InvitePanel';
 import { MatchAvatar } from '@/components/MatchCard';
-import { Button, Card, Pill, styles } from '@/components/ui';
+import { BirthChart } from '@/components/BirthChart';
+import { ReportPurchaseSheet } from '@/components/ReportPurchaseSheet';
+import { SavedReports } from '@/components/SavedReports';
+import { Button, Card, Pill, styles, InfoRow } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { getMatch } from '@/services/discovery';
-import { formatHeight } from '@/services/onboardingScript';
+import { NameWithBadge } from '@/components/VerifiedBadge';
+import { getHoroscope } from '@/services/profiles';
+import { ENGINE_ON, formatPorutham } from '@/services/horoscope';
+import { canMakePoruthamReport, getPoruthamReport, listSavedReports, viewProfileChart } from '@/services/reports';
+import { describeSiblings, formatHeight } from '@/services/onboardingScript';
 import { useSession } from '@/state/session';
+import { usesAstrology } from '@/services/permissions';
 import { useShortlist } from '@/state/shortlist';
-import type { MatchProfile } from '@/types/domain';
+import { useLanguage } from '@/state/language';
+import type { ChartPlacement, MatchProfile, SavedReport } from '@/types/domain';
 
 const MARITAL: Record<MatchProfile['maritalStatus'], string> = {
   never_married: 'Never married',
@@ -31,27 +42,43 @@ export default function MatchProfileScreen() {
   const { activeProfile: viewer } = useSession();
   const [match, setMatch] = useState<MatchProfile | null | undefined>(undefined);
   const list = useShortlist();
-  const router = useRouter();
-  const [busy, setBusy] = useState<'star' | null>(null);
+  const { lang, t } = useLanguage();
+  const [reportOpen, setReportOpen] = useState(false);
+  const [hasHoroscope, setHasHoroscope] = useState(true);
+  const [reports, setReports] = useState<SavedReport[]>([]);
+  // Their chart is worked out only when tapped and kept in this screen only, never saved.
+  const [chart, setChart] = useState<ChartPlacement[] | null>(null);
+  const [chartShown, setChartShown] = useState(false);
+  const [chartLoading, setChartLoading] = useState(false);
+  const [chartError, setChartError] = useState<string | null>(null);
 
-  async function run(kind: 'star', fn: () => Promise<void>) {
-    setBusy(kind);
+  async function toggleChart() {
+    if (chartShown) return setChartShown(false);
+    setChartShown(true);
+    if (chart || !id) return;
+    setChartLoading(true);
+    setChartError(null);
     try {
-      await fn();
+      setChart(await viewProfileChart(id));
     } catch (e) {
-      Alert.alert('Couldn’t do that', e instanceof Error ? e.message : String(e));
+      setChartError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(null);
+      setChartLoading(false);
     }
   }
 
+  const astrology = usesAstrology(viewer);
   useEffect(() => {
     if (!viewer || !id) return;
     getMatch(viewer, id).then(setMatch);
-  }, [viewer, id]);
+    if (!astrology) return; // horoscope matching off: no reports or horoscope lookups
+    listSavedReports(viewer.id, id).then(setReports);
+    getHoroscope(viewer.id).then((h) => setHasHoroscope(h != null));
+  }, [viewer, id, astrology]);
 
   if (match === undefined) return <ActivityIndicator color={colors.primary} style={{ marginTop: space(10) }} />;
-  if (match === null) return <Text style={[styles.muted, { padding: space(5) }]}>This profile isn’t available.</Text>;
+  // Paused, married or outside this family's preferences.
+  if (match === null) return <Text style={[styles.muted, { padding: space(5) }]}>{t('No longer available')}</Text>;
 
   const m = match;
   const rows: [string, string | undefined][] = [
@@ -65,6 +92,7 @@ export default function MatchProfileScreen() {
     ['Education', m.education],
     ['Work', m.profession],
     ['Food', DIET[m.diet]],
+    ['Siblings', describeSiblings(m.siblings, lang)],
   ];
 
   return (
@@ -74,17 +102,18 @@ export default function MatchProfileScreen() {
       <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
         <MatchAvatar name={m.name} hasPhoto={m.hasPhoto} size={96} />
         <View style={{ flex: 1, gap: space(1.5) }}>
-          <Text style={styles.h1}>
+          <NameWithBadge verified={m.verified} style={styles.h1} badgeSize={18}>
             {m.name}, {m.age}
-          </Text>
+          </NameWithBadge>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
             <Pill text={m.gender === 'female' ? 'Bride' : 'Groom'} tone="gold" />
             <Pill text={m.managedBy === 'family' ? 'Managed by family' : 'Manages own profile'} />
           </View>
-          <Text style={[styles.muted, { fontSize: 12 }]}>
-            {m.hasPhoto ? '🔒 Photos show once an interest is accepted.' : 'No photo added yet.'}
+          <Text style={[styles.muted, { fontSize: 13 }]}>
+            {m.hasPhoto ? '🔒 Photos show once an invite is accepted.' : 'No photo added yet.'}
           </Text>
         </View>
+        <HeartButton saved={list.isShortlisted(m.id)} onToggle={() => list.toggleShortlist(m.id)} name={m.name} />
       </View>
 
       {m.reasons.length > 0 && (
@@ -119,62 +148,78 @@ export default function MatchProfileScreen() {
         {rows
           .filter(([, v]) => v)
           .map(([label, v]) => (
-            <View key={label} style={{ flexDirection: 'row', gap: space(3) }}>
-              <Text style={[styles.muted, { width: 116 }]}>{label}</Text>
-              <Text style={[styles.body, { flex: 1 }]}>{v}</Text>
-            </View>
+            <InfoRow key={label} label={label} value={v as string} />
           ))}
       </Card>
 
-      <Card style={{ gap: space(2) }}>
-        <Text style={styles.title}>Horoscope</Text>
-        <View style={{ flexDirection: 'row', gap: space(4) }}>
-          <SignTile kind="rasi" name={m.rasi} label="Rasi" />
-          <SignTile kind="nakshatra" name={m.nakshatra} label="Nakshatram" />
-        </View>
-        {m.horoscopeMatch != null ? (
-          <Text style={styles.muted}>{m.horoscopeMatch} of 10 poruthams match with your horoscope (demo values).</Text>
-        ) : (
-          <Text style={styles.muted}>Add your birth details to see the porutham.</Text>
-        )}
-      </Card>
-
-      <View style={{ gap: space(2) }}>
-        {list.hasSent(m.id) ? (
-          <Card style={{ backgroundColor: '#E4F2E5', borderColor: '#E4F2E5' }}>
-            <Text style={[styles.body, { color: colors.success, fontWeight: '700' }]}>✓ Interest sent</Text>
-            <Text style={styles.muted}>Waiting for {m.name.split(' ')[0]}’s family to respond.</Text>
-          </Card>
-        ) : list.decide?.allowed ? (
-          <Button
-            title="Send interest"
-            icon="heart"
-            onPress={() => router.push({ pathname: '/interest/[profileId]', params: { profileId: m.id } })}
-          />
-        ) : list.decide ? (
-          <Text style={[styles.muted, { textAlign: 'center' }]}>{list.decide.reason}</Text>
-        ) : null}
-        <Button
-          title={list.isShortlisted(m.id) ? '★  Shortlisted' : '☆  Add to shortlist'}
-          variant="secondary"
-          onPress={() => run('star', () => list.toggleShortlist(m.id))}
-          loading={busy === 'star'}
+      {astrology && !m.sharesHoroscope && (
+        <Text style={styles.muted}>{t('This family doesn’t follow astrology for matching.')}</Text>
+      )}
+      {astrology && m.sharesHoroscope && (
+        <Card style={{ gap: space(2) }}>
+          <Text style={styles.title}>{t('Horoscope')}</Text>
+          <View style={{ flexDirection: 'row', gap: space(4) }}>
+            <SignTile kind="rasi" name={m.rasi} label="Rasi" />
+            <SignTile kind="nakshatra" name={m.nakshatra} label="Nakshatram" />
+          </View>
+          {m.horoscopeMatch != null ? (
+            <Text style={styles.muted}>
+              Porutham with your horoscope: <Text style={{ fontWeight: '800', color: colors.accentInk }}>{formatPorutham(m.horoscopeMatch)}</Text>
+              {ENGINE_ON ? '' : ' (demo values)'}
+            </Text>
+          ) : (
+            <Text style={styles.muted}>
+              {hasHoroscope
+                ? 'The porutham score isn’t available right now. Please try again in a little while.'
+                : 'Add your birth details to see the porutham.'}
+            </Text>
+          )}
+          {ENGINE_ON && (
+            <Button
+              title={chartShown ? 'Hide chart' : 'View chart'}
+              icon="grid-outline"
+              variant="ghost"
+              loading={chartLoading}
+              onPress={toggleChart}
+            />
+          )}
+          {chartShown && chart && <BirthChart chart={chart} />}
+          {chartShown && chartError ? <Text style={{ color: colors.danger }}>{chartError}</Text> : null}
+          <SavedReports reports={reports} />
+          {ENGINE_ON && viewer && canMakePoruthamReport(viewer, m.id) && (
+            <Button
+              title="Download detailed porutham report"
+              icon="download-outline"
+              variant="secondary"
+              onPress={() => setReportOpen(true)}
+            />
+          )}
+        </Card>
+      )}
+      {viewer && astrology && (
+        <ReportPurchaseSheet
+          product="porutham_report"
+          visible={reportOpen}
+          onClose={() => setReportOpen(false)}
+          forWhom={`${viewer.fullName.split(' ')[0]} & ${m.name.split(' ')[0]}`}
+          makeReport={(language, receipt) => getPoruthamReport(viewer, m.id, language, receipt)}
+          onMade={() => listSavedReports(viewer.id, m.id).then(setReports)}
         />
-      </View>
+      )}
+
+      <InvitePanel m={m} />
     </ScrollView>
   );
 }
 
-/** A rasi or star in its gold medallion, with the name and what the symbol is. */
+/** A rasi or star in its gold medallion, with the name. The icon is never explained in words (founder, 2026-12-06). */
 function SignTile({ kind, name, label }: { kind: AstroKind; name: string; label: string }) {
-  const sign = findSign(kind, name);
   return (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(2.5) }}>
       <AstroIcon kind={kind} name={name} size={44} medallion />
       <View style={{ flex: 1 }}>
         <Text style={styles.caption}>{label}</Text>
         <Text style={[styles.body, { fontWeight: '700' }]}>{name}</Text>
-        {sign ? <Text style={[styles.caption, { fontWeight: '400' }]}>{sign.symbol}</Text> : null}
       </View>
     </View>
   );

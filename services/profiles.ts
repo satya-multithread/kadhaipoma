@@ -1,8 +1,8 @@
 import type { Account, BirthDetails, FamilyLink, Horoscope, OnboardingStep, Profile } from '@/types/domain';
-import { type OnboardingBasics, type ProfileEdit, profileEditSchema } from '@/types/schemas';
+import { type OnboardingStart, type ProfileDetails, type ProfileEdit, profileDetailsSchema, profileEditSchema } from '@/types/schemas';
 import { delay } from './config';
 import { db, newId } from './mocks/db';
-import { canEditProfile } from './permissions';
+import { canChangeSettings, canDeleteAccount, canEditProfile } from './permissions';
 
 // ───────────── Accounts ─────────────
 
@@ -38,11 +38,31 @@ export async function getFamilyLinks(profileId: string): Promise<(FamilyLink & {
 }
 
 /**
- * End of the onboarding chat: creates the account (with its role) and a draft profile, plus the guardian's
- * family link when a parent/sibling/relative is signing up.
+ * True once "Finish the profile" is done: the essentials other families expect (PLAN.md §1b). Until then the
+ * profile can browse and shortlist, but not send interests or join a wedding. Phase 5: the `send_interest` RPC
+ * and event RLS check the same columns.
+ */
+export function hasFullDetails(p: Profile): boolean {
+  return !!(
+    p.maritalStatus &&
+    p.religion &&
+    p.partnerReligion &&
+    p.motherTongue &&
+    p.languagesKnown.length > 0 &&
+    p.city &&
+    p.education &&
+    p.employmentType &&
+    p.heightCm &&
+    p.diet
+  );
+}
+
+/**
+ * End of the sign-up chat: creates the account (with its role) and a draft profile with only the name and
+ * bride/groom, plus the guardian's family link when a parent/sibling/relative is signing up.
  * Phase 5: one `create_profile` RPC so it all happens in a single transaction.
  */
-export async function createAccountAndProfile(userId: string, a: OnboardingBasics): Promise<Profile> {
+export async function createAccountAndProfile(userId: string, a: OnboardingStart): Promise<Profile> {
   await delay(400);
   const isSelf = a.profileFor === 'self';
   const account: Account = {
@@ -61,24 +81,8 @@ export async function createAccountAndProfile(userId: string, a: OnboardingBasic
     status: 'draft',
     fullName: a.fullName,
     gender: a.gender,
-    maritalStatus: a.maritalStatus,
     dateOfBirth: null,
-    heightCm: a.heightCm,
-    city: a.city,
-    religion: a.religion,
-    community: a.community || undefined,
-    subCaste: a.community ? a.subCaste || undefined : undefined,
-    partnerReligion: a.partnerReligion,
-    partnerCaste: a.community ? (a.partnerCaste ?? 'any') : 'any',
-    partnerCastes: a.community && a.partnerCaste === 'chosen' ? (a.partnerCastes ?? []) : [],
-    motherTongue: a.motherTongue,
-    languagesKnown: a.languagesKnown,
-    diet: a.diet,
-    education: a.education,
-    profession: a.profession || undefined,
-    employmentType: a.employmentType,
-    employer: a.employer || undefined,
-    workCity: a.workCity || undefined,
+    languagesKnown: [],
     blurPhotos: true,
     createdAt: new Date().toISOString(),
   };
@@ -118,11 +122,38 @@ export async function updateProfile(userId: string, profileId: string, edit: Pro
     profession: working ? v.profession || undefined : undefined,
     employer: working ? v.employer || undefined : undefined,
     workCity: working ? v.workCity || undefined : undefined,
+    educationLevel: v.educationLevel || undefined,
+    income: working ? v.income : undefined,
   };
   db.profiles.set(profileId, updated);
   // The bride/groom's own account carries their name too.
   const own = p.candidateUserId ? db.accounts.get(p.candidateUserId) : undefined;
   if (own) db.accounts.set(own.id, { ...own, fullName: updated.fullName });
+  return updated;
+}
+
+/** "Finish the profile": saves the rest of the essentials. Same people as Edit details may do it. */
+export async function completeProfileDetails(userId: string, profileId: string, details: ProfileDetails): Promise<Profile> {
+  await delay(300);
+  const p = db.profiles.get(profileId);
+  if (!p) throw new Error('Profile not found');
+  const links = db.familyLinks.filter((l) => l.profileId === profileId);
+  if (!canEditProfile(userId, { profile: p, links })) throw new Error('Only the family can finish this profile.');
+  const v = profileDetailsSchema.parse(details);
+  const working = v.employmentType !== 'not_working';
+  const updated: Profile = {
+    ...p,
+    ...v,
+    community: v.community || undefined,
+    subCaste: v.community ? v.subCaste || undefined : undefined,
+    partnerCaste: v.community ? (v.partnerCaste ?? 'any') : 'any',
+    partnerCastes: v.community && v.partnerCaste === 'chosen' ? (v.partnerCastes ?? []) : [],
+    profession: working ? v.profession || undefined : undefined,
+    employer: working ? v.employer || undefined : undefined,
+    workCity: working ? v.workCity || undefined : undefined,
+    income: working ? v.income : undefined,
+  };
+  db.profiles.set(profileId, updated);
   return updated;
 }
 
@@ -134,14 +165,109 @@ export async function saveBirthAndHoroscope(
   profileId: string,
   birth: BirthDetails,
   horoscope: Horoscope,
+  /** False when adding birth details later from Settings: onboarding is already done. */
+  duringOnboarding = true,
 ): Promise<void> {
   await delay(200);
   const p = db.profiles.get(profileId);
   if (!p) throw new Error('Profile not found');
-  db.profiles.set(profileId, { ...p, dateOfBirth: birth.birthDate });
+  db.profiles.set(profileId, { ...p, dateOfBirth: birth.birthDate, usesAstrology: true });
   db.birthDetails.set(profileId, birth);
   db.horoscopes.set(profileId, horoscope);
-  await setOnboardingStep(userId, 'interests');
+  if (duringOnboarding) await setOnboardingStep(userId, 'horoscope');
+}
+
+/**
+ * Sign-up with "No, we don’t" (don't follow astrology): only the date of birth (for age), horoscope matching off, onboarding done.
+ * They can switch horoscope matching on later in Settings.
+ */
+export async function skipHoroscope(userId: string, profileId: string, dateOfBirth: string): Promise<void> {
+  await delay(200);
+  const p = db.profiles.get(profileId);
+  if (!p) throw new Error('Profile not found');
+  db.profiles.set(profileId, { ...p, dateOfBirth, usesAstrology: false });
+  await setOnboardingStep(userId, 'done');
+}
+
+// ───────────── Settings ─────────────
+
+function settingsProfile(userId: string, profileId: string): Profile {
+  const p = db.profiles.get(profileId);
+  if (!p) throw new Error('Profile not found');
+  const links = db.familyLinks.filter((l) => l.profileId === profileId);
+  if (!canChangeSettings(userId, { profile: p, links })) throw new Error('Only the family can change this.');
+  return p;
+}
+
+/**
+ * Horoscope matching on/off. Turning it off hides porutham, charts and reports but never deletes the birth details
+ * or horoscope, so turning it back on brings everything back. Phase 5: `profiles.uses_astrology`.
+ */
+export async function setUsesAstrology(userId: string, profileId: string, on: boolean): Promise<Profile> {
+  await delay(150);
+  const updated = { ...settingsProfile(userId, profileId), usesAstrology: on };
+  db.profiles.set(profileId, updated);
+  return updated;
+}
+
+/** True when the profile's saved caste preference is "caste no bar" (or no caste was given). */
+export function isCasteNoBar(p: Pick<Profile, 'community' | 'partnerCaste'>): boolean {
+  return !p.community || !p.partnerCaste || p.partnerCaste === 'any';
+}
+
+/**
+ * "Caste no bar" switch: on = partnerCaste 'any', remembering the earlier choice; off = that choice back
+ * (or their own caste if there was none). This is the saved preference that the feed applies both ways.
+ */
+export async function setCasteNoBar(userId: string, profileId: string, on: boolean): Promise<Profile> {
+  await delay(150);
+  const p = settingsProfile(userId, profileId);
+  let updated: Profile;
+  if (on) {
+    const previousPartnerCaste =
+      p.partnerCaste && p.partnerCaste !== 'any'
+        ? { caste: p.partnerCaste, castes: p.partnerCastes ?? [] }
+        : p.previousPartnerCaste;
+    updated = { ...p, partnerCaste: 'any', partnerCastes: [], previousPartnerCaste };
+  } else {
+    if (!p.community) throw new Error('Add your caste in Edit details first.');
+    const back = p.previousPartnerCaste ?? { caste: 'same' as const, castes: [] };
+    updated = { ...p, partnerCaste: back.caste, partnerCastes: back.caste === 'chosen' ? back.castes : [] };
+  }
+  db.profiles.set(profileId, updated);
+  return updated;
+}
+
+/**
+ * Delete account (mock): removes the account, the profiles it runs alone and its family links. A profile that
+ * someone else on it still runs (a linked guardian, or the bride/groom) stays; only this person's link goes.
+ * Phase 5: an Edge Function deletes the auth user and its rows.
+ */
+export async function deleteAccount(userId: string): Promise<void> {
+  await delay(300);
+  const profiles = [...db.profiles.values()].filter(
+    (p) => p.candidateUserId === userId || db.familyLinks.some((l) => l.profileId === p.id && l.guardianUserId === userId),
+  );
+  for (const p of profiles) {
+    const links = db.familyLinks.filter((l) => l.profileId === p.id);
+    if (!canDeleteAccount(userId, { profile: p, links })) throw new Error('Friends and well-wishers can sign out instead.');
+  }
+  for (const p of profiles) {
+    const others = db.familyLinks.some(
+      (l) => l.profileId === p.id && l.guardianUserId !== userId && l.status === 'active' && l.relationship !== 'other',
+    );
+    const candidateStays = p.candidateUserId != null && p.candidateUserId !== userId;
+    if (others || candidateStays) {
+      if (p.candidateUserId === userId) db.profiles.set(p.id, { ...p, candidateUserId: null });
+      continue;
+    }
+    db.profiles.delete(p.id);
+    db.birthDetails.delete(p.id);
+    db.horoscopes.delete(p.id);
+    db.familyLinks = db.familyLinks.filter((l) => l.profileId !== p.id);
+  }
+  db.familyLinks = db.familyLinks.filter((l) => l.guardianUserId !== userId);
+  db.accounts.delete(userId);
 }
 
 export async function getHoroscope(profileId: string): Promise<Horoscope | null> {

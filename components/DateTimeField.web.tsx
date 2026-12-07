@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { colors, space } from '@/constants/theme';
+import { useLanguage } from '@/state/language';
 import { describe } from './dateTimeText';
 import { styles } from './ui';
 
@@ -19,6 +20,7 @@ export function DateTimeField({
   minimumDate?: Date;
   initial?: Date;
 }) {
+  const { lang } = useLanguage();
   return (
     <View style={{ marginBottom: space(4) }}>
       <Text style={styles.label}>{label}</Text>
@@ -37,7 +39,7 @@ export function DateTimeField({
           fontFamily: 'inherit',
         },
       })}
-      {value ? <Text style={[styles.hint, { color: colors.success }]}>✓ {describe(mode, value)}</Text> : null}
+      {value ? <Text style={[styles.hint, { color: colors.success }]}>✓ {describe(mode, value, lang)}</Text> : null}
     </View>
   );
 }

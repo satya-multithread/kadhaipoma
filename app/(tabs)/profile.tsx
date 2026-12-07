@@ -1,18 +1,27 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { BirthChart } from '@/components/BirthChart';
 import { HoroscopeCard } from '@/components/HoroscopeCard';
+import { ReportPurchaseSheet } from '@/components/ReportPurchaseSheet';
+import { SavedReports } from '@/components/SavedReports';
 import { MatchAvatar } from '@/components/MatchCard';
 import { TabScreen } from '@/components/TabScreen';
-import { Button, Card, Pill, SectionHeader, styles } from '@/components/ui';
+import { Button, Card, Pill, SectionHeader, styles, InfoRow } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { listInterestTags, getProfileInterests } from '@/services/interests';
-import { describePartnerPreference, formatHeight } from '@/services/onboardingScript';
-import { getFamilyLinks, getHoroscope } from '@/services/profiles';
+import { describePartnerPreference, describeSiblings, formatHeight } from '@/services/onboardingScript';
+import { canEditProfile, usesAstrology } from '@/services/permissions';
+import { ENGINE_ON } from '@/services/horoscope';
+import { getFamilyLinks, getHoroscope, hasFullDetails } from '@/services/profiles';
+import { getFullReport, listSavedReports } from '@/services/reports';
+import { useLanguage } from '@/state/language';
 import { useSession } from '@/state/session';
-import type { FamilyLink, Horoscope, InterestTag, Profile } from '@/types/domain';
+import { NameWithBadge } from '@/components/VerifiedBadge';
+import type { FamilyLink, Horoscope, InterestTag, Profile, SavedReport } from '@/types/domain';
 
-const MARITAL: Record<Profile['maritalStatus'], string> = {
+const MARITAL: Record<NonNullable<Profile['maritalStatus']>, string> = {
   never_married: 'Never married',
   divorced: 'Divorced',
   widowed: 'Widowed',
@@ -43,15 +52,19 @@ function ageFrom(dob: string | null) {
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { account, activeProfile: p, signOut } = useSession();
+  const { account, session, activeProfile: p, signOut } = useSession();
+  const { lang, t } = useLanguage();
   const [horoscope, setHoroscope] = useState<Horoscope | null>(null);
   const [interests, setInterests] = useState<InterestTag[]>([]);
   const [family, setFamily] = useState<(FamilyLink & { guardianName: string })[]>([]);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reports, setReports] = useState<SavedReport[]>([]);
 
   useEffect(() => {
     if (!p) return;
     getHoroscope(p.id).then(setHoroscope);
     getFamilyLinks(p.id).then(setFamily);
+    listSavedReports(p.id).then(setReports);
     Promise.all([listInterestTags(), getProfileInterests(p.id)]).then(([all, ids]) =>
       setInterests(all.filter((t) => ids.includes(t.id))),
     );
@@ -60,83 +73,114 @@ export default function ProfileScreen() {
   if (!p) {
     return (
       <View style={{ flex: 1, padding: space(6), justifyContent: 'center', gap: space(4) }}>
-        <Text style={styles.h2}>No profile yet</Text>
-        <Button title="Sign out" variant="secondary" onPress={signOut} />
+        <Text style={styles.h2}>{t('No profile yet')}</Text>
+        <Button title={t('Sign out')} variant="secondary" onPress={signOut} />
       </View>
     );
   }
 
+  // Friends and well-wishers view and recommend only: no editing or inviting (services/permissions.ts).
+  const canChange = session ? canEditProfile(session.userId, { profile: p, links: family }) : false;
+  const astrology = usesAstrology(p);
   const age = ageFrom(p.dateOfBirth);
   const work = [p.profession, p.employer, p.workCity].filter(Boolean).join(' · ');
   const rows: [string, string | undefined][] = [
-    ['Marital status', MARITAL[p.maritalStatus]],
+    ['Marital status', p.maritalStatus ? t(MARITAL[p.maritalStatus]) : undefined],
     ['Height', p.heightCm ? formatHeight(p.heightCm) : undefined],
     ['City', p.city],
-    ['Religion', p.religion],
+    ['Religion', p.religion ? t(p.religion) : undefined],
     ['Community', p.community],
     ['Sub-caste', p.subCaste],
-    ['Looking for', describePartnerPreference(p)],
-    ['Mother tongue', p.motherTongue],
-    ['Languages', p.languagesKnown.join(', ')],
-    ['Education', p.education],
-    ['Work', p.employmentType === 'not_working' ? EMPLOYMENT.not_working : work || undefined],
-    ['Works in', p.employmentType && p.employmentType !== 'not_working' ? EMPLOYMENT[p.employmentType] : undefined],
-    ['Food', p.diet ? DIET[p.diet] : undefined],
+    ['Looking for', p.partnerReligion ? describePartnerPreference(p, lang) : undefined],
+    ['Mother tongue', p.motherTongue ? t(p.motherTongue) : undefined],
+    ['Languages', p.languagesKnown.map((l) => t(l)).join(', ')],
+    ['Education', p.education && p.educationLevel && p.education !== p.educationLevel ? `${p.education} (${t(p.educationLevel)})` : p.education ? t(p.education) : undefined],
+    ['Work', p.employmentType === 'not_working' ? t(EMPLOYMENT.not_working) : work || undefined],
+    ['Works in', p.employmentType && p.employmentType !== 'not_working' ? t(EMPLOYMENT[p.employmentType]) : undefined],
+    ['Food', p.diet ? t(DIET[p.diet]) : undefined],
+    ['Siblings', describeSiblings(p.siblings, lang)],
+    [
+      p.income?.period === 'yearly' ? 'Yearly income' : 'Monthly salary',
+      p.income ? `${t(p.income.range)} · 🔒 ${t('only for families whose invite is accepted')}` : undefined,
+    ],
   ];
 
   return (
     <TabScreen
+      right={
+        <Pressable
+          onPress={() => router.push('/settings')}
+          accessibilityRole="button"
+          accessibilityLabel={t('Settings')}
+          hitSlop={6}
+          style={({ pressed }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}
+        >
+          <Ionicons name="settings-outline" size={24} color={colors.gold} />
+        </Pressable>
+      }
       header={
         <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
           <MatchAvatar name={p.fullName} hasPhoto={false} size={84} />
           <View style={{ flex: 1, gap: space(1.5) }}>
-            <Text style={[styles.h1, { color: colors.ivory }]}>
+            <NameWithBadge
+              verified={!!p.verifiedAt}
+              style={[styles.h1, { color: colors.ivory }]}
+              badgeSize={18}
+              numberOfLines={2}
+            >
               {p.fullName}
               {age != null ? `, ${age}` : ''}
-            </Text>
+            </NameWithBadge>
             <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
-              <Pill text={p.gender === 'female' ? 'Bride' : 'Groom'} tone="gold" />
+              <Pill text={t(p.gender === 'female' ? 'Bride' : 'Groom')} tone="gold" />
               <Pill
                 text={
                   p.candidateUserId
                     ? account?.role === 'candidate'
-                      ? 'Your profile'
-                      : `${p.fullName.split(' ')[0]} is on the app`
-                    : `Managed by family`
+                      ? t('Your profile')
+                      : t('{name} is on the app', { name: p.fullName.split(' ')[0] })
+                    : t('Managed by family')
                 }
               />
-              {p.status === 'draft' && <Pill text="Draft — not visible to others yet" />}
+              {p.status === 'draft' && <Pill text={t('Draft: not visible to others yet')} />}
             </View>
             {account?.role === 'family_guardian' && (
               <Text style={[styles.muted, { marginTop: space(1), color: colors.ivorySoft }]}>
-                You’re signed in as {account.fullName}.
+                {t('You’re signed in as {name}.', { name: account.fullName })}
               </Text>
             )}
           </View>
         </View>
       }
     >
-      <Button
-        title="Edit details"
-        icon="create-outline"
-        variant="secondary"
-        onPress={() => router.push('/edit-profile')}
-      />
+      {canChange && !hasFullDetails(p) ? (
+        <Button title={t('Finish the profile')} icon="create-outline" onPress={() => router.push('/finish-profile')} />
+      ) : canChange ? (
+        <Button
+          title={t('Edit details')}
+          icon="create-outline"
+          variant="secondary"
+          onPress={() => router.push('/edit-profile')}
+        />
+      ) : (
+        <Card>
+          <Text style={styles.muted}>
+            {t('As a friend or well-wisher you can look through matches and tap the heart on the ones you’d recommend. The family edits the profile and sends invites.')}
+          </Text>
+        </Card>
+      )}
 
       <Card style={{ gap: space(2.5) }}>
         {rows
           .filter(([, v]) => v)
           .map(([label, v]) => (
-            <View key={label} style={{ flexDirection: 'row', gap: space(3) }}>
-              <Text style={[styles.muted, { width: 116 }]}>{label}</Text>
-              <Text style={[styles.body, { flex: 1 }]}>{v}</Text>
-            </View>
+            <InfoRow key={label} label={t(label)} value={v as string} />
           ))}
       </Card>
 
       {interests.length > 0 && (
         <Card style={{ gap: space(2) }}>
-          <Text style={styles.h2}>Interests</Text>
+          <Text style={styles.h2}>{t('Interests')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
             {interests.map((t) => (
               <Pill key={t.id} text={t.label} />
@@ -145,35 +189,68 @@ export default function ProfileScreen() {
         </Card>
       )}
 
-      {horoscope && (
+      {astrology && !horoscope && canChange && (
+        <Button
+          title={t('Add birth details for the horoscope')}
+          icon="sparkles-outline"
+          variant="secondary"
+          onPress={() => router.push('/birth-details')}
+        />
+      )}
+
+      {astrology && horoscope && (
         <View style={{ gap: space(2) }}>
-          <SectionHeader title="Horoscope" />
+          <SectionHeader title={t('Horoscope')} />
           <HoroscopeCard horoscope={horoscope} />
+          {horoscope.chart && (
+            <Card style={{ gap: space(3) }}>
+              <Text style={styles.h2}>{t('Birth chart (jathagam)')}</Text>
+              <BirthChart chart={horoscope.chart} />
+            </Card>
+          )}
+          {ENGINE_ON && (
+            <Button
+              title={t('Detailed horoscope report')}
+              icon="download-outline"
+              variant="secondary"
+              onPress={() => setReportOpen(true)}
+            />
+          )}
+          <SavedReports reports={reports} />
+          <ReportPurchaseSheet
+            product="full_report"
+            visible={reportOpen}
+            onClose={() => setReportOpen(false)}
+            forWhom={p.fullName}
+            makeReport={(language, receipt) => getFullReport(p, language, receipt)}
+            onMade={() => listSavedReports(p.id).then(setReports)}
+          />
         </View>
       )}
 
-      <SectionHeader title="Family on the app" detail={family.length ? String(family.length) : undefined} />
+      <SectionHeader title={t('Family on the app')} detail={family.length ? String(family.length) : undefined} />
       <Card style={{ gap: space(3) }}>
         {family.length === 0 ? (
-          <Text style={styles.muted}>No family members or well-wishers linked yet.</Text>
+          <Text style={styles.muted}>{t('No family members or well-wishers linked yet.')}</Text>
         ) : (
           family.map((f) => (
             <View key={f.id} style={{ gap: space(1) }}>
               <Text style={[styles.body, { fontWeight: '700' }]}>
-                {f.guardianName} · {f.relationshipLabel ?? f.relationship}
+                {f.guardianName} · {t(f.relationshipLabel ?? f.relationship)}
               </Text>
               {f.about ? <Text style={[styles.muted, { fontStyle: 'italic' }]}>“{f.about}”</Text> : null}
             </View>
           ))
         )}
-        <Button
-          title="Invite family or a well-wisher"
-          variant="secondary"
-          onPress={() => router.push('/family/invite')}
-        />
+        {canChange && (
+          <Button
+            title={t('Invite family or a well-wisher')}
+            variant="secondary"
+            onPress={() => router.push('/family/invite')}
+          />
+        )}
       </Card>
 
-      <Button title="Sign out" icon="log-out-outline" variant="ghost" onPress={signOut} />
     </TabScreen>
   );
 }

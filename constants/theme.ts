@@ -26,6 +26,7 @@ export const colors = {
   success: '#3B7650',
   successSoft: '#E7F1EA',
   danger: '#B3261E', // a required step that's missing (text and borders)
+  verified: '#2F6DB5', // the verified tick only: a calm blue people already read as "verified"
 };
 
 export const radius = { sm: 10, md: 16, lg: 24, pill: 999 };

@@ -14,7 +14,7 @@ export type Relationship = 'father' | 'mother' | 'sibling' | 'relative' | 'other
 export type ProfileFor = 'self' | 'son' | 'daughter' | 'brother' | 'sister' | 'relative';
 
 /** Where the account is in onboarding. The root gate routes on this. */
-export type OnboardingStep = 'basics' | 'birth' | 'interests' | 'done';
+export type OnboardingStep = 'basics' | 'birth' | 'horoscope' | 'done';
 
 export interface Account {
   id: string; // = auth user id
@@ -38,11 +38,25 @@ export type Gender = 'female' | 'male';
 export type MaritalStatus = 'never_married' | 'divorced' | 'widowed' | 'awaiting_divorce';
 export type Diet = 'vegetarian' | 'eggetarian' | 'non_vegetarian' | 'vegan';
 export type EmploymentType = 'private' | 'government' | 'business' | 'self_employed' | 'not_working';
-export type ProfileStatus = 'draft' | 'active' | 'paused' | 'hidden';
+/**
+ * draft: not published yet. active: in the feed. paused: hidden for now (their choice, or no answer to the
+ * quarterly "still looking?" check). married: hidden for good unless they undo it. hidden: taken down.
+ */
+export type ProfileStatus = 'draft' | 'active' | 'paused' | 'married' | 'hidden';
+/** The answer to the quarterly "Are you still looking?" check (services/statusCheck.ts). */
+export type CheckAnswer = 'still_looking' | 'married' | 'paused';
 /** Partner preference on religion: only their own, or any. */
 export type PartnerReligion = 'same' | 'any';
 /** Partner preference on caste: only their own, caste no bar, or a few castes they name. */
 export type PartnerCaste = 'same' | 'any' | 'chosen';
+
+/** Income as a band. Private: shown only to a family after an interest between them is accepted (PLAN.md §1). */
+export interface Income {
+  /** Monthly salary for jobs, yearly income for business and self-employed. */
+  period: 'monthly' | 'yearly';
+  /** One of MONTHLY_INCOME / YEARLY_INCOME in services/onboardingScript.ts. */
+  range: string;
+}
 
 export interface Profile {
   id: string;
@@ -53,7 +67,8 @@ export interface Profile {
   // basics
   fullName: string;
   gender: Gender;
-  maritalStatus: MaritalStatus;
+  /** Missing until "Finish the profile" (see `hasFullDetails` in services/profiles.ts). */
+  maritalStatus?: MaritalStatus;
   /** YYYY-MM-DD. Set at the birth-details step; required before publishing. */
   dateOfBirth: string | null;
   heightCm?: number;
@@ -71,14 +86,57 @@ export interface Profile {
   /** With partnerCaste 'chosen': the castes they're open to, besides their own. */
   partnerCastes?: string[];
   // education & work
+  /** The tapped level, e.g. "Bachelor’s degree"; `education` is the degree they typed. */
+  educationLevel?: string;
   education?: string;
   profession?: string;
   employmentType?: EmploymentType;
   employer?: string;
   workCity?: string;
+  /**
+   * Private. Missing = they chose "prefer not to say now". Never copied into what other families see
+   * (services/discovery.ts); Phase 3 shows it to a family once an interest between them is accepted, and Phase 5
+   * keeps it in a separate table that RLS opens only to the two families of an accepted interest.
+   */
+  income?: Income;
+  /** Brothers and sisters, elder and younger (founder, 2026-12-07). Normal matrimony info: other families see it. */
+  siblings?: Siblings;
+  /**
+   * Horoscope matching on or off (founder, 2026-12-07). Off: no porutham, charts or reports for this profile,
+   * and other families don't see its rasi, star or chart. Turning it off never deletes birth details. Missing = on.
+   */
+  usesAstrology?: boolean;
+  /** The caste choice before "Caste no bar" was switched on, so switching it off brings it back. */
+  previousPartnerCaste?: { caste: PartnerCaste; castes: string[] };
+  /**
+   * When the bride/groom's identity was verified (Aadhaar via a licensed KYC provider, PLAN.md). Belongs to the
+   * bride/groom only, never to family members or well-wishers. Set only by the server verification flow, never
+   * from the app (RLS). Missing = not verified.
+   */
+  verifiedAt?: string;
+  // still looking? (founder, 2026-12-07; services/statusCheck.ts)
+  /** Last time the bride/groom or a linked family member opened the app. Well-wishers don't count. */
+  lastActiveAt?: string;
+  /** When the quarterly check last asked this profile "Are you still looking?". */
+  checkAskedAt?: string;
+  /** When the family last answered it. An ask newer than this is waiting for an answer. */
+  lastCheckAt?: string;
+  checkAnswer?: CheckAnswer;
+  /** Why it's paused: the family chose to, or nobody answered the check within 30 days. */
+  pausedBy?: 'family' | 'no_answer';
+  /** Answer to "Was it through Kadhaipoma?" after marking married. Missing = not answered. */
+  marriedThroughUs?: boolean;
   // privacy
   blurPhotos: boolean;
   createdAt: string;
+}
+
+/** How many brothers and sisters, elder and younger than the bride/groom. */
+export interface Siblings {
+  elderBrothers: number;
+  youngerBrothers: number;
+  elderSisters: number;
+  youngerSisters: number;
 }
 
 export interface FamilyLink {
@@ -169,7 +227,75 @@ export interface Horoscope {
   pada: number;
   lagna: string; // ascendant
   doshas: { name: string; present: boolean }[];
-  source: 'mock' | 'api';
+  /** 'engine' = calculated by the South Indian horoscope engine; 'mock' = demo values. */
+  source: 'mock' | 'api' | 'engine';
+  /** The small key the engine scores porutham from (stored with the profile, ~300 bytes). */
+  poruthamKey?: PoruthamKey;
+  /** The free one-page birth chart (jathagam) PDF, when the engine could make it. App-relative path. */
+  birthChartPath?: string;
+  /** Where each planet sits, for drawing the rasi and navamsa charts in the app (about 300 bytes, no image). */
+  chart?: ChartPlacement[];
+}
+
+/** The bodies drawn in a South Indian chart. */
+export type ChartBody =
+  | 'Lagna'
+  | 'Sun'
+  | 'Moon'
+  | 'Mars'
+  | 'Mercury'
+  | 'Jupiter'
+  | 'Venus'
+  | 'Saturn'
+  | 'Rahu'
+  | 'Ketu'
+  | 'Maandi';
+
+/** One body's sign (0 = Mesham … 11 = Meenam) in the rasi chart and in the navamsa chart. */
+export interface ChartPlacement {
+  body: ChartBody;
+  sign: number;
+  navamsa: number;
+  /** Retrograde (vakram). */
+  retro?: boolean;
+}
+
+/**
+ * What the horoscope engine needs to score porutham between two people. `nak` (0–26) and `rasi` (0–11) are the
+ * moon's star and sign; the rest feed the detailed report. Kept as the engine returns it.
+ */
+export interface PoruthamKey {
+  nak: number;
+  rasi: number;
+  pada?: number;
+  lagna?: number;
+  chevvai?: boolean;
+  papa?: number;
+  dasa_changes?: string[];
+  nakshatra?: string;
+  rasi_name?: string;
+  ruleset?: string;
+  v?: number;
+}
+
+/** The language a paid report is written in. Chosen at payment time. */
+export type ReportLanguage = 'ta' | 'en';
+
+/** The two paid PDF reports. */
+export type PaidReport = 'porutham_report' | 'full_report';
+
+/** A paid report kept with the profile that bought it, so the family can open it again any time. */
+export interface SavedReport {
+  id: string;
+  /** The profile that paid for it. */
+  profileId: string;
+  product: PaidReport;
+  language: ReportLanguage;
+  /** App-relative path of the PDF (open with `reportUrl`). */
+  pdfPath: string;
+  /** For a porutham report: the other profile. */
+  matchId?: string;
+  createdAt: string;
 }
 
 // ───────────── Interests ─────────────
@@ -232,6 +358,8 @@ export interface Attendee {
   relationToCouple: string;
   mutualConnections: number;
   horoscopeMatch?: number; // out of 10 poruthams
+  /** Identity verified: the tick after the name. */
+  verified?: boolean;
 }
 
 export type InterestStatus = 'none' | 'sent' | 'mutual';
@@ -258,6 +386,11 @@ export interface MatchProfile {
   nakshatra: string;
   /** Porutham out of 10, against the viewer's horoscope. null when the viewer has no horoscope yet. */
   horoscopeMatch: number | null;
+  siblings?: Siblings;
+  /** False when this profile turned horoscope matching off: rasi, star and chart are not shown (empty). */
+  sharesHoroscope: boolean;
+  /** The bride/groom's identity is verified: a small tick after the name (components/VerifiedBadge.tsx). */
+  verified: boolean;
   hasPhoto: boolean;
   /** Who runs the profile: the bride/groom themself, or their family. */
   managedBy: 'self' | 'family';
@@ -271,16 +404,37 @@ export interface MatchProfile {
 export type AgeBand = '21-25' | '26-30' | '31-35' | '36+';
 
 /** The filters shown up front on the matches feed. null = any. */
+export type HeightBand = 'under-5ft' | '5ft-5ft5' | '5ft6-5ft11' | '6ft+';
+
 export interface MatchFilters {
   age: AgeBand | null;
+  height: HeightBand | null;
+  maritalStatus: MaritalStatus | null;
+  religion: string | null;
   community: string | null;
+  motherTongue: string | null;
+  /** Speaks this language (any of their languages known). */
+  language: string | null;
   city: string | null;
+  diet: Diet | null;
   rasi: string | null;
   /** Minimum porutham out of 10. */
   minPorutham: number | null;
 }
 
-export const NO_FILTERS: MatchFilters = { age: null, community: null, city: null, rasi: null, minPorutham: null };
+export const NO_FILTERS: MatchFilters = {
+  age: null,
+  height: null,
+  maritalStatus: null,
+  religion: null,
+  community: null,
+  motherTongue: null,
+  language: null,
+  city: null,
+  diet: null,
+  rasi: null,
+  minPorutham: null,
+};
 
 /** A match who is attending one of the viewer's upcoming weddings (the "Kalyana Virunthu" section). */
 export interface WeddingMatch {
@@ -302,6 +456,45 @@ export interface SentInterest {
   reason: string;
   /** An optional line in their own words. */
   note?: string;
+  createdAt: string;
+  /** When the other family accepted or declined. */
+  respondedAt?: string;
+}
+
+/**
+ * One line in the bell's list. Shown in the UI as an "invite" (founder, 2026-12-06): "{name}'s family would like
+ * to talk" (they invited us) or "{name}'s family accepted your invite". Declines are never shown.
+ */
+export interface AppNotification {
+  id: string;
+  /** still_looking: the quarterly check asking this profile's own family (profileId is their own profile). */
+  kind: 'invited' | 'accepted' | 'still_looking';
+  /** The other family's profile (opens on tap). */
+  profileId: string;
+  name: string;
+  /** The other profile is verified: the tick after the name. */
+  verified?: boolean;
+  at: string;
+  unread: boolean;
+}
+
+/**
+ * A message in the conversation between two families whose invite was accepted. It lives inside the other
+ * profile (never a general chat inbox), and anyone on either profile except friends/well-wishers can write.
+ */
+export interface ConversationMessage {
+  id: string;
+  /** The two profile ids, sorted and joined with "|". */
+  pairKey: string;
+  /** The side that wrote it. */
+  fromProfileId: string;
+  /** The account that wrote it (null for the demo families who aren't real accounts). */
+  authorUserId: string | null;
+  /** "Karthik", "Lakshmi Sundaram". */
+  authorName: string;
+  /** Their place in the family: "Groom", "Mother". */
+  authorLabel: string;
+  text: string;
   createdAt: string;
 }
 

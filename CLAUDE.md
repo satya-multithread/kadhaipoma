@@ -35,12 +35,25 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 - **Events in v1 are real, in-person weddings only** (anyone's: family, friend, colleague…). Printed or digital
   invitations are both fine; online-only events are refused. Don't add other event types until the user asks
   (they plan to, from launch feedback).
+- **Astrology is a family's belief, optional per profile (`usesAstrology` = "We follow astrology").** Every astrology UI must check it (`usesAstrology()` in
+  `services/permissions.ts`): porutham, rasi/star, charts, reports, horoscope filters and hints. When it's off for
+  the viewer, none of these show and the engine isn't called. When it's off for another profile, nobody sees that
+  profile's rasi, star or chart (its card says "Horoscope not a priority"; never word it as hiding or not sharing). Turning it off never deletes birth details.
+- **Settings** (`app/settings/`) holds the profile's matching switches (we follow astrology, caste no bar, pause), language,
+  notifications, purchases, help, sign out and delete account. Keep it to four short groups. The Matches caste
+  filter only narrows the view; the saved caste preference changes only in Settings or Edit details.
+- **Still looking?** (`services/statusCheck.ts`): inactive profiles are asked every quarter; paused and married
+  profiles never appear in Matches, attendee lists or others' Favourites ("No longer available" where already saved).
+  Only the candidate and family answer it, never well-wishers.
 - **Religion & caste preference:** each profile says whether matches must share its religion (`same`/`any`) and,
   when a caste is given, caste (`same`, `any` = caste no bar, or `chosen` castes). The feed applies it **both ways**
   (`accepts()` in `services/discovery.ts`; the feed RPC/RLS must do the same in Supabase). Sub-caste is optional.
 - Never remove a core piece (family roles, events) because of a passing remark — ask the user first.
 - Access rules live in one place on the client (`services/permissions.ts`) and are **enforced by Supabase Row
   Level Security** on the server. The UI hiding a button is never the security boundary.
+- **Verified tick:** `Profile.verifiedAt` belongs to the bride/groom only and is set only by the server verification
+  flow (Aadhaar via a KYC provider, PLAN.md Phase 5), never from the app. Show it with `components/VerifiedBadge.tsx`
+  right after the name, and show nothing when a profile isn't verified.
 - Privacy defaults are on:
   - photos stay blurred and contact details stay hidden until an interest is accepted;
   - at an event, a user is visible only to other attendees of that same event, and only after turning
@@ -51,12 +64,22 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 - **Home is the matches feed**, like a standard matrimony app, with filters up front; the wedding feature shows
   as the **Kalyana Virunthu** section (founder's name; keep it). Tabs: Matches · Shortlist · Weddings · Common
   room · Profile.
+- **Words in the UI:** an interest is an **invite**; the button is **"Kadhaipoma?"** (Tamil "கதைப்போமா?") with the
+  line "Invite their family to talk"; answers are **Accept** / **Not now**. Code and data keep `interest` names.
+- **Conversations live inside the other family's profile** once an invite is accepted (`app/conversation/[id].tsx`,
+  `canChat`). Never add a chat inbox or chat tab: one family at a time, so it can't be used like a messenger.
+  New invites and acceptances show under the bell (top right); declines are never shown.
 - **Sending an interest is never one tap:** the sender must give a reason and a line in their own words (both
   shown to the other side; the line is required, 25–200 characters) and confirm,
   and a profile may send at most **20 interests per 7 days**. Enforce both in the service/RPC, not just the UI.
   Shortlisting stays one tap.
 - **Invited family/well-wishers** join with only name, relationship and a short paragraph about the bride/groom
   (`services/family.ts`). Don't make them go through the candidate onboarding.
+  A **friend/well-wisher** can only view and recommend (shortlist): no editing, inviting or interests
+  (`isWellWisher` in `services/permissions.ts`).
+- **Income is private:** asked as a band (monthly salary for jobs, yearly for business/self-employed), always
+  skippable, and shown only to the two families of an accepted interest. Never put it in `MatchProfile`, the
+  feed, event lists or anything another family sees before acceptance.
 - **Photos are optional** for a profile, but the **sender** of an interest from an event must have one (so the
   other family can recognise them at the venue). Accepting never needs a photo. Enforce it in the RPC, not just
   the UI.
@@ -78,6 +101,8 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   project root. Where its style or colour suggestions differ from `docs/DESIGN.md`, DESIGN.md wins. Don't run its
   `--persist` option; the design system lives in DESIGN.md.
 - Wherever a rasi or nakshatra name appears, show its icon with `components/AstroIcon.tsx` (`docs/ASTRO_SYMBOLS.md`).
+  Show only the icon and the name: never write what the symbol is ("Makara (crocodile)", "Drum"), anywhere
+  in the app or in screen-reader labels. It confuses families (founder, 2026-12-06).
 - Tab screens use `components/TabScreen.tsx` (wine header band, ivory content); stack headers use `wineHeader`
   from `constants/navigation.ts`.
 
@@ -90,11 +115,17 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 - Secrets: only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` may go in the app. Never put the
   service-role key or any third-party API key (SMS, astrology, OCR/LLM, Maps server key) in the client.
 - Database changes go in `supabase/migrations/*.sql`, never as ad-hoc edits in the dashboard.
+- **Horoscope engine** (porutham score, birth chart, paid reports): the app calls only the gateway in
+  `app/api/horoscope/` via `services/horoscope.ts`; the gateway holds `HOROSCOPE_ENGINE_KEY` (`.env.local`). The
+  engine and its password live outside the repo (`~/kadhaipoma-engine`). Never show a match as good/bad: score
+  and reports only. See `docs/HOROSCOPE_ENGINE.md`.
 
 ## Reminders to raise (don't wait to be asked)
 - **SMS login:** development uses email OTP. When starting PLAN.md Phase 5, remind the user to pick an SMS
   provider and start its registration (e.g. DLT in India). When Phase 5 is done, and before any real families are
   invited to test, prompt them to switch phone OTP on as the default sign-in.
+- **End of Phase 2:** before starting Phase 3, remind the user of the "Before closing Phase 2, review these" list in
+  PLAN.md (verified badge, report/block, photo privacy choices, privacy basics) and go through it with them.
 
 ## Verification
 - ALWAYS run `npx tsc --noEmit` after creating or modifying files, and fix every error before saying the work is done.

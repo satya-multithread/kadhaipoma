@@ -64,9 +64,15 @@ Body text on wine uses soft ivory #F1E4D6. Never use violet, neon, pink, pure bl
 | `h1` | Cormorant Garamond Bold | 30 | detail-screen titles, names on the profile |
 | `h2` | system, 700 | 18 | section headings |
 | `title` | Cormorant Garamond Bold | 23 | names on cards, card headings (30 over a portrait) |
-| `body` | system | 15 / 22 | reading text |
-| `muted` | system | 14 / 20 | secondary lines |
-| `caption` | system, 600 | 12 | chips, meta, overlines (`overline` is uppercase, tracked) |
+| `body` | system | 16 / 24 | reading text |
+| `muted` | system | 15 / 22 | secondary lines |
+| `caption` | system, 600 | 13 | chips, meta, overlines (`overline` is uppercase, tracked) |
+
+**Readable for parents and grandparents** (2026-12-06): nothing people must read is smaller than 13; body text is
+16. Every tappable thing is at least 44 tall (chips included). Text always scales with the phone's text-size
+setting: never set `allowFontScaling={false}`, and lay rows out so they wrap. Label/value rows use `InfoRow` from
+`components/ui.tsx`, which stacks the label above the value when large text is on. Icon-only buttons need an
+`accessibilityLabel`; anything tappable needs an `accessibilityRole`.
 
 One heading scale per screen. Section headings are short nouns ("More matches", "What the family says").
 

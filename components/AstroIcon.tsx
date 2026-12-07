@@ -4,6 +4,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { type AstroKind, findSign } from '@/constants/astro';
 import { colors } from '@/constants/theme';
 import { GLYPHS } from './astroGlyphs';
+import { useT } from '@/state/language';
 
 interface AstroIconProps {
   kind: AstroKind;
@@ -29,7 +30,7 @@ export function AstroIcon({ kind, name, size = 18, color = colors.accentInk, med
       width={medallion ? size * 0.62 : size}
       height={medallion ? size * 0.62 : size}
       viewBox="0 0 24 24"
-      accessibilityLabel={`${sign.name}: ${sign.symbol}`}
+      accessibilityLabel={sign.name}
     >
       <Path
         d={glyph.d}
@@ -74,15 +75,16 @@ interface RasiStarProps {
 
 /** "Mesham rasi · Ashwini nakshatram", each name led by its icon, wrapping onto two lines when narrow. */
 export function RasiStar({ rasi, nakshatra, size = 17, textStyle }: RasiStarProps) {
+  const t = useT();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <AstroIcon kind="rasi" name={rasi} size={size} />
-        <Text style={textStyle}>{rasi} rasi</Text>
+        <Text style={textStyle}>{t('{name} rasi', { name: rasi })}</Text>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <AstroIcon kind="nakshatra" name={nakshatra} size={size} />
-        <Text style={textStyle}>{nakshatra} nakshatram</Text>
+        <Text style={textStyle}>{t('{name} nakshatram', { name: nakshatra })}</Text>
       </View>
     </View>
   );

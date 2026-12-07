@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 import * as auth from '@/services/auth';
 import { findInviteFor } from '@/services/family';
 import { getAccount, listProfilesForUser } from '@/services/profiles';
+import { markActive } from '@/services/statusCheck';
 import type { Account, PendingInvite, Profile, Session, SignInMethod } from '@/types/domain';
 
 /**
@@ -38,6 +39,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [pendingInvite, setPendingInvite] = useState<PendingInvite | null>(null);
 
   const load = useCallback(async ({ userId, identifier }: Session) => {
+    // Signing in / opening the app counts as activity for the quarterly "still looking?" check.
+    await markActive(userId);
     const [acc, profs] = await Promise.all([getAccount(userId), listProfilesForUser(userId)]);
     setPendingInvite(acc ? null : await findInviteFor(identifier));
     setAccount(acc);

@@ -63,6 +63,11 @@ accepts or declines. If the candidate isn't on the app, the **linked guardians**
 | Invite family members / the candidate | invite guardians, remove guardians | invite the candidate and other guardians | invite the candidate and other guardians |
 | Exact birth date/time/place | ✅ | ✅ | ✅ (nobody outside the profile sees it) |
 
+**Friends and well-wishers** (invited as "Friend / well-wisher", relationship `other`) can **view the profile and
+recommend** (they shortlist, and later recommend with a note). They can't edit the biodata, invite others, or send,
+accept or decline interests, whether or not the candidate is on the app (founder, 2026-12-06). `isWellWisher()` in
+`services/permissions.ts`; RLS must do the same.
+
 **What outsiders can see:**
 
 | Data | Visible to |
@@ -70,6 +75,7 @@ accepts or declines. If the candidate isn't on the app, the **linked guardians**
 | Biodata, horoscope summary, photo thumbnails (tiny, blurred) | any signed-in user, once the profile is published and neither side has blocked the other |
 | **Full photos** | everyone if blur is off; otherwise **only after an interest is accepted** |
 | **Contact details** (including a family contact person) | only after an interest is accepted |
+| **Income** (monthly salary for jobs, yearly income for business/self-employed, as a band; optional) | only the two families of an accepted interest (either direction), never the feed or event lists. Phase 5: a separate `profile_private` table behind RLS |
 | Events a profile is attending | only people on profiles attending **the same event** |
 | **Who's attending an event** | only attendees of the same event, only rows with visibility on, and only if **your** profile is visible there too; open until **30 days after the wedding** |
 | Invitation images | the person who scanned it. Deleted after the event is confirmed |
@@ -92,6 +98,21 @@ The rules:
 - The wording adapts to who is filling it in ("Where do you work?" vs "Where does your daughter work?").
 
 ### Asked during onboarding (essential)
+
+> **Split in two (founder, 2026-12-06).** Sign-up asks only who the profile is for, the name(s) and bride/groom
+> (questions 1–5 below), then birth details and the horoscope, then shows matches. The rest of the essentials
+> (marital status onwards, plus the interests screen) are asked by **"Finish the profile"** (`app/finish-profile.tsx`)
+> the first time someone sends an interest or scans a wedding invitation, or from the banner on Matches.
+> Until then the profile can browse and shortlist but not send interests or join a wedding (`hasFullDetails` in
+> `services/profiles.ts`; `sendInterest` enforces it, and Phase 5's RPC must too). Matching treats missing
+> preferences as "any", so the feed isn't narrowed by religion or caste until they're answered.
+>
+> **The chat is forgiving (founder, 2026-12-06).** Tapping any earlier answer changes just that answer and carries
+> on; answers are saved after each one (`services/chatDrafts.ts`), so leaving halfway resumes where they stopped.
+> Education is a tap choice (`EDUCATION_LEVELS`) plus an optional degree. Typed answers are checked: names and
+> towns must be letters, "na"/"test"/digits are re-asked, and work words typed as a degree ("business") are
+> re-asked once (sending it again accepts it). After work, **income** is asked as a band: monthly salary for a job,
+> yearly income for business/self-employed, with "Prefer not to say now". It is private (see §1).
 
 **1. The bot**: one question at a time, with tap-to-answer chips wherever possible.
 
@@ -756,7 +777,7 @@ Founder's request, ahead of Phase 2's invite codes:
 - Mock: no SMS/email is sent. Phase 5: an Edge Function sends the invite (SMS needs the provider/DLT set-up) and
   an `accept_family_invite` RPC creates the account and link. New columns on `family_links`:
   `relationship_label`, `about`; new table `family_invites`.
-- Open question for the founder: a friend/well-wisher currently gets the same rights as family (edit, shortlist).
+- Decided 2026-12-06: a friend/well-wisher can view and recommend (shortlist) only; see §1.
 
 ### Phase 2: Complete biodata + photos + optional family linking (mock)
 - `preferences` (the 4 quick ones), `photos`, `review` with zod validation.
@@ -770,6 +791,17 @@ Founder's request, ahead of Phase 2's invite codes:
   Divya ever joining; Karthik skips family entirely and publishes without a photo; every preview shows
   blurred vs clear photos (or a placeholder when there's none) correctly.
 
+**🔔 Before closing Phase 2, review these with the founder** (from the pre-Phase 2 review, 2026-12-06; Claude
+raises this list when Phase 2's walkthrough is done, before starting Phase 3):
+- [x] **Verified badge.** Decided 2026-12-07: the tick is in the app (mock) and Aadhaar verification of the bride/groom
+  comes once the app is final. See "Verified tick" under Phase 3 and "Identity verification" under Phase 5.
+- [ ] **Report and block on every profile and chat, plus safety tips.** Planned in Phase 3: confirm it stays there.
+- [ ] **Photo privacy choices.** Let each family choose who sees their photos: everyone, only on request, or only
+  after an interest is accepted (today: always blurred until accepted).
+- [ ] **Privacy basics before real families join.** Consent screen, privacy policy, "Delete my account" and a
+  grievance contact. India's DPDP Rules 2025 require most of this by about mid-2027, and the app stores already
+  require in-app account deletion. §6 has deletion after Phase 5; consider moving it into Phase 5.
+
 ### Phase 3: The matrimony base: discover, recommend, interests, chats (mock)
 - Discover feed with filters (age, height, marital status, city, religion, community, mother tongue, languages
   known, education, profession, diet), `profile/[id]`, shared shortlist.
@@ -777,7 +809,28 @@ Founder's request, ahead of Phase 2's invite codes:
   ("Both love Ilaiyaraaja", "Both speak Tamil & English", "8/10 porutham"), and the feed is sorted by score.
   Jest tests cover the must-have filter in both directions and the score with fixed example profiles.
 - Lakshmi **recommends** Karthik to Meena with a note → it shows in Meena's "Suggested by family".
-- Send interest / accept / decline, following `can_decide_for`.
+- Send interest / accept / decline, following `can_decide_for`. **In the UI an interest is an "invite"** and the
+  button is **"Kadhaipoma?"** ("கதைப்போமா?", "shall we talk?"), with the line "Invite their family to talk"
+  (founder, 2026-12-06). Code and tables keep the names `interest`, `sendInterest`, `sent_interests`.
+- **Mocked now (2026-12-06):**
+  - **Bell** at the top right of every tab (`components/Bell.tsx`, gold dot when unread) → `app/notifications.tsx`:
+    "{name} and family would like to talk" and "… accepted your invite". Declines are never shown.
+    `services/notifications.ts` works them out from the invites, with read state per account.
+  - **Invites** screen (`app/invites.tsx`): Received (Accept / Not now on each), Talking (accepted), Sent. Reached
+    from a slim banner at the top of Matches ("3 families would like to talk") and from the bell. Not a tab: the
+    bar already has five.
+  - **Conversation per accepted profile:** shown at the bottom of that family's profile and opened from there
+    (`app/conversation/[id].tsx`, `services/conversations.ts`, `canChat` in `services/permissions.ts`). There is no
+    chat inbox or chat tab, so it can't be used like a messenger with many families at once. Text only. Each
+    message shows who wrote it ("Sekar (Father)"). Candidates and family can write; friends/well-wishers can't.
+  - Demo: Karthik has two families waiting for his answer (Kavya, Anitha) and an accepted invite with Lavanya,
+    with a few messages.
+- **Phase 5 for the above:** `notifications` table written by the invite RPCs (RLS: own rows only) and push
+  notifications; `respond_to_interest` RPC (same `can_decide_for` rule); `conversation_messages` table keyed by the
+  accepted interest, with RLS so only members of the two accepted profiles (not friends/well-wishers) can read or
+  write, and only while the invite stays accepted.
+- **Open question for the founder:** the Common room tab is still a "coming soon" placeholder for the family
+  group chat, which now lives inside each accepted profile. Turn that tab into Invites, or keep it?
 - On acceptance: full photos and contacts unlock; a **family group chat** opens; a **one-to-one chat** opens when
   both candidates are on the app.
 - Block and report.
@@ -790,6 +843,56 @@ Founder's request, ahead of Phase 2's invite codes:
   - Karthik's card on Meena's feed shows what they have in common; a profile that fails either side's
     must-haves (e.g. marital status) never appears.
   - The permission and matching tests pass.
+
+- **Settings (mock, 2026-12-07):** a Settings page (gear at the top right of the Profile tab,
+  `app/settings/`), four short groups:
+  - *Matching:* **We follow astrology** (`profiles.usesAstrology`, the family's belief in astrology) and **Caste no bar** (the saved
+    `partnerCaste` = `any`; switching it off brings back `previousPartnerCaste`, or "same caste").
+  - *Account:* Language, and one notifications switch, "Invites and replies".
+  - *Payments:* My purchases (saved reports) and Payment methods (text only, no card form).
+  - *Help:* Help & support, Privacy policy, Terms, Sign out, Delete account.
+  - Friends/well-wishers see only Language, Notifications, Help and Sign out.
+  - Wording (founder, 2026-12-07): it's about belief, not hiding. Others see "Horoscope not a priority" on the card and
+    "This family doesn’t follow astrology for matching." on the profile.
+  - Sign-up asks "Does your family follow astrology (jathagam) for matching?" before birth details. "No, we don’t" asks
+    only the date of birth (for age) and goes to matches.
+  - The Matches caste filter starts from the saved preference but only narrows the view. The filter panel shows
+    "Your saved choice: … · change in Settings".
+  - Skipped: a separate "Family members" row (the family list is already on the Profile tab).
+  - TODO for the founder: support WhatsApp and email (`services/settings.ts`), privacy policy and terms text.
+- **Phase 5 for Settings:**
+  - `profiles.uses_astrology boolean not null default true` and `profiles.previous_partner_caste jsonb`.
+  - The feed RPC skips porutham for either side that has it off.
+  - RLS and queries must never return birth details, the horoscope summary (rasi/star), charts or reports of a
+    profile whose `uses_astrology` is false, to anyone outside that profile.
+  - The report Edge Functions refuse such profiles.
+  - Notifications switch → `account_settings` and the push token table.
+  - Payments: the payment gateway's own checkout (UPI or card); keep the amount and gateway reference with each
+    purchase for My purchases. Nothing stored on the phone.
+  - Delete account: an Edge Function deletes the auth user and its rows. A profile someone else still runs stays.
+
+- **Verified tick (mock, 2026-12-07):** a small filled blue tick right after the bride/groom's name
+  (`components/VerifiedBadge.tsx`), on match cards, profile pages, Invites, the bell, Favourites and wedding attendee
+  lists. No label and no box; nothing at all when not verified. Tapping it says "Identity verified".
+  - Data: `Profile.verifiedAt` (the bride/groom's profile only, never family members or well-wishers); other
+    families only get `MatchProfile.verified` (yes/no).
+  - Settings → Account: "Get verified · Coming soon", or "Verified" with the tick.
+  - Demo: Meena, Priyanka, Kavya and Vignesh are verified; Karthik isn't.
+
+- **"Still looking?" quarterly check (mock, 2026-12-07):** so families who married or stopped looking don't stay
+  in other families' feeds (`services/statusCheck.ts`).
+  - `profiles.status` gains `married`. Paused and married profiles are left out of Matches, event attendee lists
+    and other families' Favourites. Where they were already saved or invited, the row says "No longer available".
+  - **Due** when nobody on the profile (bride/groom or family; well-wishers don't count) has opened the app for
+    60+ days, and the last check was 90+ days ago. `lastActiveAt` is set on sign-in and app open.
+  - **Asked** with a card at the top of Matches and a bell notification: "Are you still looking for a groom (for
+    Divya)?" → *Still looking* (records `lastCheckAt`) · *Got married 🎉* (status married, a congratulations screen,
+    optional "Was it through Kadhaipoma?") · *Pause for now* (status paused). Only the candidate and family see it.
+  - **No answer within 30 days:** the profile pauses itself (`pausedBy: 'no_answer'`). It becomes active again when
+    they open the app and tap *Still looking* (or switch Pause off in Settings).
+  - Settings → Matching: **Pause my profile** switch; when married, "Marked as married · Undo".
+  - Demo: Divya is due (Ramesh last active 70 days ago), so signing in as Ramesh shows the question. A dev-only
+    Settings row runs the check on demand.
 
 ### Phase 4: ⭐ Wedding invitations & events (mock)
 Builds on the v0 scan flow. **Weddings only** in v1: anyone's wedding (family, friend, colleague, neighbour…),
@@ -851,6 +954,28 @@ real and in person.
   - a stranger can't read full photos, contacts, birth details or messages;
   - an event interest can't be sent by a profile without a photo;
   - a non-attendee can't see an event or its attendees.
+- **Identity verification (once the app is final, founder 2026-12-07):**
+  - Only the **bride/groom themselves** verify, never parents or friends, even when a parent runs the profile.
+  - Aadhaar through a **licensed third-party KYC provider** (offline e-KYC / DigiLocker style), started from
+    Settings → Get verified, behind a clear **consent screen** (what is checked, why, what is kept). DPDP Act:
+    explicit consent, purpose limited to verifying identity on Kadhaipoma, withdrawable.
+  - **Store only the result:** `verified_at`, the provider's reference, maybe the last 4 digits. Never the full
+    Aadhaar number, the document or the photo.
+  - The name and date of birth from KYC must match the profile. If the name or date of birth changes later, the
+    tick goes away until they verify again.
+  - `verified_at` is a **server-only column**: set by the provider's callback (an Edge Function with the provider
+    key), never by the app. RLS refuses any client update to it.
+- **"Still looking?" check in production:**
+  - Columns `last_active_at`, `check_asked_at`, `last_check_at`, `check_answer`, `paused_by`, `married_through_us`
+    on `profiles`; `last_active_at` updated by the app on sign-in and open (an RPC, by any linked candidate or
+    family guardian).
+  - A **pg_cron job or scheduled Edge Function** runs the check (daily is fine: the 60/90/30-day rules decide who is
+    asked, so each profile is asked at most once a quarter), asks due profiles and pauses unanswered ones.
+  - **Push notification** to the candidate and family members of each asked profile.
+  - **Email** through a transactional provider (e.g. Postmark, Resend, SES), with the three answers as signed
+    one-tap links (short-lived token per profile and answer, verified by an Edge Function) and an unsubscribe link.
+  - **RLS:** only the profile's own candidate and family (not well-wishers) can change `status` and the check
+    columns. The feed RPC, attendee lists and shortlist reads return only `active` profiles.
 - **Done when:** the Phase 3 and Phase 4 walkthroughs work with real accounts on two or three devices or
   simulators, using a real photographed invitation, every RLS check passes, and phone OTP sign-in works with a
   real SMS (or the switch-over prompt above has been raised, if the provider isn't approved yet).

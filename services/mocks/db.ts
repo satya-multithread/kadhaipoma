@@ -1,4 +1,6 @@
 import type {
+  ChartPlacement,
+  SavedReport,
   Account,
   BirthDetails,
   FamilyInvite,
@@ -8,6 +10,7 @@ import type {
   InterestTag,
   Profile,
   SentInterest,
+  ConversationMessage,
 } from '@/types/domain';
 
 /**
@@ -20,6 +23,49 @@ import type {
  *   - Ramesh: runs his daughter Divya's profile alone; Divya isn't on the app
  * Sign in as any of them with their email below and code 123456.
  */
+
+/** Rasi and navamsa positions the horoscope engine calculates from the personas' demo birth details. */
+const PERSONA_CHARTS: Record<string, ChartPlacement[]> = {
+  'p-meena': [
+    { body: 'Lagna', sign: 4, navamsa: 1 },
+    { body: 'Sun', sign: 11, navamsa: 8 },
+    { body: 'Moon', sign: 1, navamsa: 2 },
+    { body: 'Mars', sign: 11, navamsa: 11 },
+    { body: 'Mercury', sign: 11, navamsa: 10, retro: true },
+    { body: 'Jupiter', sign: 10, navamsa: 11 },
+    { body: 'Venus', sign: 10, navamsa: 6 },
+    { body: 'Saturn', sign: 11, navamsa: 11 },
+    { body: 'Rahu', sign: 4, navamsa: 4, retro: true },
+    { body: 'Ketu', sign: 10, navamsa: 10, retro: true },
+    { body: 'Maandi', sign: 2, navamsa: 0 },
+  ],
+  'p-karthik': [
+    { body: 'Lagna', sign: 6, navamsa: 9 },
+    { body: 'Sun', sign: 4, navamsa: 2 },
+    { body: 'Moon', sign: 3, navamsa: 7 },
+    { body: 'Mars', sign: 5, navamsa: 5 },
+    { body: 'Mercury', sign: 4, navamsa: 8 },
+    { body: 'Jupiter', sign: 7, navamsa: 6 },
+    { body: 'Venus', sign: 4, navamsa: 2 },
+    { body: 'Saturn', sign: 10, navamsa: 2, retro: true },
+    { body: 'Rahu', sign: 6, navamsa: 7, retro: true },
+    { body: 'Ketu', sign: 0, navamsa: 1, retro: true },
+    { body: 'Maandi', sign: 6, navamsa: 10 },
+  ],
+  'p-divya': [
+    { body: 'Lagna', sign: 0, navamsa: 2 },
+    { body: 'Sun', sign: 9, navamsa: 9 },
+    { body: 'Moon', sign: 11, navamsa: 10 },
+    { body: 'Mars', sign: 5, navamsa: 11 },
+    { body: 'Mercury', sign: 8, navamsa: 2 },
+    { body: 'Jupiter', sign: 9, navamsa: 10 },
+    { body: 'Venus', sign: 8, navamsa: 3 },
+    { body: 'Saturn', sign: 11, navamsa: 5 },
+    { body: 'Rahu', sign: 5, navamsa: 11, retro: true },
+    { body: 'Ketu', sign: 11, navamsa: 5, retro: true },
+    { body: 'Maandi', sign: 0, navamsa: 2 },
+  ],
+};
 
 export const MOCK_OTP = '123456';
 
@@ -37,6 +83,12 @@ export interface MockDb {
   shortlists: Map<string, string[]>;
   sentInterests: SentInterest[];
   familyInvites: FamilyInvite[];
+  /** Paid PDF reports, kept with the profile that bought them. */
+  savedReports: SavedReport[];
+  /** Notification ids each account has already seen (bell): user id → ids. */
+  notificationsSeen: Map<string, Set<string>>;
+  /** Conversations between families whose invite was accepted. */
+  conversationMessages: ConversationMessage[];
 }
 
 let counter = 0;
@@ -97,6 +149,9 @@ function seed(): MockDb {
     shortlists: new Map(),
     sentInterests: [],
     familyInvites: [],
+    savedReports: [],
+    notificationsSeen: new Map(),
+    conversationMessages: [],
   };
   const tagIds = (...labels: string[]) =>
     labels.map((l) => db.interestTags.find((t) => t.label === l)?.id).filter((x): x is number => x != null);
@@ -114,25 +169,32 @@ function seed(): MockDb {
   const base = { status: 'active' as const, blurPhotos: true, createdAt: now() };
   db.profiles.set('p-meena', {
     ...base, id: 'p-meena', candidateUserId: 'u-meena', createdBy: 'u-meena',
-    fullName: 'Meena Sundaram', gender: 'female', maritalStatus: 'never_married', dateOfBirth: '1998-04-14',
+    fullName: 'Meena Sundaram', gender: 'female', maritalStatus: 'never_married', dateOfBirth: '1998-04-01',
     heightCm: 160, city: 'Chennai', religion: 'Hindu', community: 'Mudaliar', motherTongue: 'Tamil',
     languagesKnown: ['Tamil', 'English', 'Hindi'], diet: 'vegetarian', education: 'M.Arch',
     profession: 'Architect', employmentType: 'private', employer: 'Studio Lotus', workCity: 'Chennai',
+    siblings: { elderBrothers: 1, youngerBrothers: 0, elderSisters: 0, youngerSisters: 1 },
+    verifiedAt: '2026-11-25T11:00:00Z', // demo: Meena verified her identity (Karthik stays unverified)
   });
   db.profiles.set('p-karthik', {
     ...base, id: 'p-karthik', candidateUserId: 'u-karthik', createdBy: 'u-karthik',
-    fullName: 'Karthik Subramanian', gender: 'male', maritalStatus: 'never_married', dateOfBirth: '1995-09-02',
+    fullName: 'Karthik Subramanian', gender: 'male', maritalStatus: 'never_married', dateOfBirth: '1995-08-24',
     heightCm: 175, city: 'Bengaluru', religion: 'Hindu', motherTongue: 'Tamil',
     languagesKnown: ['Tamil', 'English', 'Kannada'], diet: 'vegetarian', education: 'B.E. Computer Science',
     profession: 'Product manager', employmentType: 'private', employer: 'Flipkart', workCity: 'Bengaluru',
+    siblings: { elderBrothers: 0, youngerBrothers: 0, elderSisters: 1, youngerSisters: 0 },
   });
   db.profiles.set('p-divya', {
     ...base, id: 'p-divya', candidateUserId: null, createdBy: 'u-ramesh',
-    fullName: 'Divya Ramesh', gender: 'female', maritalStatus: 'never_married', dateOfBirth: '1997-01-21',
+    fullName: 'Divya Ramesh', gender: 'female', maritalStatus: 'never_married', dateOfBirth: '1997-01-15',
     heightCm: 158, city: 'Coimbatore', religion: 'Hindu', community: 'Gounder', motherTongue: 'Tamil',
     languagesKnown: ['Tamil', 'English'], diet: 'non_vegetarian', education: 'MBBS',
     profession: 'Doctor', employmentType: 'government', employer: 'Coimbatore Medical College Hospital',
     workCity: 'Coimbatore',
+    // Due for the quarterly "still looking?" check: Ramesh last opened the app 70 days ago, last asked 4 months ago.
+    lastActiveAt: new Date(Date.now() - 70 * 86400_000).toISOString(),
+    lastCheckAt: new Date(Date.now() - 120 * 86400_000).toISOString(),
+    checkAnswer: 'still_looking',
   });
 
   db.familyLinks.push(
@@ -152,16 +214,72 @@ function seed(): MockDb {
     },
   );
 
-  const scope: Horoscope = { rasi: 'Rishabam', nakshatra: 'Rohini', pada: 2, lagna: 'Simmam', doshas: [], source: 'mock' };
-  db.horoscopes.set('p-meena', scope);
-  db.horoscopes.set('p-karthik', { ...scope, rasi: 'Kadagam', nakshatra: 'Pushya', lagna: 'Thulam' });
-  db.horoscopes.set('p-divya', { ...scope, rasi: 'Meenam', nakshatra: 'Revati', lagna: 'Mesham' });
+  // Demo birth details; the horoscopes are what the horoscope engine calculates from them.
+  const personas: [string, BirthDetails, Horoscope][] = [
+    ['p-meena', { birthDate: '1998-04-01', birthTime: '15:24', birthPlace: 'Chennai, Tamil Nadu, India', birthLatitude: 13.0827, birthLongitude: 80.2707, birthTimezone: 'Asia/Kolkata' },
+      { rasi: 'Rishabam', nakshatra: 'Rohini', pada: 3, lagna: 'Simmam', doshas: [{ name: 'Chevvai (Mangal) dosham', present: true }], source: 'engine' }],
+    ['p-karthik', { birthDate: '1995-08-24', birthTime: '10:38', birthPlace: 'Bengaluru, Karnataka, India', birthLatitude: 12.9716, birthLongitude: 77.5946, birthTimezone: 'Asia/Kolkata' },
+      { rasi: 'Kadagam', nakshatra: 'Pushya', pada: 4, lagna: 'Thulam', doshas: [{ name: 'Chevvai (Mangal) dosham', present: true }], source: 'engine' }],
+    ['p-divya', { birthDate: '1997-01-15', birthTime: '12:38', birthPlace: 'Coimbatore, Tamil Nadu, India', birthLatitude: 11.0168, birthLongitude: 76.9558, birthTimezone: 'Asia/Kolkata' },
+      { rasi: 'Meenam', nakshatra: 'Revati', pada: 3, lagna: 'Mesham', doshas: [{ name: 'Chevvai (Mangal) dosham', present: true }], source: 'engine' }],
+  ];
+  for (const [id, birth, h] of personas) {
+    db.birthDetails.set(id, birth);
+    db.horoscopes.set(id, { ...h, chart: PERSONA_CHARTS[id] });
+  }
 
   db.profileInterests.set('p-meena', tagIds('Ilaiyaraaja', 'A.R. Rahman', 'Melodies', 'Carnatic', 'Family drama', 'Romance', 'Reading', 'Travel'));
   db.profileInterests.set('p-karthik', tagIds('Ilaiyaraaja', 'Anirudh Ravichander', 'Film songs', 'Thriller', 'Comedy', 'Cricket', 'Travel', 'Photography'));
   db.profileInterests.set('p-divya', tagIds('A.R. Rahman', 'Devotional', 'Family drama', 'Cooking', 'Temple visits'));
 
+  seedInvites(db);
+  // Karthik saved Divya, so pausing or marrying her profile shows "No longer available" in his Favourites.
+  db.shortlists.set('p-karthik', ['p-divya']);
+
   return db;
+}
+
+/**
+ * Demo invites for Karthik, so the bell, the Invites screen and a conversation have something to show:
+ * two brides' families waiting for his answer, and one accepted invite with a few messages.
+ */
+function seedInvites(db: MockDb) {
+  const ago = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString();
+  db.sentInterests.push(
+    {
+      id: 'int-kavya', fromProfileId: 'f-kavya', toProfileId: 'p-karthik', sentBy: 'demo-kavya-family',
+      status: 'pending', reason: 'Education and career suit each other', createdAt: ago(2),
+      note: 'Hi Karthik, I’m in Bengaluru too and work in tech. Our families seem to share the same values.',
+    },
+    {
+      id: 'int-anitha', fromProfileId: 'f-anitha', toProfileId: 'p-karthik', sentBy: 'demo-anitha-family',
+      status: 'pending', reason: 'Similar family background and values', createdAt: ago(26),
+      note: 'Anitha’s amma here. She teaches maths in Chennai. We liked Karthik’s profile and would be happy to talk.',
+    },
+    {
+      id: 'int-lavanya', fromProfileId: 'p-karthik', toProfileId: 'f-lavanya', sentBy: 'u-karthik',
+      status: 'accepted', reason: 'Our horoscopes match well', createdAt: ago(72), respondedAt: ago(5),
+      note: 'I liked how Lavanya writes about her work and her family. Would love for our families to talk.',
+    },
+  );
+  const pairKey = ['f-lavanya', 'p-karthik'].sort().join('|');
+  db.conversationMessages.push(
+    {
+      id: 'msg-1', pairKey, fromProfileId: 'f-lavanya', authorUserId: null, authorName: 'Sekar',
+      authorLabel: 'Father', createdAt: ago(5),
+      text: 'Vanakkam! We read Karthik’s profile and were happy to accept. Lavanya’s amma and I would like to talk.',
+    },
+    {
+      id: 'msg-2', pairKey, fromProfileId: 'p-karthik', authorUserId: 'u-karthik', authorName: 'Karthik',
+      authorLabel: 'Groom', createdAt: ago(4),
+      text: 'Vanakkam, uncle. Thank you! Would a call with my parents this weekend suit you?',
+    },
+    {
+      id: 'msg-3', pairKey, fromProfileId: 'f-lavanya', authorUserId: null, authorName: 'Sekar',
+      authorLabel: 'Father', createdAt: ago(3),
+      text: 'Sunday evening works well for us. Please share a time.',
+    },
+  );
 }
 
 export const db: MockDb = seed();
