@@ -510,13 +510,11 @@ export const BOT_STEPS: BotStep[] = [
     input: 'single',
     when: (a) => !a.gender,
     ask: (a, lang) =>
-      isSelf(a)
-        ? say(lang, 'Are you a man or a woman?', 'நீங்கள் ஆணா, பெண்ணா?')
-        : say(lang, `Is ${who(a)} a man or a woman?`, `${whoTa(a)} ஆணா, பெண்ணா?`),
+      say(lang, `What’s ${whose(a)} gender?`, `${whoseTa(a)} பாலினம் என்ன?`),
     // Plain gender (founder, 2026-12-07): "bride or groom" was misread as who they're looking for. The feed shows the opposite gender.
     options: () => [
-      { label: 'Man', value: 'male' },
-      { label: 'Woman', value: 'female' },
+      { label: 'Male', value: 'male' },
+      { label: 'Female', value: 'female' },
     ],
     apply: (a, v) => ({ answers: { ...a, gender: v as Gender } }),
   },
