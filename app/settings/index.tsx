@@ -6,12 +6,13 @@ import { SettingsGroup, SettingsRow } from '@/components/SettingsList';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { Button, Card, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
-import { canChangeSettings, canDeleteAccount, isWellWisher, usesAstrology } from '@/services/permissions';
+import { canAddChildProfile, canChangeSettings, canDeleteAccount, isWellWisher, usesAstrology } from '@/services/permissions';
 import {
   deleteAccount,
   getFamilyLinks,
   getHoroscope,
   isCasteNoBar,
+  myFamilyLinks,
   setCasteNoBar,
   setUsesAstrology,
 } from '@/services/profiles';
@@ -35,13 +36,14 @@ import type { FamilyLink } from '@/types/domain';
 export default function SettingsScreen() {
   const router = useRouter();
   const t = useT();
-  const { session, activeProfile: p, refresh, signOut } = useSession();
+  const { session, account, activeProfile: p, refresh, signOut } = useSession();
   const { refresh: refreshBell } = useShortlist();
   const [devNote, setDevNote] = useState<string | null>(null);
   const [links, setLinks] = useState<FamilyLink[] | null>(null);
   const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [myLinks, setMyLinks] = useState<FamilyLink[]>([]);
 
   useEffect(() => {
     if (!p) return;
@@ -49,6 +51,7 @@ export default function SettingsScreen() {
   }, [p]);
   useEffect(() => {
     if (session) getNotifyInvites(session.userId).then(setNotify);
+    if (session) myFamilyLinks(session.userId).then(setMyLinks);
   }, [session]);
 
   if (!session || !p || !links) return null;
@@ -57,6 +60,7 @@ export default function SettingsScreen() {
   const wellWisher = isWellWisher(session.userId, access);
   const canChange = canChangeSettings(session.userId, access);
   const canDelete = canDeleteAccount(session.userId, access);
+  const canAddChild = canAddChildProfile(account, myLinks);
   const astrology = usesAstrology(p);
   const noBar = isCasteNoBar(p);
 
@@ -130,6 +134,12 @@ export default function SettingsScreen() {
             onValueChange={toggleCaste}
             disabled={busy === 'caste' || !p.community}
           />
+          <SettingsRow
+            icon="images-outline"
+            label={t('Who can see photos')}
+            detail={t((p.photoVisibility ?? 'accepted') === 'everyone' ? 'Everyone' : 'After an invite is accepted')}
+            onPress={() => router.push('/photos')}
+          />
           {p.status === 'married' ? (
             <SettingsRow
               icon="heart-outline"
@@ -186,8 +196,18 @@ export default function SettingsScreen() {
             setNotify(on);
             setNotifyInvites(session.userId, on);
           }}
-          last
+          last={!canAddChild}
         />
+        {canAddChild && (
+          // A parent registering a second child (founder, 2026-12-07): quiet, only here. Once there are two
+          // profiles, "Acting for ▾" appears in the tab headers.
+          <SettingsRow
+            icon="person-add-outline"
+            label={t('Add another son or daughter')}
+            onPress={() => router.push('/add-child')}
+            last
+          />
+        )}
       </SettingsGroup>
 
       {!wellWisher && (

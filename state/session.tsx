@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import * as auth from '@/services/auth';
-import { findInviteFor } from '@/services/family';
+import { findInviteByCode, findInviteFor } from '@/services/family';
 import { getAccount, listProfilesForUser } from '@/services/profiles';
 import { markActive } from '@/services/statusCheck';
 import type { Account, PendingInvite, Profile, Session, SignInMethod } from '@/types/domain';
@@ -25,6 +25,8 @@ interface SessionContextValue {
   completeSignIn: (session: Session) => Promise<void>;
   refresh: () => Promise<void>;
   setActiveProfileId: (id: string) => void;
+  /** For someone joining with an invite code: looks it up and holds it as their pending invite. Throws why not. */
+  redeemCode: (code: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -61,6 +63,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (session) await load(session);
   }, [session, load]);
 
+  const redeemCode = useCallback(async (code: string) => {
+    setPendingInvite(await findInviteByCode(code));
+  }, []);
+
   const signOut = useCallback(async () => {
     await auth.signOut();
     setSession(null);
@@ -83,9 +89,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       completeSignIn,
       refresh,
       setActiveProfileId,
+      redeemCode,
       signOut,
     }),
-    [session, account, profiles, activeProfileId, pendingInvite, pendingSignIn, completeSignIn, refresh, signOut],
+    [session, account, profiles, activeProfileId, pendingInvite, pendingSignIn, completeSignIn, refresh, redeemCode, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

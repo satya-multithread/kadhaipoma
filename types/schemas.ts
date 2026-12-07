@@ -120,3 +120,54 @@ export const joinFamilySchema = z.object({
 });
 
 export type JoinFamily = z.infer<typeof joinFamilySchema>;
+
+// ───────────── Optional sections ("Complete your profile") ─────────────
+
+export const ABOUT_MAX = 300;
+
+export const aboutSchema = z
+  .string()
+  .trim()
+  .min(20, 'Write a few lines (at least 20 characters)')
+  .max(ABOUT_MAX, 'Keep it under 300 characters');
+
+const shortText = z.string().trim().max(60).optional();
+
+export const familyDetailsSchema = z.object({
+  fatherOccupation: shortText,
+  motherOccupation: shortText,
+  familyType: z.enum(['nuclear', 'joint']).optional(),
+  familyValues: z.enum(['traditional', 'moderate', 'liberal']).optional(),
+  nativePlace: shortText,
+});
+
+export const partnerPrefsSchema = z
+  .object({
+    ageMin: z.number().int().min(18).max(70).optional(),
+    ageMax: z.number().int().min(18).max(70).optional(),
+    heightMinCm: z.number().int().min(120).max(230).optional(),
+    heightMaxCm: z.number().int().min(120).max(230).optional(),
+    educationMin: z.string().optional(),
+    maritalStatus: z.array(z.enum(['never_married', 'divorced', 'widowed', 'awaiting_divorce'])).optional(),
+    locations: z.array(z.string().trim().min(2)).optional(),
+    diet: z.array(z.enum(['vegetarian', 'eggetarian', 'non_vegetarian', 'vegan'])).optional(),
+    mustHave: z.array(z.enum(['age', 'height', 'education', 'maritalStatus', 'location', 'diet'])),
+  })
+  .refine((v) => v.ageMin == null || v.ageMax == null || v.ageMin <= v.ageMax, {
+    message: 'The youngest age should be below the oldest.',
+  })
+  .refine((v) => v.heightMinCm == null || v.heightMaxCm == null || v.heightMinCm <= v.heightMaxCm, {
+    message: 'The shortest height should be below the tallest.',
+  });
+
+/** Contact details: a name, who they are, and a mobile number or an email (at least one). */
+export const contactSchema = z
+  .object({
+    personName: z.string().trim().min(2, 'Please add the name to ask for'),
+    relation: z.enum(['self', 'father', 'mother', 'sibling', 'relative']),
+    phone: z.string().trim().optional(),
+    email: z.string().trim().optional(),
+  })
+  .refine((c) => !!c.phone || !!c.email, { message: 'Add a mobile number or an email' })
+  .refine((c) => !c.phone || phoneSchema.safeParse(c.phone).success, { message: 'Enter a 10-digit mobile number' })
+  .refine((c) => !c.email || emailSchema.safeParse(c.email).success, { message: 'Enter a valid email address' });

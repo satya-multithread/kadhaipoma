@@ -32,8 +32,10 @@ export async function fetchAttendees(eventId: string, viewerGender?: Gender): Pr
  * Production: backend records the interest; if the other family already expressed
  * interest it becomes mutual and both families are notified (and optionally a
  * mutual relative is asked to make the introduction in person).
+ * The sender needs at least one photo, so the other family can recognise them at the venue (CLAUDE.md; the RPC
+ * checks the same). Accepting never needs one.
  */
-export async function sendInterest(eventId: string, attendeeId: string): Promise<InterestStatus> {
+export async function sendInterest(eventId: string, attendeeId: string, fromProfileId: string): Promise<InterestStatus> {
   if (!USE_MOCKS) {
     const res = await fetch(`${API_URL}/events/${eventId}/interests`, {
       method: 'POST',
@@ -44,6 +46,9 @@ export async function sendInterest(eventId: string, attendeeId: string): Promise
     return ((await res.json()) as { status: InterestStatus }).status;
   }
   await delay(500);
+  if ((db.profiles.get(fromProfileId)?.photos?.length ?? 0) === 0) {
+    throw new Error('Add a photo first, so the other family can recognise you at the wedding.');
+  }
   // Mock: one profile has already expressed interest in you.
   return attendeeId === 'a2' || attendeeId === 'b2' ? 'mutual' : 'sent';
 }

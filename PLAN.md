@@ -42,7 +42,8 @@ be run by:
 - **both**, once linked with an invite code (either side can send the code).
 
 A guardian can run more than one profile (for example, two children). The app keeps an **"acting for"** profile,
-with a switcher in the header.
+with a switcher in the header that appears only once there are two profiles. A parent adds the next child from
+Settings → Account ("Add another son or daughter").
 
 **The decision rule (`can_decide_for`):** if the candidate is on the app, the **candidate** sends interests and
 accepts or declines. If the candidate isn't on the app, the **linked guardians** decide.
@@ -73,7 +74,7 @@ accept or decline interests, whether or not the candidate is on the app (founder
 | Data | Visible to |
 |---|---|
 | Biodata, horoscope summary, photo thumbnails (tiny, blurred) | any signed-in user, once the profile is published and neither side has blocked the other |
-| **Full photos** | everyone if blur is off; otherwise **only after an interest is accepted** |
+| **Full photos** | everyone if the family chose "Everyone" (`photoVisibility`, stored as `blur_photos = false`); otherwise **only after an interest is accepted** (the default) |
 | **Contact details** (including a family contact person) | only after an interest is accepted |
 | **Income** (monthly salary for jobs, yearly income for business/self-employed, as a band; optional) | only the two families of an accepted interest (either direction), never the feed or event lists. Phase 5: a separate `profile_private` table behind RLS |
 | Events a profile is attending | only people on profiles attending **the same event** |
@@ -789,18 +790,63 @@ Founder's request, ahead of Phase 2's invite codes:
 - "Acting for" switcher for a guardian running two profiles.
 - **Done when:** Meena invites Lakshmi and Lakshmi joins with the code; Ramesh publishes Divya's profile without
   Divya ever joining; Karthik skips family entirely and publishes without a photo; every preview shows
-  blurred vs clear photos (or a placeholder when there's none) correctly.
+  hidden vs clear photos (or a placeholder when there's none) correctly.
+
+**Progress (2026-12-07, mock, not yet committed):**
+- ✅ **Invites tab** (Received / Sent, with Accept / Not now) replaces the Common room tab. Sent shows "Not now"
+  when the other family declines (founder, 2026-12-07).
+- ✅ **Photos** (`app/photos.tsx`, `services/photos.ts`): camera or gallery, 4:5 crop, up to 6, reorder, main photo,
+  delete with a confirm; ~1280 px + 320 px thumbnail; mock upload. **Who can see photos:** "After an invite is
+  accepted" (default) or "Everyone". Before acceptance other families see the **initial and "Photo after
+  acceptance", not a blurred photo** (founder, 2026-12-07). Phase 5 still keeps full photos behind RLS/storage
+  rules; the tiny thumbnail is no longer needed as a blurred copy.
+- ✅ **Complete your profile** meter on the Profile tab (`services/completeness.ts`): essentials 40 (by how many are
+  filled), photos 15, about 15, family details 10, career extras 10, partner preferences 10; shows the next one or
+  two to add, hidden at 100%. Optional sections in `app/edit/[section].tsx`: **About** (300 characters), **Family
+  details** (parents' occupation, nuclear/joint, traditional/moderate/liberal, native place), **Partner
+  preferences** (age range, height range, minimum education, marital status, locations, diet, each with a
+  **must-have** switch). Must-haves apply both ways in Matches (`meetsMustHaves` in `services/discovery.ts`); a
+  value that isn't known never rules someone out. Career extras = company, work city and education level in Edit
+  details (company type is the existing "Works in": government / private / business / self-employed).
+- ✅ **Preview as others see you** (`profile/[id]?preview=1`): photos per the setting, no income or contacts, no
+  porutham or invite buttons, with a banner.
+- ⏸ **Invite with a code: later** (founder, 2026-12-07: "keep it for later or future"). Built and kept behind
+  `FEATURES.familyInviteCode = false` in `constants/features.ts`: 6 characters without look-alikes, works once,
+  7 days, Share (English + Tamil) and Copy, redeemed in `join.tsx`. While it's off, Invite family offers only
+  Mobile / Email and the sign-up chat has no "Got an invite code from family?" bar. Switch the flag on to bring it back.
+- ✅ **Acting for** switcher on every tab header, shown only to someone running two or more profiles (seed: Ramesh
+  runs Divya and her brother Arvind). Profiles run by the same family never see each other in Matches.
+- ✅ **Add another son or daughter** (founder, 2026-12-07): one quiet row in Settings → Account, only for a parent
+  (a family_guardian linked as father or mother, `canAddChildProfile`). The short sign-up chat (son or daughter,
+  name), then birth details, then the app switches to the new profile and "Acting for ▾" appears. No banner or
+  promotion anywhere else. Phase 5: an RPC that checks the same rule.
+
+- ✅ **Suggest to {name}** (founder, 2026-12-07): when the bride/groom is on the app, parents (and well-wishers) see
+  "Suggest to Meena" in place of "Kadhaipoma?" with the line "Only Meena sends invites"; it adds the match to
+  Favourites with "Suggested by Amma/Appa" (`suggestTarget`, `suggestMatch`). When the bride/groom has no account,
+  the parents keep the full "Kadhaipoma?" button and Accept / Not now.
+- ✅ **The bride/groom joins later** (founder, 2026-12-07): Invite family has "{name} (the bride/groom)" while the
+  profile has no account of its own; signing in with that number/email opens "Open my profile" (`claimOwnProfile`),
+  which makes them the profile's candidate. They then send and answer invites; the parents switch to "Suggest";
+  invites the parents sent stay valid, waiting ones are theirs to answer, and conversations so far stay visible to
+  both. "Profile run by the family" shows only while the bride/groom has no account. Phase 5: `claim_profile` RPC.
+
+- ✅ **Contact details** (founder, 2026-12-07): optional section `edit/contact` (name to ask for, who they are, mobile
+  and/or email), 5 points on the meter. Kept apart from profiles (`services/contacts.ts`) and shown on the other
+  family's profile only after an invite between the two is accepted, either direction (`canSeeContact`). Never in
+  MatchProfile, the feed, events or the preview. Phase 5: `profile_contacts` table with RLS joined to accepted
+  interests. Meter weights now: essentials 40, photos 15, about 15, family 10, career 5, partner 10, contact 5.
 
 **🔔 Before closing Phase 2, review these with the founder** (from the pre-Phase 2 review, 2026-12-06; Claude
 raises this list when Phase 2's walkthrough is done, before starting Phase 3):
 - [x] **Verified badge.** Decided 2026-12-07: the tick is in the app (mock) and Aadhaar verification of the bride/groom
   comes once the app is final. See "Verified tick" under Phase 3 and "Identity verification" under Phase 5.
-- [ ] **Report and block on every profile and chat, plus safety tips.** Planned in Phase 3: confirm it stays there.
-- [ ] **Photo privacy choices.** Let each family choose who sees their photos: everyone, only on request, or only
-  after an interest is accepted (today: always blurred until accepted).
-- [ ] **Privacy basics before real families join.** Consent screen, privacy policy, "Delete my account" and a
-  grievance contact. India's DPDP Rules 2025 require most of this by about mid-2027, and the app stores already
-  require in-app account deletion. §6 has deletion after Phase 5; consider moving it into Phase 5.
+- [x] **Report and block on every profile and chat, plus safety tips.** Decided 2026-12-07: stays in Phase 3.
+- [x] **Photo privacy choices.** Decided 2026-12-07: "After an invite is accepted" (default) or "Everyone"; before
+  acceptance others see the initial, not a blurred photo.
+- [x] **Privacy basics before real families join.** Decided 2026-12-07: the consent screen, privacy policy text and a
+  grievance contact move into **Phase 5**, before any real family joins (India's DPDP Rules 2025; the app stores also
+  require in-app deletion). "Delete account" is already in Settings (mock); Phase 5 makes it real.
 
 ### Phase 3: The matrimony base: discover, recommend, interests, chats (mock)
 - Discover feed with filters (age, height, marital status, city, religion, community, mother tongue, languages
@@ -931,6 +977,8 @@ real and in person.
   the bride or groom?" starter. A non-wedding or online-only invite is refused with a friendly message.
 
 ### Phase 5: Wire up Supabase
+- **Privacy basics, before any real family joins** (moved here 2026-12-07): consent screen at sign-up, privacy
+  policy text, a grievance contact, and a real "Delete my account" (DPDP Rules 2025, app store rules).
 - `npx supabase@latest init`, migrations (schema, RLS, storage policies, RPCs, triggers for chat threads),
   `seed.sql` with the same personas, a demo wedding and the interest catalogue, then `gen types` into
   `types/database.ts`.
@@ -1024,9 +1072,13 @@ real and in person.
 **Confirmed (2026-12-04, from the founder's first tests):**
 - ✅ **Matches first:** after onboarding people land on a standard matches feed with filters up front (age,
   community, location, star/rasi, horoscope match). The wedding twist comes second, as **Kalyana Virunthu**.
-- ✅ **Tabs:** Matches · Shortlist · Weddings · Common room · Profile. Scanning lives inside Weddings.
-- ✅ **Common room** = the closed, temporary group chat between the two families after an interest is accepted;
-  separate from the bride–groom one-to-one chat. Placeholder now, built in Phase 3.
+- ✅ **Tabs (founder, 2026-12-07):** Matches · Favourites · Weddings · Invites · Profile. Scanning lives inside
+  Weddings. The **Common room tab is replaced** by the per-profile conversation: once an invite is accepted, the
+  families talk inside each other's profile (`app/conversation/[id].tsx`), one family at a time.
+- ✅ **Invites tab:** everything received and sent, under a Received / Sent switch (count of unanswered received
+  invites on the tab and the switch). Each row: the family, reason and words, date, and a quiet status — Waiting ·
+  Accepted (opens the profile with the conversation) · Not now. Order: waiting, accepted, not now. Accept / Not now
+  stay on waiting received invites. The bell still never announces a decline.
 - ✅ **Shortlist** is one tap and shared by everyone on the profile.
 - ✅ **Sending an interest is never one tap:** pick why you're interested (shown to the other family), and confirm
   under a warning of the **limit of 20 interests per profile per week**. Enforced in the service, and later the RPC.

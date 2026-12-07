@@ -126,9 +126,71 @@ export interface Profile {
   pausedBy?: 'family' | 'no_answer';
   /** Answer to "Was it through Kadhaipoma?" after marking married. Missing = not answered. */
   marriedThroughUs?: boolean;
+  // optional sections (Phase 2: "Complete your profile", services/completeness.ts)
+  /** A few lines in their own words (up to 300 characters). Other families see it. */
+  about?: string;
+  /** Parents' work, family type and values, native place. Other families see it. */
+  familyDetails?: FamilyDetails;
+  /** Whether contact details are saved (the details themselves live apart, in services/contacts.ts). */
+  hasContact?: boolean;
+  /** Fuller partner preferences. Must-haves apply both ways in Matches (services/discovery.ts). */
+  partnerPrefs?: PartnerPrefs;
+  // photos (Phase 2, founder 2026-12-07; services/photos.ts)
+  /** Up to 6 photos; the first is the main photo. Optional: a profile can have none. */
+  photos?: ProfilePhoto[];
+  /** Who sees the photos. Missing = 'accepted' (only families whose invite with this profile was accepted). */
+  photoVisibility?: PhotoVisibility;
   // privacy
+  /** Older flag from before photo visibility; kept for the seed data. `photoVisibility` decides now. */
   blurPhotos: boolean;
   createdAt: string;
+}
+
+export type FamilyType = 'nuclear' | 'joint';
+export type FamilyValues = 'traditional' | 'moderate' | 'liberal';
+
+/** The optional "Family details" section. Siblings live on the profile itself. */
+export interface FamilyDetails {
+  fatherOccupation?: string;
+  motherOccupation?: string;
+  familyType?: FamilyType;
+  familyValues?: FamilyValues;
+  /** Their native place (sondha ooru), e.g. "Kumbakonam". */
+  nativePlace?: string;
+}
+
+/** One preference that can be marked a must-have. */
+export type PrefKey = 'age' | 'height' | 'education' | 'maritalStatus' | 'location' | 'diet';
+
+/**
+ * Fuller partner preferences. Each one is a nice-to-have unless it's in `mustHave`; must-haves narrow Matches both
+ * ways (neither side sees nor is shown to someone outside the other's must-haves). Missing = any.
+ */
+export interface PartnerPrefs {
+  ageMin?: number;
+  ageMax?: number;
+  heightMinCm?: number;
+  heightMaxCm?: number;
+  /** The lowest level from EDUCATION_LEVELS they're looking for. */
+  educationMin?: string;
+  maritalStatus?: MaritalStatus[];
+  /** Cities they'd like the partner to live in. */
+  locations?: string[];
+  diet?: Diet[];
+  mustHave: PrefKey[];
+}
+
+/** Who can see a profile's photos: everyone who sees the profile, or only after an invite is accepted (default). */
+export type PhotoVisibility = 'everyone' | 'accepted';
+
+/** One photo: resized full image (about 1280 px wide) and a small thumbnail for lists. */
+export interface ProfilePhoto {
+  id: string;
+  uri: string;
+  thumbUri: string;
+  width: number;
+  height: number;
+  addedAt: string;
 }
 
 /** How many brothers and sisters, elder and younger than the bride/groom. */
@@ -164,16 +226,22 @@ export type InviteRelation =
 
 /** An invitation sent by phone or email for someone to join a profile as family or a well-wisher. */
 /** Who the person being invited is, picked by whoever sends the invite (kept short on purpose). */
-export type InviteFor = 'father' | 'mother' | 'sibling' | 'relative' | 'friend';
+/** 'candidate': the bride/groom themself, joining a profile their family started (takes over invites). */
+export type InviteFor = 'candidate' | 'father' | 'mother' | 'sibling' | 'relative' | 'friend';
 
 export interface FamilyInvite {
   id: string;
   profileId: string;
   invitedBy: string;
   invitedAs: InviteFor;
-  method: SignInMethod;
-  /** Normalised phone ("+91…") or email: they join by signing in with it. */
+  /** phone/email: they join by signing in with it. code: they type the 6-character code when they join. */
+  method: SignInMethod | 'code';
+  /** Normalised phone ("+91…") or email; empty for a code invite. */
   identifier: string;
+  /** For a code invite: 6 characters, no look-alike letters (e.g. "K7MP4Q"). */
+  code?: string;
+  /** For a code invite: it stops working after this (7 days after it was made). */
+  expiresAt?: string;
   status: 'pending' | 'joined' | 'cancelled';
   createdAt: string;
 }
@@ -392,9 +460,15 @@ export interface MatchProfile {
   /** The bride/groom's identity is verified: a small tick after the name (components/VerifiedBadge.tsx). */
   verified: boolean;
   hasPhoto: boolean;
+  /**
+   * The photos this viewer may see (main first), as full and thumbnail uris. Empty when there are none, or when
+   * they're only shown after an accepted invite and this viewer has none yet ("Photo after acceptance").
+   */
+  photos: { uri: string; thumbUri: string }[];
   /** Who runs the profile: the bride/groom themself, or their family. */
   managedBy: 'self' | 'family';
   about?: string;
+  familyDetails?: FamilyDetails;
   /** What their family and well-wishers say about them. */
   familyWords: FamilyWord[];
   /** Short "why this match" chips, e.g. "Both speak Tamil & English". */
@@ -506,4 +580,21 @@ export interface InterestQuota {
 }
 
 /** Whether the signed-in user may send interests for a profile, and if not, why. */
-export type DecideRight = { allowed: true } | { allowed: false; reason: string };
+/** `reason` is an English key for t(); `params` fill its {placeholders} (e.g. the bride/groom's name). */
+export type DecideRight = { allowed: true } | { allowed: false; reason: string; params?: Record<string, string> };
+
+/**
+ * Who another family should call or write to, shown to them only after an invite between the two is accepted
+ * (founder, 2026-12-07). Never part of Profile, MatchProfile, the feed, events or the preview.
+ */
+export interface ContactDetails {
+  /** The person to ask for, e.g. "Lakshmi Sundaram". */
+  personName: string;
+  /** Who they are to the bride/groom: 'self', 'father', 'mother', 'sibling', 'relative'. */
+  relation: ContactRelation;
+  /** 10-digit Indian mobile number, without +91. */
+  phone?: string;
+  email?: string;
+}
+
+export type ContactRelation = 'self' | 'father' | 'mother' | 'sibling' | 'relative';

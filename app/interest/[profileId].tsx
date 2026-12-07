@@ -60,7 +60,7 @@ export default function SendInterestScreen() {
   const shownMissing = missing && missing === stillMissing ? missing : null;
 
   if (list.decide && !list.decide.allowed) {
-    return <Text style={[styles.body, { padding: space(5) }]}>{t(list.decide.reason)}</Text>;
+    return <Text style={[styles.body, { padding: space(5) }]}>{t(list.decide.reason, list.decide.params)}</Text>;
   }
   if (viewer && !hasFullDetails(viewer)) {
     return (

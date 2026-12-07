@@ -25,9 +25,15 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   Every user flow must respect them.
 - **Linking is optional.** A guardian can run a profile without the candidate ever joining, and a candidate can use
   the app without any family. Never make a flow depend on both being present.
+- **More than one child:** a parent adds another son or daughter from one quiet row in Settings → Account
+  (`canAddChildProfile`); the "Acting for ▾" switcher shows only once there are two profiles. Don't promote it elsewhere.
+- **Feature flags** live in `constants/features.ts`. Invite-by-code is built but off (`familyInviteCode`) until the
+  founder asks for it.
 - **Who decides** (`can_decide_for`): if the candidate is on the app, only the candidate sends interests and
   accepts/declines — guardians browse, shortlist and recommend with a private note. If the candidate isn't on
   the app, the linked guardians decide.
+  Where a parent can't send, cards and profiles show **"Suggest to {name}"** (adds to Favourites with "Suggested by
+  Amma/Appa") and the line "Only {name} sends invites" (`suggestTarget` in `services/permissions.ts`).
 - Chats per accepted match: a **family group chat** (both sides' candidates + linked guardians) and a private
   **one-to-one chat** between bride and groom when both are on the app.
 - The invitation-scan → event feature is the product's differentiator. Treat it as core, not an add-on. Guardians
@@ -48,6 +54,8 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 - **Religion & caste preference:** each profile says whether matches must share its religion (`same`/`any`) and,
   when a caste is given, caste (`same`, `any` = caste no bar, or `chosen` castes). The feed applies it **both ways**
   (`accepts()` in `services/discovery.ts`; the feed RPC/RLS must do the same in Supabase). Sub-caste is optional.
+  Partner preferences marked **must-have** (age, height, education, marital status, location, diet) also apply
+  both ways (`meetsMustHaves()`); nice-to-haves never hide anyone. Profiles run by the same family never see each other.
 - Never remove a core piece (family roles, events) because of a passing remark — ask the user first.
 - Access rules live in one place on the client (`services/permissions.ts`) and are **enforced by Supabase Row
   Level Security** on the server. The UI hiding a button is never the security boundary.
@@ -55,15 +63,16 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   flow (Aadhaar via a KYC provider, PLAN.md Phase 5), never from the app. Show it with `components/VerifiedBadge.tsx`
   right after the name, and show nothing when a profile isn't verified.
 - Privacy defaults are on:
-  - photos stay blurred and contact details stay hidden until an interest is accepted;
+  - photos stay hidden (initial + "Photo after acceptance") and contact details (`services/contacts.ts`) stay hidden until an interest is
+    accepted; a family may choose "Everyone" for photos on the Photos screen (`photoVisibility`, = `blur_photos = false`);
   - at an event, a user is visible only to other attendees of that same event, and only after turning
     visibility on for that event (default off);
   - invitation images are never shown to other users.
 - **Profile fields:** only ask what a family would openly discuss. Don't add questions people would answer
   falsely in front of their parents (e.g. smoking, drinking). Keep onboarding to the essentials in PLAN.md §1b.
 - **Home is the matches feed**, like a standard matrimony app, with filters up front; the wedding feature shows
-  as the **Kalyana Virunthu** section (founder's name; keep it). Tabs: Matches · Shortlist · Weddings · Common
-  room · Profile.
+  as the **Kalyana Virunthu** section (founder's name; keep it). Tabs: Matches · Favourites · Weddings · Invites
+  (received and sent) · Profile.
 - **Words in the UI:** an interest is an **invite**; the button is **"Kadhaipoma?"** (Tamil "கதைப்போமா?") with the
   line "Invite their family to talk"; answers are **Accept** / **Not now**. Code and data keep `interest` names.
 - **Conversations live inside the other family's profile** once an invite is accepted (`app/conversation/[id].tsx`,

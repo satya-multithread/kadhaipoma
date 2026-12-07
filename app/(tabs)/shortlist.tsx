@@ -57,7 +57,7 @@ export default function FavouritesScreen() {
     >
       {decide && !decide.allowed && (
         <Card style={{ backgroundColor: colors.accentSoft, borderColor: colors.accentSoft }}>
-          <Text style={[styles.body, { color: colors.accentInk }]}>{t(decide.reason)}</Text>
+          <Text style={[styles.body, { color: colors.accentInk }]}>{t(decide.reason, decide.params)}</Text>
         </Card>
       )}
 

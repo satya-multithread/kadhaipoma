@@ -1,6 +1,7 @@
 import type {
   ChartPlacement,
   SavedReport,
+  ContactDetails,
   Account,
   BirthDetails,
   FamilyInvite,
@@ -20,7 +21,8 @@ import type {
  * Seed personas (used in every phase's walkthrough, see PLAN.md §5):
  *   - Meena: bride who runs her own profile, with her mother Lakshmi linked as guardian
  *   - Karthik: groom on the app himself, no family linked
- *   - Ramesh: runs his daughter Divya's profile alone; Divya isn't on the app
+ *   - Ramesh: runs his daughter Divya's and his son Arvind's profiles alone; neither is on the app
+ *     (shows the "Acting for" switcher)
  * Sign in as any of them with their email below and code 123456.
  */
 
@@ -81,6 +83,10 @@ export interface MockDb {
   profileInterests: Map<string, number[]>; // profile id → tag ids
   /** Shared shortlist per profile (everyone on the profile sees the same list): profile id → match ids. */
   shortlists: Map<string, string[]>;
+  /** Matches a parent or well-wisher suggested: profile id → (match id → the account that suggested it). */
+  suggestions: Map<string, Map<string, string>>;
+  /** Contact details per profile, kept apart from profiles so no profile query can carry them. */
+  contacts: Map<string, ContactDetails>;
   sentInterests: SentInterest[];
   familyInvites: FamilyInvite[];
   /** Paid PDF reports, kept with the profile that bought them. */
@@ -147,6 +153,8 @@ function seed(): MockDb {
     interestTags: CATALOGUE.map((t, i) => ({ id: i + 1, approved: true, ...t })),
     profileInterests: new Map(),
     shortlists: new Map(),
+    suggestions: new Map(),
+    contacts: new Map(),
     sentInterests: [],
     familyInvites: [],
     savedReports: [],
@@ -197,6 +205,17 @@ function seed(): MockDb {
     checkAnswer: 'still_looking',
   });
 
+  // Ramesh's son: a second profile he runs, so the "Acting for" switcher has two to switch between.
+  db.profiles.set('p-arvind', {
+    ...base, id: 'p-arvind', candidateUserId: null, createdBy: 'u-ramesh',
+    fullName: 'Arvind Ramesh', gender: 'male', maritalStatus: 'never_married', dateOfBirth: '1994-06-10',
+    heightCm: 176, city: 'Chennai', religion: 'Hindu', community: 'Gounder', motherTongue: 'Tamil',
+    languagesKnown: ['Tamil', 'English'], diet: 'non_vegetarian', educationLevel: 'Master’s degree', education: 'M.Tech',
+    profession: 'Civil engineer', employmentType: 'government', employer: 'Chennai Metro Rail', workCity: 'Chennai',
+    siblings: { elderBrothers: 0, youngerBrothers: 0, elderSisters: 0, youngerSisters: 1 },
+    lastActiveAt: now(),
+  });
+
   db.familyLinks.push(
     {
       id: 'fl-lakshmi', profileId: 'p-meena', guardianUserId: 'u-lakshmi', relationship: 'mother', status: 'active',
@@ -212,6 +231,11 @@ function seed(): MockDb {
         'Divya works long hours as a doctor at the government hospital and never complains. She is kind, ' +
         'practical and loves cooking for the whole family on festival days.',
     },
+    {
+      id: 'fl-ramesh-arvind', profileId: 'p-arvind', guardianUserId: 'u-ramesh', relationship: 'father', status: 'active',
+      relationshipLabel: 'Father',
+      about: 'Arvind builds metro stations for a living and still calls his grandmother every evening. Steady, patient and good with children.',
+    },
   );
 
   // Demo birth details; the horoscopes are what the horoscope engine calculates from them.
@@ -222,6 +246,8 @@ function seed(): MockDb {
       { rasi: 'Kadagam', nakshatra: 'Pushya', pada: 4, lagna: 'Thulam', doshas: [{ name: 'Chevvai (Mangal) dosham', present: true }], source: 'engine' }],
     ['p-divya', { birthDate: '1997-01-15', birthTime: '12:38', birthPlace: 'Coimbatore, Tamil Nadu, India', birthLatitude: 11.0168, birthLongitude: 76.9558, birthTimezone: 'Asia/Kolkata' },
       { rasi: 'Meenam', nakshatra: 'Revati', pada: 3, lagna: 'Mesham', doshas: [{ name: 'Chevvai (Mangal) dosham', present: true }], source: 'engine' }],
+    ['p-arvind', { birthDate: '1994-06-10', birthTime: '06:15', birthPlace: 'Coimbatore, Tamil Nadu, India', birthLatitude: 11.0168, birthLongitude: 76.9558, birthTimezone: 'Asia/Kolkata' },
+      { rasi: 'Simmam', nakshatra: 'Magha', pada: 2, lagna: 'Rishabam', doshas: [{ name: 'Chevvai (Mangal) dosham', present: false }], source: 'mock' }],
   ];
   for (const [id, birth, h] of personas) {
     db.birthDetails.set(id, birth);
@@ -230,6 +256,7 @@ function seed(): MockDb {
 
   db.profileInterests.set('p-meena', tagIds('Ilaiyaraaja', 'A.R. Rahman', 'Melodies', 'Carnatic', 'Family drama', 'Romance', 'Reading', 'Travel'));
   db.profileInterests.set('p-karthik', tagIds('Ilaiyaraaja', 'Anirudh Ravichander', 'Film songs', 'Thriller', 'Comedy', 'Cricket', 'Travel', 'Photography'));
+  db.profileInterests.set('p-arvind', tagIds('Ilaiyaraaja', 'Film songs', 'Action', 'Cricket', 'Travel'));
   db.profileInterests.set('p-divya', tagIds('A.R. Rahman', 'Devotional', 'Family drama', 'Cooking', 'Temple visits'));
 
   seedInvites(db);
@@ -280,6 +307,47 @@ function seedInvites(db: MockDb) {
       text: 'Sunday evening works well for us. Please share a time.',
     },
   );
+
+  // Divya's profile is run by her father Ramesh (Divya has no account yet): one invite waiting for an answer,
+  // one Ramesh sent that is still waiting, and one accepted with a conversation. When Divya joins, all of it is hers.
+  db.sentInterests.push(
+    {
+      id: 'int-rahul-divya', fromProfileId: 'm-rahul', toProfileId: 'p-divya', sentBy: 'demo-rahul-family',
+      status: 'pending', reason: 'Similar family background and values', createdAt: ago(6),
+      note: 'Rahul’s appa here. We are also from Coimbatore and liked how Divya’s family describes her.',
+    },
+    {
+      id: 'int-divya-arun', fromProfileId: 'p-divya', toProfileId: 'm-arun', sentBy: 'u-ramesh',
+      status: 'pending', reason: 'Education and career suit each other', createdAt: ago(20),
+      note: 'Divya is a doctor in Coimbatore. We liked Arun’s profile and would be glad to talk with your family.',
+    },
+    {
+      id: 'int-divya-harish', fromProfileId: 'p-divya', toProfileId: 'm-harish', sentBy: 'u-ramesh',
+      status: 'accepted', reason: 'Similar family background and values', createdAt: ago(80), respondedAt: ago(30),
+      note: 'Vanakkam, Divya’s appa here. Harish’s love for cooking and temple visits sounds just like our home.',
+    },
+  );
+  const divyaHarish = ['m-harish', 'p-divya'].sort().join('|');
+  db.conversationMessages.push(
+    {
+      id: 'msg-dh-1', pairKey: divyaHarish, fromProfileId: 'm-harish', authorUserId: null, authorName: 'Padma',
+      authorLabel: 'Mother', createdAt: ago(29),
+      text: 'Vanakkam! Thank you for writing. We would be happy to talk. When is a good time to call?',
+    },
+    {
+      id: 'msg-dh-2', pairKey: divyaHarish, fromProfileId: 'p-divya', authorUserId: 'u-ramesh', authorName: 'Ramesh',
+      authorLabel: 'Father', createdAt: ago(28),
+      text: 'Vanakkam. Saturday morning suits us. Divya will also join.',
+    },
+  );
+
+  // Contact details of the two other families whose invites are accepted (shown only to Karthik's and Divya's side).
+  db.contacts.set('f-lavanya', { personName: 'Sekar Natarajan', relation: 'father', phone: '9840012345' });
+  // Arun's family has contact details too, but Divya's invite to them is still waiting: they must stay hidden.
+  db.contacts.set('m-arun', { personName: 'Prakash Natesan', relation: 'father', phone: '9790011223' });
+  db.contacts.set('m-harish', {
+    personName: 'Padma Venkat', relation: 'mother', phone: '9884054321', email: 'padma.venkat@example.com',
+  });
 }
 
 export const db: MockDb = seed();
@@ -289,5 +357,5 @@ export const DEMO_ACCOUNTS = [
   { email: 'meena@demo.app', label: 'Meena (bride, own profile)' },
   { email: 'lakshmi@demo.app', label: 'Lakshmi (Meena’s mother)' },
   { email: 'karthik@demo.app', label: 'Karthik (groom, no family linked)' },
-  { email: 'ramesh@demo.app', label: 'Ramesh (runs daughter Divya’s profile)' },
+  { email: 'ramesh@demo.app', label: 'Ramesh (runs Divya’s and Arvind’s profiles)' },
 ];

@@ -1,4 +1,7 @@
 import type {
+  Diet,
+  MaritalStatus,
+  PartnerPrefs,
   PartnerCaste,
   PartnerReligion,
   AgeBand,
@@ -16,6 +19,7 @@ import { keyFromSigns, keyOf, scorePoruthams, formatPorutham } from './horoscope
 import { db } from './mocks/db';
 import { usesAstrology } from './permissions';
 import { MATCH_POOL, type PoolProfile, seededWeddings } from './mocks/matches';
+import { EDUCATION_LEVELS } from './onboardingScript';
 
 /**
  * The matches feed: other families' brides/grooms for the profile the user is acting for.
@@ -81,6 +85,19 @@ export async function getMatch(viewer: Profile, matchId: string): Promise<MatchP
   if (!p) return null;
   const scores = await poruthamScores(viewer, [p]);
   return toMatch(viewer, p, scores.get(p.id) ?? null);
+}
+
+/**
+ * "Preview as others see you": the profile as another family sees it before any invite is accepted. Photos follow
+ * the photo setting, income and contacts are never there, and nothing is shared with the viewer (no porutham,
+ * no "why this match"). null when it can't be shown yet (no date of birth, or no horoscope while astrology is on).
+ */
+export async function previewAsOthers(p: Profile): Promise<MatchProfile | null> {
+  await delay(150);
+  const pool = personaToPool(p);
+  if (!pool) return null;
+  const stranger: Profile = { ...p, id: 'preview-viewer', languagesKnown: [], community: undefined, city: undefined, diet: undefined };
+  return toMatch(stranger, pool, null);
 }
 
 /**
@@ -152,10 +169,21 @@ export function upcomingWeddings(events: WeddingEvent[]): WeddingEvent[] {
 /** Opposite gender, published, never the viewer themself. Seed personas join the static pool. */
 function poolFor(viewer: Profile): PoolProfile[] {
   const personas = [...db.profiles.values()]
-    .filter((p) => p.status === 'active' && p.id !== viewer.id)
+    .filter((p) => p.status === 'active' && p.id !== viewer.id && !sameFamily(viewer.id, p.id))
     .map(personaToPool)
     .filter((p): p is PoolProfile => !!p);
   return [...personas, ...MATCH_POOL].filter((p) => p.gender !== viewer.gender);
+}
+
+/**
+ * Two profiles run by the same family member (a brother and sister both run by their father) never see each
+ * other. (Supabase: the feed RPC excludes profiles that share an active guardian.)
+ */
+function sameFamily(a: string, b: string): boolean {
+  const guardians = (id: string) =>
+    db.familyLinks.filter((l) => l.profileId === id && l.status === 'active' && l.relationship !== 'other').map((l) => l.guardianUserId);
+  const ga = guardians(a);
+  return guardians(b).some((g) => ga.includes(g));
 }
 
 /**
@@ -163,7 +191,62 @@ function poolFor(viewer: Profile): PoolProfile[] {
  * religion or caste neither sees nor is shown to anyone outside it. (Supabase: the same rule in the feed RPC.)
  */
 function candidatesFor(viewer: Profile): PoolProfile[] {
-  return poolFor(viewer).filter((p) => accepts(viewer, p) && accepts(p, viewer));
+  const me = traitsOf(viewer);
+  return poolFor(viewer).filter(
+    (p) => accepts(viewer, p) && accepts(p, viewer) && meetsMustHaves(viewer.partnerPrefs, p) && meetsMustHaves(p.partnerPrefs, me),
+  );
+}
+
+/** What must-haves are checked against. A value that isn't known never rules someone out. */
+interface Traits {
+  age?: number;
+  heightCm?: number;
+  educationLevel?: string;
+  maritalStatus?: MaritalStatus;
+  city?: string;
+  diet?: Diet;
+}
+
+function traitsOf(p: Profile): Traits {
+  return {
+    age: ageFrom(p.dateOfBirth) ?? undefined,
+    heightCm: p.heightCm,
+    educationLevel: p.educationLevel,
+    maritalStatus: p.maritalStatus,
+    city: p.city,
+    diet: p.diet,
+  };
+}
+
+/**
+ * Whether `other` meets every must-have in `prefs`. Nice-to-haves (preferences not marked must-have) never hide
+ * anyone. Applied both ways, like religion and caste. (Supabase: the same rule in the feed RPC.)
+ */
+export function meetsMustHaves(prefs: PartnerPrefs | undefined, other: Traits): boolean {
+  if (!prefs) return true;
+  const must = new Set(prefs.mustHave);
+  if (must.has('age') && other.age != null) {
+    if (prefs.ageMin != null && other.age < prefs.ageMin) return false;
+    if (prefs.ageMax != null && other.age > prefs.ageMax) return false;
+  }
+  if (must.has('height') && other.heightCm != null) {
+    if (prefs.heightMinCm != null && other.heightCm < prefs.heightMinCm) return false;
+    if (prefs.heightMaxCm != null && other.heightCm > prefs.heightMaxCm) return false;
+  }
+  if (must.has('education') && prefs.educationMin && other.educationLevel) {
+    const rank = (l: string) => EDUCATION_LEVELS.indexOf(l);
+    if (rank(other.educationLevel) >= 0 && rank(other.educationLevel) < rank(prefs.educationMin)) return false;
+  }
+  if (must.has('maritalStatus') && prefs.maritalStatus?.length && other.maritalStatus) {
+    if (!prefs.maritalStatus.includes(other.maritalStatus)) return false;
+  }
+  if (must.has('location') && prefs.locations?.length && other.city) {
+    if (!prefs.locations.some((c) => same(c, other.city))) return false;
+  }
+  if (must.has('diet') && prefs.diet?.length && other.diet) {
+    if (!prefs.diet.includes(other.diet)) return false;
+  }
+  return true;
 }
 
 interface Background {
@@ -209,14 +292,20 @@ function personaToPool(p: Profile): PoolProfile | null {
     maritalStatus: p.maritalStatus ?? 'never_married',
     diet: p.diet ?? 'vegetarian',
     education: p.education ?? '',
+    educationLevel: p.educationLevel,
     profession: p.profession ?? '',
     rasi: h?.rasi ?? '',
     nakshatra: h?.nakshatra ?? '',
-    hasPhoto: false,
+    hasPhoto: (p.photos?.length ?? 0) > 0,
+    photos: p.photos,
+    photoVisibility: p.photoVisibility,
     managedBy: p.candidateUserId ? 'self' : 'family',
     usesAstrology: astro,
     siblings: p.siblings,
     verifiedAt: p.verifiedAt,
+    about: p.about,
+    familyDetails: p.familyDetails,
+    partnerPrefs: p.partnerPrefs,
   };
 }
 
@@ -257,10 +346,15 @@ function toMatch(viewer: Profile, p: PoolProfile, porutham: number | null): Matc
   // A profile with horoscope matching off doesn't share its rasi, star or chart with anyone.
   const shares = usesAstrology(p);
   // Only the yes/no leaves the server, never when or how they were verified.
-  const { verifiedAt, ...rest } = p;
+  // Partner preferences and the education level stay on the server: they only decide who's in the feed.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { verifiedAt, photos, photoVisibility, partnerPrefs, educationLevel, ...rest } = p;
+  // Photos: everyone, or only once an invite between the two families is accepted (the default).
+  const seePhotos = photoVisibility === 'everyone' || acceptedBetween(viewer.id, p.id);
   return {
     ...rest,
     verified: !!verifiedAt,
+    photos: seePhotos ? (photos ?? []).map(({ uri, thumbUri }) => ({ uri, thumbUri })) : [],
     rasi: shares ? p.rasi : '',
     nakshatra: shares ? p.nakshatra : '',
     sharesHoroscope: shares,
@@ -268,6 +362,13 @@ function toMatch(viewer: Profile, p: PoolProfile, porutham: number | null): Matc
     reasons,
     familyWords: familyWordsFor(p.id),
   };
+}
+
+/** Whether an invite between these two profiles (either way) was accepted. (Supabase: the same check in RLS.) */
+function acceptedBetween(a: string, b: string): boolean {
+  return db.sentInterests.some(
+    (i) => i.status === 'accepted' && ((i.fromProfileId === a && i.toProfileId === b) || (i.fromProfileId === b && i.toProfileId === a)),
+  );
 }
 
 /** Words from the family and well-wishers linked to a seed persona's profile. */

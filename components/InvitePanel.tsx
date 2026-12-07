@@ -1,15 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, space } from '@/constants/theme';
+import { getSharedContact } from '@/services/contacts';
 import { canTalk, listMessages } from '@/services/conversations';
 import { timeAgo } from '@/services/notifications';
 import { useFinishFirst } from '@/state/finishFirst';
 import { useT } from '@/state/language';
 import { useSession } from '@/state/session';
 import { useShortlist } from '@/state/shortlist';
-import type { ConversationMessage, MatchProfile } from '@/types/domain';
+import type { ContactDetails, ContactRelation, ConversationMessage, MatchProfile } from '@/types/domain';
 import { Button, Card, styles } from './ui';
 
 /**
@@ -26,7 +27,14 @@ export function InvitePanel({ m }: { m: MatchProfile }) {
   const state = list.inviteState(m.id);
   const first = m.name.split(' ')[0];
 
-  if (state === 'accepted') return <ConversationPreview m={m} />;
+  if (state === 'accepted') {
+    return (
+      <View style={{ gap: space(4) }}>
+        <SharedContact m={m} />
+        <ConversationPreview m={m} />
+      </View>
+    );
+  }
   if (state === 'received') return <ReceivedInvite m={m} />;
   if (state === 'sent') {
     return (
@@ -37,11 +45,39 @@ export function InvitePanel({ m }: { m: MatchProfile }) {
     );
   }
   if (!list.decide) return null;
-  if (!list.decide.allowed) return <Text style={[styles.muted, { textAlign: 'center' }]}>{t(list.decide.reason)}</Text>;
+  if (!list.decide.allowed) {
+    const to = list.suggestTo;
+    if (!to)
+      return <Text style={[styles.muted, { textAlign: 'center' }]}>{t(list.decide.reason, list.decide.params)}</Text>;
+    const suggested = !!list.suggestedBy[m.id];
+    return (
+      <View style={{ gap: space(2) }}>
+        {suggested ? (
+          <Card style={{ backgroundColor: colors.successSoft, borderColor: colors.successSoft }}>
+            <Text style={[styles.body, { color: colors.success, fontWeight: '700', textAlign: 'center' }]}>
+              ✓ {to.who === 'candidate' ? t('Suggested to {name}', { name: to.name }) : t('Suggested to the family')}
+            </Text>
+          </Card>
+        ) : (
+          <Button
+            title={to.who === 'candidate' ? t('Suggest to {name}', { name: to.name }) : t('Suggest to the family')}
+            icon="sparkles-outline"
+            variant="secondary"
+            onPress={() => list.suggest(m.id)}
+          />
+        )}
+        <Text style={[styles.caption, { textAlign: 'center', color: colors.muted }]}>
+          {to.who === 'candidate' ? t('Only {name} sends invites', { name: to.name }) : t('The family sends invites')}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={{ gap: space(2) }}>
       <Button title={t('Kadhaipoma?')} icon="chatbubbles" onPress={() => finishFirst.go(`/interest/${m.id}`)} />
-      <Text style={[styles.caption, { textAlign: 'center', color: colors.muted }]}>{t('Invite their family to talk')}</Text>
+      <Text style={[styles.caption, { textAlign: 'center', color: colors.muted }]}>
+        {t('Invite their family to talk')}
+      </Text>
     </View>
   );
 }
@@ -90,8 +126,75 @@ function ReceivedInvite({ m }: { m: MatchProfile }) {
           />
         </View>
       ) : list.decide ? (
-        <Text style={styles.muted}>{t(list.decide.reason)}</Text>
+        <Text style={styles.muted}>{t(list.decide.reason, list.decide.params)}</Text>
       ) : null}
+    </Card>
+  );
+}
+
+const RELATION_LABEL: Record<ContactRelation, string> = {
+  self: 'The bride/groom',
+  father: 'Father',
+  mother: 'Mother',
+  sibling: 'Brother / Sister',
+  relative: 'Relative',
+};
+
+/**
+ * The other family's contact details, once the invite is accepted (both directions). The service returns nothing
+ * before that, so this card can't show them early even by mistake.
+ */
+function SharedContact({ m }: { m: MatchProfile }) {
+  const t = useT();
+  const { session, activeProfile } = useSession();
+  const [contact, setContact] = useState<ContactDetails | null>(null);
+  const userId = session?.userId;
+  const viewerId = activeProfile?.id;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId || !viewerId) return;
+      let live = true;
+      getSharedContact(userId, viewerId, m.id).then((c) => live && setContact(c));
+      return () => {
+        live = false;
+      };
+    }, [userId, viewerId, m.id]),
+  );
+
+  if (!contact) return null;
+  const phoneText = contact.phone ? `+91 ${contact.phone.slice(0, 5)} ${contact.phone.slice(5)}` : null;
+  return (
+    <Card style={{ gap: space(2) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+        <Ionicons name="call-outline" size={18} color={colors.primary} />
+        <Text style={styles.h2}>{t('Contact')}</Text>
+      </View>
+      <Text style={[styles.body, { fontWeight: '700' }]}>
+        {contact.personName} · {t(RELATION_LABEL[contact.relation])}
+      </Text>
+      {phoneText && (
+        <Pressable
+          onPress={() => Linking.openURL(`tel:+91${contact.phone}`)}
+          accessibilityRole="link"
+          accessibilityLabel={t('Call {name}', { name: contact.personName })}
+          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space(2) }}
+        >
+          <Ionicons name="call" size={16} color={colors.primary} />
+          <Text style={[styles.body, { color: colors.primary, fontWeight: '600' }]}>{phoneText}</Text>
+        </Pressable>
+      )}
+      {contact.email && (
+        <Pressable
+          onPress={() => Linking.openURL(`mailto:${contact.email}`)}
+          accessibilityRole="link"
+          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space(2) }}
+        >
+          <Ionicons name="mail" size={16} color={colors.primary} />
+          <Text style={[styles.body, { color: colors.primary, fontWeight: '600' }]}>{contact.email}</Text>
+        </Pressable>
+      )}
+      <Text style={[styles.caption, { color: colors.muted }]}>{t('Shared because both families said yes.')}</Text>
     </Card>
   );
 }

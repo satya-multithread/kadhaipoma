@@ -81,7 +81,6 @@ function Gate() {
         <Stack.Screen name="finish-profile" options={{ title: t('Finish the profile') }} />
         <Stack.Screen name="finish-interests" options={{ title: t('Interests') }} />
         <Stack.Screen name="notifications" options={{ title: t('Notifications') }} />
-        <Stack.Screen name="invites" options={{ title: t('Invites') }} />
         <Stack.Screen name="conversation/[id]" options={{ title: t('Conversation') }} />
         <Stack.Screen name="settings/index" options={{ title: t('Settings') }} />
         <Stack.Screen name="settings/purchases" options={{ title: t('My purchases') }} />
@@ -90,6 +89,10 @@ function Gate() {
         <Stack.Screen name="settings/legal" options={{ title: '' }} />
         <Stack.Screen name="birth-details" options={{ title: t('Birth details') }} />
         <Stack.Screen name="married" options={{ headerShown: false }} />
+        <Stack.Screen name="photos" options={{ title: t('Photos') }} />
+        <Stack.Screen name="edit/[section]" options={{ title: '' }} />
+        <Stack.Screen name="add-child/index" options={{ title: t('Add a son or daughter') }} />
+        <Stack.Screen name="add-child/birth" options={{ title: t('Birth details') }} />
       </Stack.Protected>
     </Stack>
   );

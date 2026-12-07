@@ -1,8 +1,17 @@
-import type { Account, BirthDetails, FamilyLink, Horoscope, OnboardingStep, Profile } from '@/types/domain';
-import { type OnboardingStart, type ProfileDetails, type ProfileEdit, profileDetailsSchema, profileEditSchema } from '@/types/schemas';
+import type { Account, BirthDetails, FamilyDetails, FamilyLink, Horoscope, OnboardingStep, PartnerPrefs, Profile } from '@/types/domain';
+import {
+  type OnboardingStart,
+  type ProfileDetails,
+  type ProfileEdit,
+  aboutSchema,
+  familyDetailsSchema,
+  partnerPrefsSchema,
+  profileDetailsSchema,
+  profileEditSchema,
+} from '@/types/schemas';
 import { delay } from './config';
 import { db, newId } from './mocks/db';
-import { canChangeSettings, canDeleteAccount, canEditProfile } from './permissions';
+import { canAddChildProfile, canChangeSettings, canDeleteAccount, canEditProfile } from './permissions';
 
 // ───────────── Accounts ─────────────
 
@@ -100,6 +109,46 @@ export async function createAccountAndProfile(userId: string, a: OnboardingStart
   return profile;
 }
 
+/** The signed-in person's own active family links (which profiles they run, and as whom). */
+export async function myFamilyLinks(userId: string): Promise<FamilyLink[]> {
+  await delay(100);
+  return db.familyLinks.filter((l) => l.guardianUserId === userId && l.status === 'active');
+}
+
+/**
+ * A parent adds another son or daughter on the same account (Settings → Account). Makes a draft profile linked
+ * to them; their account's onboarding is already done, so the app stays open. Phase 5: an RPC that checks the
+ * same rule (canAddChildProfile) before inserting the profile and the family link.
+ */
+export async function addChildProfile(userId: string, a: OnboardingStart): Promise<Profile> {
+  await delay(400);
+  const account = db.accounts.get(userId);
+  const links = db.familyLinks.filter((l) => l.guardianUserId === userId);
+  if (!canAddChildProfile(account, links)) throw new Error('Only a parent can add another son or daughter.');
+  if (a.profileFor !== 'son' && a.profileFor !== 'daughter') throw new Error('Please choose son or daughter.');
+  const profile: Profile = {
+    id: newId('p'),
+    candidateUserId: null,
+    createdBy: userId,
+    status: 'draft',
+    fullName: a.fullName,
+    gender: a.gender,
+    dateOfBirth: null,
+    languagesKnown: [],
+    blurPhotos: true,
+    createdAt: new Date().toISOString(),
+  };
+  db.profiles.set(profile.id, profile);
+  db.familyLinks.push({
+    id: newId('fl'),
+    profileId: profile.id,
+    guardianUserId: userId,
+    relationship: a.relationship ?? 'father',
+    status: 'active',
+  });
+  return profile;
+}
+
 /**
  * "Edit details": anyone on the profile (the bride/groom or a linked guardian) can update the biodata given at
  * sign-up. Phase 5: an UPDATE on `profiles`, allowed by RLS only for people on the profile.
@@ -153,6 +202,67 @@ export async function completeProfileDetails(userId: string, profileId: string, 
     workCity: working ? v.workCity || undefined : undefined,
     income: working ? v.income : undefined,
   };
+  db.profiles.set(profileId, updated);
+  return updated;
+}
+
+// ───────────── Optional sections ("Complete your profile") ─────────────
+
+/** The profile, if this user may edit it (the bride/groom or linked family, never well-wishers). */
+function editableProfile(userId: string, profileId: string): Profile {
+  const p = db.profiles.get(profileId);
+  if (!p) throw new Error('Profile not found');
+  const links = db.familyLinks.filter((l) => l.profileId === profileId);
+  if (!canEditProfile(userId, { profile: p, links })) throw new Error('You can’t edit this profile.');
+  return p;
+}
+
+const blank = (s?: string) => (s && s.trim() ? s.trim() : undefined);
+
+/** "About": a few lines in their own words, up to 300 characters. An empty text removes it. */
+export async function saveAbout(userId: string, profileId: string, text: string): Promise<Profile> {
+  await delay(200);
+  const p = editableProfile(userId, profileId);
+  const about = text.trim() ? aboutSchema.parse(text) : undefined;
+  const updated = { ...p, about };
+  db.profiles.set(profileId, updated);
+  return updated;
+}
+
+/** "Family details": parents' work, family type and values, native place. Every field is optional. */
+export async function saveFamilyDetails(userId: string, profileId: string, details: FamilyDetails): Promise<Profile> {
+  await delay(200);
+  const p = editableProfile(userId, profileId);
+  const v = familyDetailsSchema.parse(details);
+  const familyDetails: FamilyDetails = {
+    fatherOccupation: blank(v.fatherOccupation),
+    motherOccupation: blank(v.motherOccupation),
+    familyType: v.familyType,
+    familyValues: v.familyValues,
+    nativePlace: blank(v.nativePlace),
+  };
+  const updated = { ...p, familyDetails };
+  db.profiles.set(profileId, updated);
+  return updated;
+}
+
+/**
+ * Fuller partner preferences with their must-haves. A must-have with nothing chosen is dropped, so it can't hide
+ * everyone. Religion and caste stay in their own fields (Edit details, Settings → Caste no bar).
+ */
+export async function savePartnerPrefs(userId: string, profileId: string, prefs: PartnerPrefs): Promise<Profile> {
+  await delay(200);
+  const p = editableProfile(userId, profileId);
+  const v = partnerPrefsSchema.parse(prefs);
+  const has = {
+    age: v.ageMin != null || v.ageMax != null,
+    height: v.heightMinCm != null || v.heightMaxCm != null,
+    education: !!v.educationMin,
+    maritalStatus: (v.maritalStatus?.length ?? 0) > 0,
+    location: (v.locations?.length ?? 0) > 0,
+    diet: (v.diet?.length ?? 0) > 0,
+  };
+  const updated = { ...p, partnerPrefs: { ...v, mustHave: v.mustHave.filter((k) => has[k]) } };
   db.profiles.set(profileId, updated);
   return updated;
 }

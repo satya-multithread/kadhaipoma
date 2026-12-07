@@ -2,7 +2,8 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { AstroIcon } from '@/components/AstroIcon';
 import type { AstroKind } from '@/constants/astro';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { HeartButton } from '@/components/HeartButton';
 import { InvitePanel } from '@/components/InvitePanel';
 import { MatchAvatar } from '@/components/MatchCard';
@@ -10,13 +11,13 @@ import { BirthChart } from '@/components/BirthChart';
 import { ReportPurchaseSheet } from '@/components/ReportPurchaseSheet';
 import { SavedReports } from '@/components/SavedReports';
 import { Button, Card, Pill, styles, InfoRow } from '@/components/ui';
-import { colors, space } from '@/constants/theme';
-import { getMatch } from '@/services/discovery';
+import { colors, radius, space } from '@/constants/theme';
+import { getMatch, previewAsOthers } from '@/services/discovery';
 import { NameWithBadge } from '@/components/VerifiedBadge';
 import { getHoroscope } from '@/services/profiles';
 import { ENGINE_ON, formatPorutham } from '@/services/horoscope';
 import { canMakePoruthamReport, getPoruthamReport, listSavedReports, viewProfileChart } from '@/services/reports';
-import { describeSiblings, formatHeight } from '@/services/onboardingScript';
+import { describeFamily, describeSiblings, formatHeight } from '@/services/onboardingScript';
 import { useSession } from '@/state/session';
 import { usesAstrology } from '@/services/permissions';
 import { useShortlist } from '@/state/shortlist';
@@ -36,10 +37,15 @@ const DIET: Record<MatchProfile['diet'], string> = {
   vegan: 'Vegan',
 };
 
-/** Another family's bride/groom, opened from the matches feed. Photo and contacts stay hidden for now. */
+/**
+ * Another family's bride/groom, opened from the matches feed. Photos follow their setting; contacts stay hidden.
+ * With `preview=1` on your own profile: "Preview as others see you", the same page as another family sees it
+ * before an invite is accepted, with nothing to tap that would act on it.
+ */
 export default function MatchProfileScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, preview: previewParam } = useLocalSearchParams<{ id: string; preview?: string }>();
   const { activeProfile: viewer } = useSession();
+  const preview = previewParam === '1' && !!viewer && viewer.id === id;
   const [match, setMatch] = useState<MatchProfile | null | undefined>(undefined);
   const list = useShortlist();
   const { lang, t } = useLanguage();
@@ -67,18 +73,29 @@ export default function MatchProfileScreen() {
     }
   }
 
-  const astrology = usesAstrology(viewer);
+  // In preview, show the horoscope part as any family that follows astrology would see it.
+  const astrology = preview ? true : usesAstrology(viewer);
   useEffect(() => {
     if (!viewer || !id) return;
+    if (preview) {
+      previewAsOthers(viewer).then(setMatch);
+      return;
+    }
     getMatch(viewer, id).then(setMatch);
     if (!astrology) return; // horoscope matching off: no reports or horoscope lookups
     listSavedReports(viewer.id, id).then(setReports);
     getHoroscope(viewer.id).then((h) => setHasHoroscope(h != null));
-  }, [viewer, id, astrology]);
+  }, [viewer, id, astrology, preview]);
 
   if (match === undefined) return <ActivityIndicator color={colors.primary} style={{ marginTop: space(10) }} />;
   // Paused, married or outside this family's preferences.
-  if (match === null) return <Text style={[styles.muted, { padding: space(5) }]}>{t('No longer available')}</Text>;
+  if (match === null) {
+    return (
+      <Text style={[styles.muted, { padding: space(5) }]}>
+        {preview ? t('Finish the profile first: other families can’t see it yet.') : t('No longer available')}
+      </Text>
+    );
+  }
 
   const m = match;
   const rows: [string, string | undefined][] = [
@@ -93,28 +110,73 @@ export default function MatchProfileScreen() {
     ['Work', m.profession],
     ['Food', DIET[m.diet]],
     ['Siblings', describeSiblings(m.siblings, lang)],
+    ['Father', m.familyDetails?.fatherOccupation],
+    ['Mother', m.familyDetails?.motherOccupation],
+    ['Family', describeFamily(m.familyDetails, t)],
+    ['Native place', m.familyDetails?.nativePlace],
   ];
 
   return (
     <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }}>
-      <Stack.Screen options={{ title: m.name.split(' ')[0] }} />
+      <Stack.Screen options={{ title: preview ? t('Preview') : m.name.split(' ')[0] }} />
+
+      {preview && (
+        <View
+          accessibilityRole="summary"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space(2),
+            paddingVertical: space(2.5),
+            paddingHorizontal: space(3),
+            borderRadius: radius.sm,
+            backgroundColor: colors.accentSoft,
+          }}
+        >
+          <Ionicons name="eye-outline" size={18} color={colors.accentInk} />
+          <Text style={{ flex: 1, color: colors.accentInk, fontWeight: '600', fontSize: 14 }}>
+            {t('This is how other families see you')}
+          </Text>
+        </View>
+      )}
 
       <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
-        <MatchAvatar name={m.name} hasPhoto={m.hasPhoto} size={96} />
+        <MatchAvatar name={m.name} hasPhoto={m.hasPhoto} size={96} photoUri={m.photos[0]?.thumbUri} />
         <View style={{ flex: 1, gap: space(1.5) }}>
           <NameWithBadge verified={m.verified} style={styles.h1} badgeSize={18}>
             {m.name}, {m.age}
           </NameWithBadge>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
-            <Pill text={m.gender === 'female' ? 'Bride' : 'Groom'} tone="gold" />
-            <Pill text={m.managedBy === 'family' ? 'Managed by family' : 'Manages own profile'} />
+            <Pill text={t(m.gender === 'female' ? 'Bride' : 'Groom')} tone="gold" />
           </View>
-          <Text style={[styles.muted, { fontSize: 13 }]}>
-            {m.hasPhoto ? '🔒 Photos show once an invite is accepted.' : 'No photo added yet.'}
-          </Text>
+          {/* Only when the bride/groom has no account of their own (founder, 2026-12-07). */}
+          {m.managedBy === 'family' && (
+            <Text style={[styles.muted, { fontSize: 13 }]}>{t('Profile run by the family')}</Text>
+          )}
+          {m.photos.length === 0 && (
+            <Text style={[styles.muted, { fontSize: 13 }]}>
+              {t(m.hasPhoto ? '🔒 Photos show once an invite is accepted.' : 'No photo added yet.')}
+            </Text>
+          )}
         </View>
-        <HeartButton saved={list.isShortlisted(m.id)} onToggle={() => list.toggleShortlist(m.id)} name={m.name} />
+        {!preview && (
+          <HeartButton saved={list.isShortlisted(m.id)} onToggle={() => list.toggleShortlist(m.id)} name={m.name} />
+        )}
       </View>
+
+      {m.photos.length > 0 && (
+        // The photos this family may see (everyone, or after an accepted invite), main first.
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
+          {m.photos.map((ph, i) => (
+            <Image
+              key={ph.uri}
+              source={{ uri: ph.uri }}
+              style={{ width: 200, height: 250, borderRadius: radius.md }}
+              accessibilityLabel={t('Photo {n} of {name}', { n: i + 1, name: m.name.split(' ')[0] })}
+            />
+          ))}
+        </ScrollView>
+      )}
 
       {m.reasons.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
@@ -162,7 +224,9 @@ export default function MatchProfileScreen() {
             <SignTile kind="rasi" name={m.rasi} label="Rasi" />
             <SignTile kind="nakshatra" name={m.nakshatra} label="Nakshatram" />
           </View>
-          {m.horoscopeMatch != null ? (
+          {preview ? (
+            <Text style={styles.muted}>{t('Each family sees the porutham with their own horoscope here.')}</Text>
+          ) : m.horoscopeMatch != null ? (
             <Text style={styles.muted}>
               Porutham with your horoscope: <Text style={{ fontWeight: '800', color: colors.accentInk }}>{formatPorutham(m.horoscopeMatch)}</Text>
               {ENGINE_ON ? '' : ' (demo values)'}
@@ -174,7 +238,7 @@ export default function MatchProfileScreen() {
                 : 'Add your birth details to see the porutham.'}
             </Text>
           )}
-          {ENGINE_ON && (
+          {ENGINE_ON && !preview && (
             <Button
               title={chartShown ? 'Hide chart' : 'View chart'}
               icon="grid-outline"
@@ -185,8 +249,8 @@ export default function MatchProfileScreen() {
           )}
           {chartShown && chart && <BirthChart chart={chart} />}
           {chartShown && chartError ? <Text style={{ color: colors.danger }}>{chartError}</Text> : null}
-          <SavedReports reports={reports} />
-          {ENGINE_ON && viewer && canMakePoruthamReport(viewer, m.id) && (
+          {!preview && <SavedReports reports={reports} />}
+          {ENGINE_ON && !preview && viewer && canMakePoruthamReport(viewer, m.id) && (
             <Button
               title="Download detailed porutham report"
               icon="download-outline"
@@ -196,7 +260,7 @@ export default function MatchProfileScreen() {
           )}
         </Card>
       )}
-      {viewer && astrology && (
+      {viewer && astrology && !preview && (
         <ReportPurchaseSheet
           product="porutham_report"
           visible={reportOpen}
@@ -207,7 +271,7 @@ export default function MatchProfileScreen() {
         />
       )}
 
-      <InvitePanel m={m} />
+      {!preview && <InvitePanel m={m} />}
     </ScrollView>
   );
 }

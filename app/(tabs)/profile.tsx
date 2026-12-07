@@ -1,17 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import { BirthChart } from '@/components/BirthChart';
+import { CompletenessCard } from '@/components/CompletenessCard';
 import { HoroscopeCard } from '@/components/HoroscopeCard';
 import { ReportPurchaseSheet } from '@/components/ReportPurchaseSheet';
 import { SavedReports } from '@/components/SavedReports';
 import { MatchAvatar } from '@/components/MatchCard';
 import { TabScreen } from '@/components/TabScreen';
 import { Button, Card, Pill, SectionHeader, styles, InfoRow } from '@/components/ui';
-import { colors, space } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { listInterestTags, getProfileInterests } from '@/services/interests';
-import { describePartnerPreference, describeSiblings, formatHeight } from '@/services/onboardingScript';
+import { describeFamily, describePartnerPreference, describeSiblings, formatHeight } from '@/services/onboardingScript';
 import { canEditProfile, usesAstrology } from '@/services/permissions';
 import { ENGINE_ON } from '@/services/horoscope';
 import { getFamilyLinks, getHoroscope, hasFullDetails } from '@/services/profiles';
@@ -99,6 +100,10 @@ export default function ProfileScreen() {
     ['Works in', p.employmentType && p.employmentType !== 'not_working' ? t(EMPLOYMENT[p.employmentType]) : undefined],
     ['Food', p.diet ? t(DIET[p.diet]) : undefined],
     ['Siblings', describeSiblings(p.siblings, lang)],
+    ['Father', p.familyDetails?.fatherOccupation],
+    ['Mother', p.familyDetails?.motherOccupation],
+    ['Family', describeFamily(p.familyDetails, t)],
+    ['Native place', p.familyDetails?.nativePlace],
     [
       p.income?.period === 'yearly' ? 'Yearly income' : 'Monthly salary',
       p.income ? `${t(p.income.range)} · 🔒 ${t('only for families whose invite is accepted')}` : undefined,
@@ -120,7 +125,7 @@ export default function ProfileScreen() {
       }
       header={
         <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
-          <MatchAvatar name={p.fullName} hasPhoto={false} size={84} />
+          <MatchAvatar name={p.fullName} hasPhoto={false} size={84} photoUri={p.photos?.[0]?.thumbUri} />
           <View style={{ flex: 1, gap: space(1.5) }}>
             <NameWithBadge
               verified={!!p.verifiedAt}
@@ -170,6 +175,47 @@ export default function ProfileScreen() {
         </Card>
       )}
 
+      {canChange && <CompletenessCard profile={p} self={p.candidateUserId === session?.userId} />}
+
+      <Button
+        title={t('Preview as others see you')}
+        icon="eye-outline"
+        variant="ghost"
+        onPress={() => router.push({ pathname: '/profile/[id]', params: { id: p.id, preview: '1' } })}
+      />
+
+      {p.about ? (
+        <Card>
+          <Text style={styles.body}>{p.about}</Text>
+        </Card>
+      ) : null}
+
+      {canChange && (
+        <Card style={{ gap: space(3) }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={styles.h2}>{t('Photos')}</Text>
+            <Text style={[styles.caption, { color: colors.muted }]}>
+              {t((p.photoVisibility ?? 'accepted') === 'everyone' ? 'Everyone can see' : 'After an invite is accepted')}
+            </Text>
+          </View>
+          {(p.photos?.length ?? 0) > 0 ? (
+            <View style={{ flexDirection: 'row', gap: space(2) }}>
+              {(p.photos ?? []).slice(0, 4).map((ph) => (
+                <Image key={ph.id} source={{ uri: ph.thumbUri }} style={{ width: 64, height: 80, borderRadius: radius.sm }} />
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.muted}>{t('No photos yet. Photos are optional, but families like to see who they’re talking to.')}</Text>
+          )}
+          <Button
+            title={t((p.photos?.length ?? 0) > 0 ? 'Manage photos' : 'Add photos')}
+            icon="images-outline"
+            variant="secondary"
+            onPress={() => router.push('/photos')}
+          />
+        </Card>
+      )}
+
       <Card style={{ gap: space(2.5) }}>
         {rows
           .filter(([, v]) => v)
@@ -177,6 +223,37 @@ export default function ProfileScreen() {
             <InfoRow key={label} label={t(label)} value={v as string} />
           ))}
       </Card>
+
+      {canChange && (
+        <Card style={{ gap: 0 }}>
+          {(
+            [
+              ['/edit/about', 'chatbox-ellipses-outline', 'About', !!p.about],
+              ['/edit/family', 'people-outline', 'Family details', !!p.familyDetails && Object.values(p.familyDetails).some(Boolean)],
+              ['/edit/partner', 'heart-outline', 'Partner preferences', !!p.partnerPrefs],
+              ['/edit/contact', 'call-outline', 'Contact details', !!p.hasContact],
+            ] as const
+          ).map(([href, icon, label, filled], i) => (
+            <Pressable
+              key={href}
+              onPress={() => router.push(href as Href)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                { flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: 52 },
+                i > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <Ionicons name={icon} size={20} color={colors.primary} />
+              <Text style={[styles.body, { flex: 1, fontWeight: '600' }]}>{t(label)}</Text>
+              <Text style={[styles.caption, { color: filled ? colors.success : colors.muted }]}>
+                {t(filled ? 'Added' : 'Optional')}
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+            </Pressable>
+          ))}
+        </Card>
+      )}
 
       {interests.length > 0 && (
         <Card style={{ gap: space(2) }}>

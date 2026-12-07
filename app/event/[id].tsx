@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, Switch, Text, View } from 'react-native';
 import { EventMap } from '@/components/EventMap';
@@ -35,10 +35,19 @@ export default function EventScreen() {
   async function interested(a: Attendee) {
     setBusy(a.id);
     try {
-      const status = await sendInterest(event!.id, a.id);
+      const status = await sendInterest(event!.id, a.id, activeProfile!.id);
       dispatch({ type: 'setInterest', attendeeId: a.id, status });
     } catch (e) {
-      Alert.alert('Couldn’t send', e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      // No photo yet: offer the way to add one, so the family isn't left at a dead end.
+      if (!activeProfile?.photos?.length) {
+        Alert.alert('Add a photo first', message, [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Add a photo', onPress: () => router.push('/photos') },
+        ]);
+      } else {
+        Alert.alert('Couldn’t send', message);
+      }
     } finally {
       setBusy(null);
     }

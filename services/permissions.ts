@@ -1,4 +1,4 @@
-import type { DecideRight, FamilyLink, Profile } from '@/types/domain';
+import type { Account, DecideRight, FamilyLink, Profile } from '@/types/domain';
 
 /**
  * Who may do what on a profile (PLAN.md §1), as pure functions. The UI uses these to show or explain buttons;
@@ -97,6 +97,47 @@ export function canDecideFor(userId: string, access: ProfileAccess): DecideRight
   const first = profile.fullName.split(' ')[0];
   return {
     allowed: false,
-    reason: `${first} is on the app, so only ${first} can send invites. Tap the heart and ${first} will see it in Favourites.`,
+    reason: '{name} is on the app, so only {name} can send invites and answer them. Tap “Suggest to {name}” and {name} will see it in Favourites.',
+    params: { name: first },
   };
+}
+
+/**
+ * "Add another son or daughter" (founder, 2026-12-07): only a parent who runs a profile (a family_guardian
+ * account linked as father or mother) may start a second child's profile on the same account. Candidates,
+ * siblings, relatives and well-wishers can't.
+ */
+export function canAddChildProfile(
+  account: Pick<Account, 'role'> | null | undefined,
+  myLinks: Pick<FamilyLink, 'status' | 'relationship'>[],
+): boolean {
+  if (account?.role !== 'family_guardian') return false;
+  return myLinks.some((l) => l.status === 'active' && (l.relationship === 'father' || l.relationship === 'mother'));
+}
+
+/** Who a family member's "Suggest" goes to, when they can't send invites themselves. */
+export interface SuggestTarget {
+  /** 'candidate': the bride/groom is on the app and sends invites. 'family': a well-wisher suggests to the family. */
+  who: 'candidate' | 'family';
+  /** The bride/groom's first name. */
+  name: string;
+}
+
+/**
+ * Parents (and well-wishers) who can't send invites suggest a match instead (founder, 2026-12-07): it goes into
+ * Favourites with "Suggested by Amma", and the card says who sends invites. Null when this user sends them.
+ */
+export function suggestTarget(userId: string, access: ProfileAccess): SuggestTarget | null {
+  if (!isOnProfile(userId, access) || canDecideFor(userId, access).allowed) return null;
+  const { profile } = access;
+  const name = profile.fullName.split(' ')[0];
+  return { who: profile.candidateUserId && profile.candidateUserId !== userId ? 'candidate' : 'family', name };
+}
+
+/**
+ * Contact details of another family: only someone on the viewing profile, and only once an invite between the
+ * two profiles is accepted (either side sent it). Phase 5: RLS on `profile_contacts` joins accepted interests.
+ */
+export function canSeeContact(userId: string, viewer: ProfileAccess, inviteAccepted: boolean): boolean {
+  return inviteAccepted && isOnProfile(userId, viewer);
 }

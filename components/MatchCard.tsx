@@ -2,14 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RasiStar } from './AstroIcon';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, gradientFor, radius, space } from '@/constants/theme';
 import { formatPorutham } from '@/services/horoscope';
 import { formatHeight } from '@/services/onboardingScript';
 import { useFinishFirst } from '@/state/finishFirst';
 import { useShortlist } from '@/state/shortlist';
 import { useSession } from '@/state/session';
-import { usesAstrology } from '@/services/permissions';
+import { type SuggestTarget, usesAstrology } from '@/services/permissions';
 import type { MatchProfile } from '@/types/domain';
 import { HeartButton } from './HeartButton';
 import { Card, type IconName, Pill } from './ui';
@@ -20,14 +20,25 @@ interface MatchAvatarProps {
   name: string;
   hasPhoto: boolean;
   size?: number;
+  /** The photo, when this viewer may see it. */
+  photoUri?: string;
 }
 
 /**
- * Stand-in for a profile photo. Photos stay blurred until an interest is accepted (CLAUDE.md), so the app only
- * ever shows a warm gradient with a serif monogram, plus a lock when a photo exists but is still hidden.
+ * A profile's small photo. When the viewer may not see it yet (only after an accepted invite, by default), or there
+ * is none, a warm gradient with a serif monogram stands in, with a lock when a photo exists but is hidden.
  */
-export function MatchAvatar({ name, hasPhoto, size = 72 }: MatchAvatarProps) {
+export function MatchAvatar({ name, hasPhoto, size = 72, photoUri }: MatchAvatarProps) {
   const initial = name.trim().charAt(0).toUpperCase();
+  if (photoUri) {
+    return (
+      <Image
+        source={{ uri: photoUri }}
+        style={[s.avatar, { width: size, height: size, borderRadius: size / 3.2 }]}
+        accessibilityIgnoresInvertColors
+      />
+    );
+  }
   return (
     <LinearGradient
       colors={gradientFor(name)}
@@ -51,16 +62,31 @@ export function MatchAvatar({ name, hasPhoto, size = 72 }: MatchAvatarProps) {
  */
 function Portrait({ m, poruthamHint, astrology }: { m: MatchProfile; poruthamHint: boolean; astrology: boolean }) {
   const t = useT();
+  // The main photo, when this viewer may see it; otherwise the monogram and the photo note.
+  const main = m.photos[0];
   return (
     <LinearGradient colors={gradientFor(m.name)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.portrait}>
-      <Text style={s.monogram}>{m.name.trim().charAt(0).toUpperCase()}</Text>
+      {main ? (
+        <Image
+          source={{ uri: main.uri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+      ) : (
+        <Text style={s.monogram}>{m.name.trim().charAt(0).toUpperCase()}</Text>
+      )}
       <View style={s.topRow}>
-        <View style={s.glass}>
-          <Ionicons name={m.hasPhoto ? 'lock-closed' : 'image-outline'} size={12} color="#fff" />
-          <Text style={s.glassText} numberOfLines={1}>
-            {t(m.hasPhoto ? 'Photo after acceptance' : 'No photo yet')}
-          </Text>
-        </View>
+        {main ? (
+          <View />
+        ) : (
+          <View style={s.glass}>
+            <Ionicons name={m.hasPhoto ? 'lock-closed' : 'image-outline'} size={12} color="#fff" />
+            <Text style={s.glassText} numberOfLines={1}>
+              {t(m.hasPhoto ? 'Photo after acceptance' : 'No photo yet')}
+            </Text>
+          </View>
+        )}
         {!astrology ? null : !m.sharesHoroscope ? (
           <View style={s.glass}>
             <Text style={s.glassText} numberOfLines={1}>
@@ -125,6 +151,11 @@ interface MatchCardProps {
   astrology?: boolean;
   /** False when this user can't send interests for the profile (e.g. a guardian when the candidate is on the app). */
   canSend: boolean;
+  /** When the viewer can't send invites (a parent while the bride/groom is on the app): who suggestions go to. */
+  suggestTo?: SuggestTarget | null;
+  /** Who suggested this match ("Amma", "Appa", a first name), shown on the card for everyone on the profile. */
+  suggestedBy?: string;
+  onSuggest?: () => Promise<void>;
   onToggleShortlist: () => Promise<void>;
   /** Opens the send-interest step (reason + weekly-limit check); never sends on one tap. */
   onSendInterest: () => void;
@@ -136,6 +167,9 @@ export function MatchCard({
   shortlisted,
   interestSent,
   canSend,
+  suggestTo = null,
+  suggestedBy,
+  onSuggest,
   poruthamHint = false,
   astrology = true,
   invite = null,
@@ -161,6 +195,12 @@ export function MatchCard({
               <RasiStar rasi={m.rasi} nakshatra={m.nakshatra} size={16} textStyle={s.signText} />
             )}
             {m.managedBy === 'family' && <Fact icon="people-outline" text={t('Profile run by the family')} />}
+            {suggestedBy ? (
+              <Fact
+                icon="sparkles-outline"
+                text={t('Suggested by {who}', { who: t(suggestedBy) })}
+              />
+            ) : null}
           </View>
           {reasons.length > 0 && (
             <View
@@ -208,11 +248,40 @@ export function MatchCard({
             <Ionicons name="chatbubbles" size={16} color="#fff" />
             <Text style={[s.actionText, { color: '#fff' }]}>{t('Kadhaipoma?')}</Text>
           </Pressable>
+        ) : suggestTo && suggestedBy ? (
+          <View style={[s.action, s.sent]}>
+            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+            <Text style={[s.actionText, { color: colors.success }]}>
+              {suggestTo.who === 'candidate'
+                ? t('Suggested to {name}', { name: suggestTo.name })
+                : t('Suggested to the family')}
+            </Text>
+          </View>
+        ) : suggestTo && onSuggest ? (
+          <Pressable
+            onPress={onSuggest}
+            accessibilityRole="button"
+            style={({ pressed }) => [s.action, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="sparkles-outline" size={16} color={colors.primary} />
+            <Text style={[s.actionText, { color: colors.primary }]}>
+              {suggestTo.who === 'candidate'
+                ? t('Suggest to {name}', { name: suggestTo.name })
+                : t('Suggest to the family')}
+            </Text>
+          </Pressable>
         ) : (
           <View style={{ flex: 1 }} />
         )}
         <HeartButton saved={shortlisted} onToggle={onToggleShortlist} name={m.name} />
       </View>
+      {suggestTo && !canSend && !interestSent && invite == null ? (
+        <Text style={s.whoSends}>
+          {suggestTo.who === 'candidate'
+            ? t('Only {name} sends invites', { name: suggestTo.name })
+            : t('The family sends invites')}
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -241,6 +310,9 @@ export function LiveMatchCard({ match, onPress, poruthamHint }: LiveMatchCardPro
         return st === 'accepted' || st === 'received' ? st : null;
       })()}
       canSend={list.decide?.allowed ?? false}
+      suggestTo={list.suggestTo}
+      suggestedBy={list.suggestedBy[match.id]}
+      onSuggest={() => list.suggest(match.id)}
       poruthamHint={poruthamHint}
       onToggleShortlist={() => list.toggleShortlist(match.id)}
       onSendInterest={() => finishFirst.go(`/interest/${match.id}`)}
@@ -337,4 +409,12 @@ const s = StyleSheet.create({
     borderColor: colors.successSoft,
   },
   actionText: { fontSize: 14, fontWeight: '700', color: colors.text },
+  whoSends: {
+    fontSize: 13,
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: -space(2),
+    paddingBottom: space(3),
+    paddingHorizontal: space(4),
+  },
 });

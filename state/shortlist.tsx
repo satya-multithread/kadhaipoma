@@ -6,9 +6,14 @@ import {
   sendInterest as sendInterestService,
 } from '@/services/matches';
 import { listNotifications, markNotificationsRead } from '@/services/notifications';
-import { canDecideFor } from '@/services/permissions';
+import { type SuggestTarget, canDecideFor, suggestTarget } from '@/services/permissions';
 import { getFamilyLinks } from '@/services/profiles';
-import { listShortlist, toggleShortlist as toggleShortlistService } from '@/services/shortlists';
+import {
+  listShortlist,
+  listSuggestions,
+  suggestMatch,
+  toggleShortlist as toggleShortlistService,
+} from '@/services/shortlists';
 import type { AppNotification, DecideRight, SentInterest } from '@/types/domain';
 import { useSession } from './session';
 
@@ -27,12 +32,18 @@ interface ShortlistContextValue {
   sent: SentInterest[];
   /** Whether this user may send interests for the active profile (null while loading). */
   decide: DecideRight | null;
+  /** When this user can't send invites: who their suggestions go to (null when they send invites themselves). */
+  suggestTo: SuggestTarget | null;
+  /** Suggested matches: match id → who suggested it ("Amma", "Appa" or a first name). */
+  suggestedBy: Record<string, string>;
+  /** Suggest a match to the one who sends invites (adds it to Favourites with "Suggested by …"). */
+  suggest: (matchId: string) => Promise<void>;
   isShortlisted: (matchId: string) => boolean;
   hasSent: (matchId: string) => boolean;
   toggleShortlist: (matchId: string) => Promise<void>;
   /** Sends an interest (with its reason) and adds the profile to the shortlist. */
   sendInterest: (matchId: string, reason: string, note: string) => Promise<void>;
-  /** Invites other families sent to this profile (pending and accepted; declined ones drop off). */
+  /** Invites other families sent to this profile: waiting, accepted and the ones answered "Not now". */
   received: SentInterest[];
   /** Received invites still waiting for an answer. */
   waiting: SentInterest[];
@@ -56,6 +67,8 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   const [sent, setSent] = useState<SentInterest[]>([]);
   const sentTo = useMemo(() => sent.map((i) => i.toProfileId), [sent]);
   const [decide, setDecide] = useState<DecideRight | null>(null);
+  const [suggestTo, setSuggestTo] = useState<SuggestTarget | null>(null);
+  const [suggestedBy, setSuggestedBy] = useState<Record<string, string>>({});
   const [received, setReceived] = useState<SentInterest[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
@@ -63,6 +76,8 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
     setShortlisted([]);
     setSent([]);
     setDecide(null);
+    setSuggestTo(null);
+    setSuggestedBy({});
     setReceived([]);
     setNotifications([]);
     if (!userId || !activeProfile) return;
@@ -73,11 +88,14 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
       getFamilyLinks(activeProfile.id),
       listReceivedInterests(activeProfile.id),
       listNotifications(userId, activeProfile.id),
-    ]).then(([list, sentList, links, receivedList, notes]) => {
+      listSuggestions(activeProfile.id),
+    ]).then(([list, sentList, links, receivedList, notes, suggestions]) => {
       if (!live) return;
       setShortlisted(list);
       setSent(sentList);
       setDecide(canDecideFor(userId, { profile: activeProfile, links }));
+      setSuggestTo(suggestTarget(userId, { profile: activeProfile, links }));
+      setSuggestedBy(suggestions);
       setReceived(receivedList);
       setNotifications(notes);
     });
@@ -90,6 +108,16 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
     async (matchId: string) => {
       if (!userId || !profileId) return;
       setShortlisted(await toggleShortlistService(userId, profileId, matchId));
+      setSuggestedBy(await listSuggestions(profileId));
+    },
+    [userId, profileId],
+  );
+
+  const suggest = useCallback(
+    async (matchId: string) => {
+      if (!userId || !profileId) return;
+      setShortlisted(await suggestMatch(userId, profileId, matchId));
+      setSuggestedBy(await listSuggestions(profileId));
     },
     [userId, profileId],
   );
@@ -153,6 +181,9 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
       sentTo,
       sent,
       decide,
+      suggestTo,
+      suggestedBy,
+      suggest,
       isShortlisted: (id) => shortlisted.includes(id),
       hasSent: (id) => sentTo.includes(id),
       toggleShortlist,
@@ -171,6 +202,9 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
       sentTo,
       sent,
       decide,
+      suggestTo,
+      suggestedBy,
+      suggest,
       toggleShortlist,
       sendInterest,
       received,

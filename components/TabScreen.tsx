@@ -3,6 +3,7 @@ import React from 'react';
 import { ScrollView, type StyleProp, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, space, wineGradient } from '@/constants/theme';
+import { ActingForSwitcher } from './ActingForSwitcher';
 import { Bell } from './Bell';
 
 interface TabScreenProps {
@@ -35,7 +36,11 @@ export function TabScreen({ header, children, contentContainerStyle, right }: Ta
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space(2) }}>
-          <View style={{ flex: 1 }}>{header}</View>
+          <View style={{ flex: 1 }}>
+            {/* A family member running two profiles sees whose they're acting for, and can switch. */}
+            <ActingForSwitcher />
+            {header}
+          </View>
           {right}
           <Bell />
         </View>

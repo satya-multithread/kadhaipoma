@@ -6,6 +6,7 @@ import type { IconName } from '@/components/ui';
 import { colors, fonts } from '@/constants/theme';
 import { listMyWeddings } from '@/services/discovery';
 import { useSession } from '@/state/session';
+import { useShortlist } from '@/state/shortlist';
 import { useStore } from '@/state/store';
 import { useLanguage } from '@/state/language';
 
@@ -33,6 +34,7 @@ function icon(name: string) {
 export default function TabsLayout() {
   const { activeProfile } = useSession();
   const { dispatch } = useStore();
+  const { waiting } = useShortlist();
   const { lang, t } = useLanguage();
   // Tab labels are short in Tamil so they fit under the icons.
   const profileId = activeProfile?.id;
@@ -70,7 +72,16 @@ export default function TabsLayout() {
       {/* Favourites: the heart list (the profile's shared shortlist underneath). Route name kept. */}
       <Tabs.Screen name="shortlist" options={{ title: lang === 'ta' ? 'பிடித்தவை' : 'Favourites', tabBarIcon: icon('heart') }} />
       <Tabs.Screen name="events" options={{ title: lang === 'ta' ? 'திருமணம்' : 'Weddings', tabBarIcon: icon('flower') }} />
-      <Tabs.Screen name="common-room" options={{ title: t('Common room'), tabBarIcon: icon('chatbubbles') }} />
+      {/* Invites replaced the Common room tab (founder, 2026-12-07): conversations live inside each accepted profile. */}
+      <Tabs.Screen
+        name="invites"
+        options={{
+          title: lang === 'ta' ? 'அழைப்புகள்' : 'Invites',
+          tabBarIcon: icon('mail'),
+          tabBarBadge: waiting.length > 0 ? waiting.length : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.gold, color: colors.primaryDark, fontSize: 11, fontWeight: '700' },
+        }}
+      />
       <Tabs.Screen name="profile" options={{ title: t('Profile'), tabBarIcon: icon('person-circle') }} />
     </Tabs>
   );

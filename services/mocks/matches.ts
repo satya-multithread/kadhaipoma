@@ -1,4 +1,4 @@
-import type { Siblings, BirthDetails, Diet, Gender, MaritalStatus, PartnerCaste, PartnerReligion, WeddingEvent } from '@/types/domain';
+import type { Siblings, BirthDetails, Diet, FamilyDetails, Gender, MaritalStatus, PartnerCaste, PartnerPrefs, PartnerReligion, WeddingEvent, PhotoVisibility, ProfilePhoto } from '@/types/domain';
 
 /**
  * Other families' brides and grooms for the matches feed (mock mode only).
@@ -22,6 +22,8 @@ export interface PoolProfile {
   maritalStatus: MaritalStatus;
   diet: Diet;
   education: string;
+  /** From EDUCATION_LEVELS, when known (seed personas). Must-haves on education skip profiles without it. */
+  educationLevel?: string;
   profession: string;
   rasi: string;
   nakshatra: string;
@@ -33,6 +35,12 @@ export interface PoolProfile {
   usesAstrology?: boolean;
   /** When the bride/groom's identity was verified (demo: a few profiles). */
   verifiedAt?: string;
+  /** Real photos (seed personas only; the demo pool has `hasPhoto` without images). */
+  photos?: ProfilePhoto[];
+  photoVisibility?: PhotoVisibility;
+  familyDetails?: FamilyDetails;
+  /** Their partner preferences; must-haves apply both ways. */
+  partnerPrefs?: PartnerPrefs;
 }
 
 const groom = (p: Omit<PoolProfile, 'gender' | 'religion' | 'motherTongue'> & Partial<PoolProfile>): PoolProfile => ({

@@ -1,5 +1,8 @@
 import type { Lang } from '@/state/language';
 import type {
+  FamilyDetails,
+  FamilyType,
+  FamilyValues,
   Diet,
   EmploymentType,
   Income,
@@ -799,3 +802,43 @@ const START_IDS = ['profileFor', 'guardianName', 'relationship', 'fullName', 'ge
 export const START_STEPS = BOT_STEPS.filter((st) => START_IDS.includes(st.id));
 export const FINISH_STEPS = BOT_STEPS.filter((st) => !START_IDS.includes(st.id));
 
+
+// ───────────── Family details (optional section) ─────────────
+
+export const FAMILY_TYPE: Record<FamilyType, string> = { nuclear: 'Nuclear family', joint: 'Joint family' };
+export const FAMILY_VALUES: Record<FamilyValues, string> = {
+  traditional: 'Traditional',
+  moderate: 'Moderate',
+  liberal: 'Liberal',
+};
+
+/** "Joint family · Traditional values", or undefined when neither is given. `t` translates each piece. */
+export function describeFamily(f: FamilyDetails | undefined, t: (s: string) => string): string | undefined {
+  const parts = [
+    f?.familyType && t(FAMILY_TYPE[f.familyType]),
+    f?.familyValues && t(`${FAMILY_VALUES[f.familyValues]} values`),
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : undefined;
+}
+
+
+// ───────────── Add another son or daughter (Settings → Account) ─────────────
+
+/**
+ * A parent who already runs a profile adds another child: only son or daughter, the name, and (if we don't know
+ * it yet) father or mother. Their own name comes from the account. Bride/groom follows from son/daughter.
+ */
+export const ADD_CHILD_STEPS: BotStep[] = [
+  {
+    id: 'profileFor',
+    input: 'single',
+    ask: (_a, lang) => say(lang, 'Who are we adding?', 'யாரைச் சேர்க்கிறோம்?'),
+    options: () => (['son', 'daughter'] as const).map((k) => ({ label: PROFILE_FOR[k].label, value: k })),
+    apply: (a, v) => {
+      const pf = v as ProfileFor;
+      return { answers: { ...a, profileFor: pf, gender: PROFILE_FOR[pf].gender }, shown: PROFILE_FOR[pf].label };
+    },
+  },
+  ...BOT_STEPS.filter((st) => st.id === 'relationship').map((st) => ({ ...st, when: (a: OnboardingAnswers) => !a.relationship })),
+  ...BOT_STEPS.filter((st) => st.id === 'fullName'),
+];

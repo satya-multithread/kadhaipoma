@@ -49,6 +49,8 @@ export function FormScroll({ children, contentContainerStyle, footer }: FormScro
     });
   }, []);
   const api = useMemo(() => ({ bringToTop }), [bringToTop]);
+  // The children sit in one measuring View, so the caller's `gap` has to be applied there to space them out.
+  const gap = StyleSheet.flatten(contentContainerStyle)?.gap;
   return (
     <View style={{ flex: 1 }}>
       <KeyboardAwareScrollView
@@ -57,7 +59,7 @@ export function FormScroll({ children, contentContainerStyle, footer }: FormScro
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={contentContainerStyle}
       >
-        <View ref={contentRef} collapsable={false}>
+        <View ref={contentRef} collapsable={false} style={gap != null ? { gap } : undefined}>
           <FormScrollContext.Provider value={api}>{children}</FormScrollContext.Provider>
         </View>
       </KeyboardAwareScrollView>

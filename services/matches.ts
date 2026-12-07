@@ -34,11 +34,14 @@ export async function listSentInterests(profileId: string): Promise<SentInterest
   return db.sentInterests.filter((i) => i.fromProfileId === profileId);
 }
 
-/** Invites other families sent to this profile ("would like to talk"), newest first. Declined ones drop off. */
+/**
+ * Invites other families sent to this profile ("would like to talk"), newest first, including the ones this
+ * profile answered "Not now" (they stay in its own Invites tab; the sender's bell never announces a decline).
+ */
 export async function listReceivedInterests(profileId: string): Promise<SentInterest[]> {
   await delay(100);
   return db.sentInterests
-    .filter((i) => i.toProfileId === profileId && i.status !== 'declined')
+    .filter((i) => i.toProfileId === profileId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
