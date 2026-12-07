@@ -510,7 +510,7 @@ export const BOT_STEPS: BotStep[] = [
     input: 'single',
     when: (a) => !a.gender,
     ask: (a, lang) =>
-      say(lang, `What’s ${whose(a)} gender?`, `${whoseTa(a)} பாலினம் என்ன?`),
+      isSelf(a) ? say(lang, 'Gender', 'பாலினம்') : say(lang, `${whose(a)} gender`, `${whoseTa(a)} பாலினம்`),
     // Plain gender (founder, 2026-12-07): "bride or groom" was misread as who they're looking for. The feed shows the opposite gender.
     options: () => [
       { label: 'Male', value: 'male' },
