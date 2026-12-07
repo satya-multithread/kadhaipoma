@@ -93,6 +93,8 @@ export const TA: Record<string, string> = {
   Guardian: 'பாதுகாவலர்',
   Bride: 'மணப்பெண்',
   Groom: 'மணமகன்',
+  Man: 'ஆண்',
+  Woman: 'பெண்',
   'Never married': 'திருமணம் ஆகாதவர்',
   Divorced: 'விவாகரத்து ஆனவர்',
   Widowed: 'துணையை இழந்தவர்',
