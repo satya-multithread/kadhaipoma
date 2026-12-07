@@ -19,7 +19,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.kadhaipoma.app"
+      "package": "com.kadhaipoma.app",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -43,6 +44,14 @@
       "eas": {
         "projectId": "168daeb5-4262-4f21-9d98-1d686a3d5f5b"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/168daeb5-4262-4f21-9d98-1d686a3d5f5b",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }
