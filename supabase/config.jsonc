@@ -228,7 +228,7 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      "email_sent": 60,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -271,16 +271,17 @@
       // Number of seconds before the email OTP expires (defaults to 1 hour).
       "otp_expiry": 900,
 
-      // Use a production-ready SMTP server
-      // "smtp": {
-      //   "enabled": true,
-      //   "host": "smtp.sendgrid.net",
-      //   "port": 587,
-      //   "user": "apikey",
-      //   "pass": "env(SENDGRID_API_KEY)",
-      //   "admin_email": "admin@email.com",
-      //   "sender_name": "Admin"
-      // },
+      // Sign-in emails go through Resend from our own domain (kadhaipoma.com, verified in Resend).
+      // The key lives only in supabase/.env (gitignored) as RESEND_API_KEY; never in the app.
+      "smtp": {
+        "enabled": true,
+        "host": "smtp.resend.com",
+        "port": 465,
+        "user": "resend",
+        "pass": "env(RESEND_API_KEY)",
+        "admin_email": "noreply@kadhaipoma.com",
+        "sender_name": "Kadhaipoma"
+      },
 
       // Kadhaipoma signs in with a 6-digit code typed into the app (no links), in English and Tamil.
       "template": {
