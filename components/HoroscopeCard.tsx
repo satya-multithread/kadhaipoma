@@ -1,10 +1,10 @@
 import React from 'react';
 import type { AstroKind } from '@/constants/astro';
 import { AstroIcon } from './AstroIcon';
-import { Linking, Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { colors, space } from '@/constants/theme';
 import type { Horoscope } from '@/types/domain';
-import { reportUrl } from '@/services/horoscope';
+import { openReport } from '@/services/horoscope';
 import { useT } from '@/state/language';
 import { Button, Card, Pill, styles } from './ui';
 
@@ -30,7 +30,7 @@ export function HoroscopeCard({ horoscope: h }: { horoscope: Horoscope }) {
           title={t('Birth chart (jathagam) PDF')}
           icon="document-text-outline"
           variant="ghost"
-          onPress={() => Linking.openURL(reportUrl(chart))}
+          onPress={() => openReport(chart).catch((e: unknown) => Alert.alert(e instanceof Error ? e.message : String(e)))}
         />
       )}
       {h.source === 'mock' && (

@@ -1,16 +1,25 @@
 import type { ChartPlacement, PaidReport, Profile, ReportLanguage, SavedReport } from '@/types/domain';
 import { USE_MOCKS, delay } from './config';
-import { getBirthDetails, getHoroscope } from './sb/profiles';
+import { getHoroscope } from './sb/profiles';
 import * as sb from './sb/social';
 import { db } from './mocks/db';
 import { POOL_BIRTHS, MATCH_POOL } from './mocks/matches';
-import { fetchChartPositions, requestFullReport, requestPoruthamReport, type ReportPerson, type ReportResult } from './horoscope';
+import {
+  fetchChartById,
+  fetchChartPositions,
+  requestFullReport,
+  requestFullReportById,
+  requestPoruthamReport,
+  requestPoruthamReportById,
+  type ReportPerson,
+  type ReportResult,
+} from './horoscope';
 import type { PaymentReceipt } from './payments';
 import { usesAstrology } from './permissions';
 
 /**
  * The paid PDF reports, by profile id. Screens never see anyone's exact birth details: this service looks them
- * up (mock: the in-memory data; Phase 5: an Edge Function reads them under RLS) and asks the engine.
+ * up (mock: the in-memory data; Supabase: the horoscope Edge Function reads them on the server) and asks the engine.
  */
 
 /** Whether this profile shares its horoscope (horoscope matching on). */
@@ -37,10 +46,10 @@ function personFor(profileId: string): ReportPerson | null {
  */
 export async function viewProfileChart(profileId: string): Promise<ChartPlacement[]> {
   if (!USE_MOCKS) {
-    // Own profile: the chart is kept with it. Other families' charts need the engine in the cloud (next step).
+    // Own profile: the chart is kept with it. Another family's: worked out on the server, nothing kept.
     const kept = (await getHoroscope(profileId))?.chart;
     if (kept) return kept;
-    throw new Error('Charts of other families will be available in the next test update.');
+    return fetchChartById(profileId);
   }
   if (!sharesHoroscope(profileId)) throw new Error('This family doesn’t use horoscope matching.');
   const kept = db.horoscopes.get(profileId)?.chart;
@@ -52,8 +61,8 @@ export async function viewProfileChart(profileId: string): Promise<ChartPlacemen
 
 /** Whether a detailed porutham report can be made for this pair (both need birth details). */
 export function canMakePoruthamReport(viewer: Profile, matchId: string): boolean {
-  if (!USE_MOCKS) return false; // needs both birth details on the server: comes with the engine's move to the cloud
   if (!usesAstrology(viewer)) return false;
+  if (!USE_MOCKS) return true; // the server checks both birth details and both astrology choices
   return !!personFor(viewer.id) && !!personFor(matchId);
 }
 
@@ -63,6 +72,11 @@ export async function getPoruthamReport(
   language: ReportLanguage,
   receipt: PaymentReceipt,
 ): Promise<ReportResult> {
+  if (!USE_MOCKS) {
+    const r = await requestPoruthamReportById(viewer.id, matchId, language, receipt);
+    await sb.saveReport(viewer.id, 'porutham_report', language, r.pdfPath, matchId);
+    return r;
+  }
   const me = personFor(viewer.id);
   const them = personFor(matchId);
   if (!me) throw new Error('Add your birth details first.');
@@ -78,9 +92,8 @@ export async function getFullReport(
   receipt: PaymentReceipt,
 ): Promise<ReportResult> {
   if (!USE_MOCKS) {
-    const birth = usesAstrology(profile) ? await getBirthDetails(profile.id) : null;
-    if (!birth) throw new Error('Add the birth details first.');
-    const r = await requestFullReport(profile.id, { name: profile.fullName, gender: profile.gender, birth }, language, receipt);
+    if (!usesAstrology(profile)) throw new Error('Add the birth details first.');
+    const r = await requestFullReportById(profile.id, language, receipt);
     await sb.saveReport(profile.id, 'full_report', language, r.pdfPath);
     return r;
   }

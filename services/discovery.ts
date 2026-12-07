@@ -21,7 +21,7 @@ import { rpc } from './supabase';
 import { signPhotoLists } from './sb/common';
 import { getFamilyLinks, getHoroscope } from './sb/profiles';
 import { profileNames } from './sb/social';
-import { keyFromSigns, keyOf, scorePoruthams, formatPorutham } from './horoscope';
+import { ENGINE_ON, keyFromSigns, keyOf, scorePoruthams, scorePoruthamsById, formatPorutham } from './horoscope';
 import { db } from './mocks/db';
 import { usesAstrology } from './permissions';
 import { MATCH_POOL, type PoolProfile, seededWeddings } from './mocks/matches';
@@ -313,22 +313,37 @@ export function accepts(who: Background, other: Background): boolean {
 /**
  * Supabase: the server applies the two-way rules (religion, caste, must-haves, same family, hidden) and returns
  * only what other families may see. The app adds the "why this match" chips and signed photo links.
- * Porutham scores need both horoscopes, which stay on the server: they come with the engine's move to the cloud.
+ * Porutham scores come from the horoscope Edge Function, which reads both horoscopes on the server.
  */
 async function serverPool(viewer: Profile): Promise<MatchProfile[]> {
   return finishCards(viewer, await rpc<MatchProfile[]>('discover_profiles', { for_profile: viewer.id }));
 }
 
 async function finishCards(viewer: Profile, cards: MatchProfile[]): Promise<MatchProfile[]> {
-  const photos = await signPhotoLists(cards.map((c) => c.photos ?? []));
-  return cards.map((c, i) => ({
-    ...c,
-    languagesKnown: c.languagesKnown ?? [],
-    familyWords: c.familyWords ?? [],
-    photos: photos[i],
-    horoscopeMatch: null,
-    reasons: reasonsFor(viewer, c, null),
-  }));
+  const [photos, scores] = await Promise.all([signPhotoLists(cards.map((c) => c.photos ?? [])), serverScores(viewer, cards)]);
+  return cards.map((c, i) => {
+    const porutham = scores.get(c.id) ?? null;
+    return {
+      ...c,
+      languagesKnown: c.languagesKnown ?? [],
+      familyWords: c.familyWords ?? [],
+      photos: photos[i],
+      horoscopeMatch: porutham,
+      reasons: reasonsFor(viewer, c, porutham),
+    };
+  });
+}
+
+/** Porutham x/10 from the server. Astrology off for the viewer: no scores and no call (founder, 2026-12-07). */
+async function serverScores(viewer: Profile, cards: MatchProfile[]): Promise<Map<string, number>> {
+  if (!ENGINE_ON || !usesAstrology(viewer)) return new Map();
+  const ids = cards.filter((c) => c.sharesHoroscope).map((c) => c.id);
+  try {
+    return await scorePoruthamsById(viewer.id, ids);
+  } catch (e) {
+    console.warn('Porutham scores unavailable:', e instanceof Error ? e.message : e);
+    return new Map();
+  }
 }
 
 function personaToPool(p: Profile): PoolProfile | null {

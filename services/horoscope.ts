@@ -1,17 +1,20 @@
 import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { NAKSHATRA_SIGNS, RASI_SIGNS } from '@/constants/astro';
 import type { BirthDetails, ChartPlacement, Gender, Horoscope, PaidReport, PoruthamKey, ReportLanguage } from '@/types/domain';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import { supabase } from './supabase';
 import type { PaymentReceipt } from './payments';
 
 /**
  * Horoscope, porutham and the PDF reports, from the South Indian horoscope engine.
  *
  * The engine runs as its own service and needs a secret API key, so the app never calls it directly. It calls
- * the gateway (`app/api/horoscope/[action]+api.ts`), which holds the key server-side and adds it. Locally the
- * gateway runs inside the Expo dev server, so a phone on Expo Go (LAN or tunnel) reaches it through the same
- * address it loads the app from. Phase 5: the same calls move to a Supabase Edge Function; signatures stay.
+ * a gateway that holds the key server-side and adds it:
+ *  - Supabase mode: the `horoscope` Edge Function (supabase/functions/horoscope), which calls the engine on Cloud
+ *    Run and reads other families' birth details itself, so the app sends only profile ids. PDFs are kept in the
+ *    private `reports` bucket and opened with short-lived signed links (`openReport`).
+ *  - Demo mode: `app/api/horoscope/[action]+api.ts` inside the Expo dev server, with the engine on the Mac.
  *
  * Switch it on with EXPO_PUBLIC_USE_HOROSCOPE_ENGINE=1 in .env.local (see docs/HOROSCOPE_ENGINE.md). Off, the
  * app uses deterministic demo values, as before.
@@ -47,6 +50,7 @@ interface GatewayError {
 }
 
 async function callGateway<T>(action: string, body: object): Promise<T> {
+  if (!USE_MOCKS) return callFunction<T>(action, body);
   let res: Response;
   try {
     res = await fetch(`${gatewayOrigin()}/api/horoscope/${action}`, {
@@ -60,6 +64,37 @@ async function callGateway<T>(action: string, body: object): Promise<T> {
   const data = (await res.json().catch(() => ({}))) as T & GatewayError;
   if (!res.ok) throw new Error(data.error ?? `Horoscope engine failed (${res.status})`);
   return data;
+}
+
+/** Supabase mode: the `horoscope` Edge Function, signed in as the current user. */
+async function callFunction<T>(action: string, body: object): Promise<T> {
+  const { data, error } = await supabase().functions.invoke<T & GatewayError>('horoscope', { body: { action, ...body } });
+  if (error) {
+    const context = (error as { context?: Response }).context;
+    const detail = context ? ((await context.json().catch(() => ({}))) as GatewayError).error : undefined;
+    throw new Error(detail ?? 'Couldn’t reach the horoscope engine. Please try again.');
+  }
+  if (!data) throw new Error('The horoscope engine sent nothing back. Please try again.');
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+const REPORT_BUCKET = 'reports/';
+const REPORT_LINK_SECONDS = 10 * 60;
+
+/** Opens a PDF report: a short-lived signed link for kept reports (Supabase), the dev gateway in demo mode. */
+export async function openReport(path: string): Promise<void> {
+  await Linking.openURL(await reportLink(path));
+}
+
+/** A link to open a PDF report with. Kept reports (`reports/…`) get a signed link that expires in 10 minutes. */
+export async function reportLink(path: string): Promise<string> {
+  if (!path.startsWith(REPORT_BUCKET)) return reportUrl(path);
+  const { data, error } = await supabase()
+    .storage.from('reports')
+    .createSignedUrl(path.slice(REPORT_BUCKET.length), REPORT_LINK_SECONDS);
+  if (error || !data) throw new Error('Couldn’t open the report. Please try again.');
+  return data.signedUrl;
 }
 
 /** Birth details in the engine's shape. */
@@ -157,6 +192,12 @@ export async function fetchChartPositions(birth: BirthDetails): Promise<ChartPla
   return r.chart;
 }
 
+/** Supabase mode: another profile's chart, worked out on the server from its id (birth details never reach the app). */
+export async function fetchChartById(profileId: string): Promise<ChartPlacement[]> {
+  const r = await callGateway<{ chart: ChartPlacement[] }>('chart', { profileId });
+  return r.chart;
+}
+
 // ───────────── Porutham score (x/10) for cards and profiles ─────────────
 
 export interface PoruthamCandidate {
@@ -188,6 +229,18 @@ export async function scorePoruthams(
   return out;
 }
 
+/**
+ * Supabase mode: porutham x/10 for profiles the viewer may see, by id. The server reads both horoscopes and skips
+ * anyone (viewer included) who doesn't follow astrology. Missing ids = no score.
+ */
+export async function scorePoruthamsById(viewerId: string, candidateIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (candidateIds.length === 0) return out;
+  const r = await callGateway<{ results: { id: string; score?: number }[] }>('score', { viewerId, candidateIds });
+  for (const x of r.results) if (typeof x.score === 'number') out.set(x.id, x.score);
+  return out;
+}
+
 /** "7.5/10" or "8/10". */
 export function formatPorutham(score: number): string {
   return `${Number.isInteger(score) ? score : score.toFixed(1)}/10`;
@@ -196,7 +249,7 @@ export function formatPorutham(score: number): string {
 // ───────────── Paid PDF reports ─────────────
 
 export interface ReportResult {
-  /** App-relative path; open with `reportUrl(path)`. */
+  /** `reports/…` (Supabase) or an app-relative gateway path (demo); open with `openReport(path)`. */
   pdfPath: string;
 }
 
@@ -221,6 +274,25 @@ export async function requestPoruthamReport(
     bride: toPerson(bride.birth, bride.name),
     groom: toPerson(groom.birth, groom.name),
   });
+}
+
+/** Supabase mode: the porutham report by profile ids; the server reads both birth details. */
+export async function requestPoruthamReportById(
+  viewerId: string,
+  matchId: string,
+  language: ReportLanguage,
+  receipt: PaymentReceipt,
+): Promise<ReportResult> {
+  return callGateway<ReportResult>('porutham-report', { viewerId, matchId, language, receipt });
+}
+
+/** Supabase mode: the full horoscope report by profile id; the server reads the birth details. */
+export async function requestFullReportById(
+  profileId: string,
+  language: ReportLanguage,
+  receipt: PaymentReceipt,
+): Promise<ReportResult> {
+  return callGateway<ReportResult>('full-report', { profileId, language, receipt });
 }
 
 /** The detailed horoscope report (dasa bhukti timeline) for one profile. Only after payment. */

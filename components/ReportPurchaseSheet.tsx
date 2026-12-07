@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radius, space } from '@/constants/theme';
-import { REPORT_PRODUCTS, reportUrl, type ReportResult } from '@/services/horoscope';
+import { REPORT_PRODUCTS, reportLink, type ReportResult } from '@/services/horoscope';
 import { payForReport, type PaymentReceipt } from '@/services/payments';
 import { useLanguage } from '@/state/language';
 import type { PaidReport, ReportLanguage } from '@/types/domain';
@@ -54,7 +54,7 @@ export function ReportPurchaseSheet({ product, visible, onClose, makeReport, for
       const receipt = await payForReport(product);
       setBusy('making');
       const r = await makeReport(language, receipt);
-      const url = reportUrl(r.pdfPath);
+      const url = await reportLink(r.pdfPath);
       setPdf(url);
       onMade?.();
       await Linking.openURL(url);

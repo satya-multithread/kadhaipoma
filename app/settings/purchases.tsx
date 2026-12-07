@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyState, formatDate, styles } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
-import { REPORT_PRODUCTS, reportUrl } from '@/services/horoscope';
+import { REPORT_PRODUCTS, openReport } from '@/services/horoscope';
 import { profileName } from '@/services/matches';
 import { usesAstrology } from '@/services/permissions';
 import { listSavedReports } from '@/services/reports';
@@ -56,7 +56,7 @@ export default function PurchasesScreen() {
               </Text>
             </View>
             <Pressable
-              onPress={() => Linking.openURL(reportUrl(r.pdfPath))}
+              onPress={() => openReport(r.pdfPath).catch((e: unknown) => Alert.alert(e instanceof Error ? e.message : String(e)))}
               accessibilityRole="link"
               accessibilityLabel={`${t('View')}: ${t(REPORT_PRODUCTS[r.product].title)}`}
               style={({ pressed }) => [s.view, pressed && { opacity: 0.7 }]}

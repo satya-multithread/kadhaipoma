@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, space } from '@/constants/theme';
-import { REPORT_PRODUCTS, reportUrl } from '@/services/horoscope';
+import { REPORT_PRODUCTS, openReport } from '@/services/horoscope';
 import { useT } from '@/state/language';
 import type { SavedReport } from '@/types/domain';
 import { formatDate, styles } from './ui';
@@ -16,7 +16,7 @@ export function SavedReports({ reports }: { reports: SavedReport[] }) {
       {reports.map((r) => (
         <Pressable
           key={r.id}
-          onPress={() => Linking.openURL(reportUrl(r.pdfPath))}
+          onPress={() => openReport(r.pdfPath).catch((e: unknown) => Alert.alert(e instanceof Error ? e.message : String(e)))}
           accessibilityRole="link"
           style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}
         >
