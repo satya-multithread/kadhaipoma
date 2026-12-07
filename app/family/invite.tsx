@@ -8,7 +8,6 @@ import { Alert, Platform, Pressable, Share, Text, View } from 'react-native';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { Button, Card, Field, styles } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
-import { USE_MOCKS } from '@/services/config';
 import {
   INVITE_FOR,
   cancelInvite,
@@ -39,7 +38,8 @@ export default function InviteFamilyScreen() {
   const [sending, setSending] = useState(false);
   const [invites, setInvites] = useState<FamilyInvite[]>([]);
   const [family, setFamily] = useState<(FamilyLink & { guardianName: string })[]>([]);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  /** After saving: who it's for and how they'll sign in. Nothing is emailed or texted (yet); they join by signing in. */
+  const [sentTo, setSentTo] = useState<{ who: string; method: SignInMethod } | null>(null);
   const [invitedAs, setInvitedAs] = useState<InviteFor | null>(null);
   /** Set when Send is tapped without picking who they are (docs/DESIGN.md: say what's missing). */
   const [askWho, setAskWho] = useState(false);
@@ -107,12 +107,12 @@ export default function InviteFamilyScreen() {
     try {
       const invite = await createInvite(session!.userId, activeProfile!.id, method, value, invitedAs);
       setInvites(await listInvites(activeProfile!.id));
-      setSentTo(`${labelOf(invite.invitedAs)}, ${shown(invite)}`);
+      setSentTo({ who: labelOf(invite.invitedAs), method: invite.method === 'phone' ? 'phone' : 'email' });
       setValue('');
       setInvitedAs(null);
       setAskWho(false);
     } catch (e) {
-      Alert.alert('Couldn’t send the invite', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('Couldn’t save the invite'), e instanceof Error ? e.message : String(e));
     } finally {
       setSending(false);
     }
@@ -181,8 +181,8 @@ export default function InviteFamilyScreen() {
             autoCapitalize="none"
             hint={
               method === 'phone'
-                ? 'Indian mobile number. We’ll send them an SMS with a link.'
-                : 'We’ll email them a link.'
+                ? t('Indian mobile number. They join by signing in to Kadhaipoma with it.')
+                : t('They join by signing in to Kadhaipoma with this email.')
             }
           />
         )}
@@ -259,13 +259,16 @@ export default function InviteFamilyScreen() {
             <Button title={t('Make a code')} onPress={makeCode} loading={sending} icon="key-outline" />
           )
         ) : (
-          <Button title="Send invite" onPress={send} loading={sending} icon="paper-plane-outline" />
+          <Button title={t('Save invite')} onPress={send} loading={sending} icon="person-add-outline" />
         )}
         {sentTo && (
           <Text style={[styles.muted, { marginTop: space(3), color: colors.success }]}>
-            ✓ Invite ready for {sentTo}. When they sign in with it, they’ll join {self ? 'your' : `${first}’s`} family
-            here.
-            {USE_MOCKS ? ' (Demo: no SMS or email is actually sent.)' : ''}
+            {t(
+              sentTo.method === 'phone'
+                ? '✓ Invite saved for {who}. Ask them to sign in to Kadhaipoma with this mobile number, and they’ll join the family.'
+                : '✓ Invite saved for {who}. Ask them to sign in to Kadhaipoma with this email, and they’ll join the family.',
+              { who: t(sentTo.who) },
+            )}
           </Text>
         )}
       </Card>

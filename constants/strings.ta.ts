@@ -176,6 +176,16 @@ export const TA: Record<string, string> = {
   'Shortlist {name}': '{name}-ஐத் தேர்வுப் பட்டியலில் சேர்',
   Shortlisted: 'பட்டியலில் உள்ளது',
   'Invite sent': 'அழைப்பு அனுப்பப்பட்டது',
+  'Save invite': 'அழைப்பைச் சேமி',
+  'Couldn’t save the invite': 'அழைப்பைச் சேமிக்க முடியவில்லை',
+  'Indian mobile number. They join by signing in to Kadhaipoma with it.':
+    'இந்திய மொபைல் எண். இந்த எண்ணுடன் கதைப்போமாவில் உள்நுழைந்தால் அவர்கள் சேர்வார்கள்.',
+  'They join by signing in to Kadhaipoma with this email.':
+    'இந்த மின்னஞ்சலுடன் கதைப்போமாவில் உள்நுழைந்தால் அவர்கள் சேர்வார்கள்.',
+  '✓ Invite saved for {who}. Ask them to sign in to Kadhaipoma with this mobile number, and they’ll join the family.':
+    '✓ {who}-க்கான அழைப்பு சேமிக்கப்பட்டது. இந்த மொபைல் எண்ணுடன் கதைப்போமாவில் உள்நுழையச் சொல்லுங்கள்; அவர்கள் குடும்பத்தில் சேர்வார்கள்.',
+  '✓ Invite saved for {who}. Ask them to sign in to Kadhaipoma with this email, and they’ll join the family.':
+    '✓ {who}-க்கான அழைப்பு சேமிக்கப்பட்டது. இந்த மின்னஞ்சலுடன் கதைப்போமாவில் உள்நுழையச் சொல்லுங்கள்; அவர்கள் குடும்பத்தில் சேர்வார்கள்.',
   'Invite {name}’s family to talk': '{name} குடும்பத்தைப் பேச அழைக்கவும்',
   'Everyone in the family on this profile sees the same list.':
     'இந்தச் சுயவிவரத்தில் உள்ள குடும்பத்தினர் அனைவரும் இதே பட்டியலைப் பார்ப்பார்கள்.',
