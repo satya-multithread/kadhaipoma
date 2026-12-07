@@ -5,6 +5,7 @@ import {
   respondToInterest,
   sendInterest as sendInterestService,
 } from '@/services/matches';
+import { hideProfile, listHidden, unhideProfile } from '@/services/hidden';
 import { listNotifications, markNotificationsRead } from '@/services/notifications';
 import { type SuggestTarget, canDecideFor, suggestTarget } from '@/services/permissions';
 import { getFamilyLinks } from '@/services/profiles';
@@ -55,6 +56,15 @@ interface ShortlistContextValue {
   markAllRead: () => Promise<void>;
   /** Reload invites and the bell (e.g. when a screen comes into focus). */
   refresh: () => Promise<void>;
+  /** Profiles this person chose "Don't show" for: Matches, Favourites and Kalyana Virunthu leave them out. */
+  hidden: Set<string>;
+  /** "Don't show": hides the profile for this person only; nothing else changes (services/hidden.ts). */
+  hide: (matchId: string, name: string) => Promise<void>;
+  /** The last profile hidden, for the "Hidden · Undo" toast (null once undone or dismissed). */
+  lastHidden: { id: string; name: string; at: number } | null;
+  /** Undo, or "Show again" from Settings. */
+  unhide: (matchId: string) => Promise<void>;
+  dismissHidden: () => void;
 }
 
 const ShortlistContext = createContext<ShortlistContextValue | null>(null);
@@ -71,6 +81,8 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   const [suggestedBy, setSuggestedBy] = useState<Record<string, string>>({});
   const [received, setReceived] = useState<SentInterest[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [lastHidden, setLastHidden] = useState<{ id: string; name: string; at: number } | null>(null);
 
   useEffect(() => {
     setShortlisted([]);
@@ -80,6 +92,8 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
     setSuggestedBy({});
     setReceived([]);
     setNotifications([]);
+    setHidden(new Set());
+    setLastHidden(null);
     if (!userId || !activeProfile) return;
     let live = true;
     Promise.all([
@@ -89,7 +103,8 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
       listReceivedInterests(activeProfile.id),
       listNotifications(userId, activeProfile.id),
       listSuggestions(activeProfile.id),
-    ]).then(([list, sentList, links, receivedList, notes, suggestions]) => {
+      listHidden(userId),
+    ]).then(([list, sentList, links, receivedList, notes, suggestions, hiddenList]) => {
       if (!live) return;
       setShortlisted(list);
       setSent(sentList);
@@ -98,6 +113,7 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
       setSuggestedBy(suggestions);
       setReceived(receivedList);
       setNotifications(notes);
+      setHidden(new Set(hiddenList.map((h) => h.id)));
     });
     return () => {
       live = false;
@@ -153,6 +169,32 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
     [userId, profileId, refresh],
   );
 
+  const hide = useCallback(
+    async (matchId: string, name: string) => {
+      if (!userId) return;
+      await hideProfile(userId, matchId);
+      setHidden((h) => new Set(h).add(matchId));
+      setLastHidden({ id: matchId, name, at: Date.now() });
+    },
+    [userId],
+  );
+
+  const unhide = useCallback(
+    async (matchId: string) => {
+      if (!userId) return;
+      await unhideProfile(userId, matchId);
+      setLastHidden((l) => (l?.id === matchId ? null : l));
+      setHidden((h) => {
+        const next = new Set(h);
+        next.delete(matchId);
+        return next;
+      });
+    },
+    [userId],
+  );
+
+  const dismissHidden = useCallback(() => setLastHidden(null), []);
+
   const markAllRead = useCallback(async () => {
     if (!userId) return;
     const ids = notifications.filter((n) => n.unread).map((n) => n.id);
@@ -196,6 +238,11 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
       unread: notifications.filter((n) => n.unread).length,
       markAllRead,
       refresh,
+      hidden,
+      hide,
+      lastHidden,
+      unhide,
+      dismissHidden,
     }),
     [
       shortlisted,
@@ -214,6 +261,11 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
       notifications,
       markAllRead,
       refresh,
+      hidden,
+      hide,
+      lastHidden,
+      unhide,
+      dismissHidden,
     ],
   );
 

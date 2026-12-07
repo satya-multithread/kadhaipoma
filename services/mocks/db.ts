@@ -87,6 +87,8 @@ export interface MockDb {
   suggestions: Map<string, Map<string, string>>;
   /** Contact details per profile, kept apart from profiles so no profile query can carry them. */
   contacts: Map<string, ContactDetails>;
+  /** "Don't show", per person (a viewing choice): user id → (hidden profile id → when it was hidden). */
+  hidden: Map<string, Map<string, string>>;
   sentInterests: SentInterest[];
   familyInvites: FamilyInvite[];
   /** Paid PDF reports, kept with the profile that bought them. */
@@ -155,6 +157,7 @@ function seed(): MockDb {
     shortlists: new Map(),
     suggestions: new Map(),
     contacts: new Map(),
+    hidden: new Map(),
     sentInterests: [],
     familyInvites: [],
     savedReports: [],
@@ -341,13 +344,13 @@ function seedInvites(db: MockDb) {
     },
   );
 
-  // Contact details of the two other families whose invites are accepted (shown only to Karthik's and Divya's side).
+  // Parents' numbers: other families see them masked, and in full once an invite between them is accepted.
   db.contacts.set('f-lavanya', { personName: 'Sekar Natarajan', relation: 'father', phone: '9840012345' });
-  // Arun's family has contact details too, but Divya's invite to them is still waiting: they must stay hidden.
+  // Arun's family has one too, but Divya's invite to them is still waiting: masked.
   db.contacts.set('m-arun', { personName: 'Prakash Natesan', relation: 'father', phone: '9790011223' });
-  db.contacts.set('m-harish', {
-    personName: 'Padma Venkat', relation: 'mother', phone: '9884054321', email: 'padma.venkat@example.com',
-  });
+  db.contacts.set('m-harish', { personName: 'Padma Venkat', relation: 'mother', phone: '9884054321', work: 'School principal' });
+  // Rahul's father, so Divya's side sees a masked number on his profile before any invite is accepted.
+  db.contacts.set('m-rahul', { personName: 'Murugan Subramaniam', relation: 'father', phone: '9443067821' });
 }
 
 export const db: MockDb = seed();

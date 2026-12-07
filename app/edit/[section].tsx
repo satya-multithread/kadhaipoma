@@ -365,16 +365,14 @@ function PartnerForm({ p, userId }: FormProps) {
 }
 
 const CONTACT_RELATIONS: { value: ContactRelation; label: string }[] = [
-  { value: 'self', label: 'The bride/groom' },
   { value: 'father', label: 'Father' },
   { value: 'mother', label: 'Mother' },
-  { value: 'sibling', label: 'Brother / Sister' },
-  { value: 'relative', label: 'Relative' },
+  { value: 'guardian', label: 'Guardian' },
 ];
 
 /**
- * Contact details: who another family should call or write to. Shown to them only after an invite between the
- * two families is accepted; never on the profile others browse.
+ * Contact details: a parent's or guardian's name and mobile number (founder, 2026-12-07: parents' number only).
+ * Other families see it on the profile masked to the last two digits, and in full once an invite is accepted.
  */
 function ContactForm({ p, userId }: FormProps) {
   const { t } = useLanguage();
@@ -383,22 +381,25 @@ function ContactForm({ p, userId }: FormProps) {
   const [personName, setPersonName] = useState('');
   const [relation, setRelation] = useState<ContactRelation | null>(null);
   const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [work, setWork] = useState('');
+  const [had, setHad] = useState(false);
 
   useEffect(() => {
     getOwnContact(userId, p.id).then((c) => {
       if (c) {
         setPersonName(c.personName);
         setRelation(c.relation);
-        setPhone(c.phone ?? '');
-        setEmail(c.email ?? '');
+        setPhone(c.phone);
+        setWork(c.work ?? '');
+        setHad(true);
       }
       setLoaded(true);
     });
   }, [userId, p.id]);
 
   if (!loaded) return null;
-  const empty = !personName.trim() && !phone.trim() && !email.trim();
+  const empty = !personName.trim() && !phone.trim() && !work.trim();
+  const digits = phone.replace(/\D/g, '').slice(-10);
 
   return (
     <FormScroll
@@ -410,20 +411,14 @@ function ContactForm({ p, userId }: FormProps) {
             title={t('Save')}
             loading={saving}
             onPress={() =>
-              save(() =>
-                saveContact(
-                  userId,
-                  p.id,
-                  empty
-                    ? null
-                    : {
-                        personName,
-                        relation: relation ?? 'self',
-                        phone: phone.replace(/\D/g, '').slice(-10) || undefined,
-                        email: email.trim() || undefined,
-                      },
-                ),
-              )
+              save(async () => {
+                if (empty) {
+                  if (had) await saveContact(userId, p.id, null);
+                  return;
+                }
+                if (!relation) throw new Error('Pick father, mother or guardian');
+                await saveContact(userId, p.id, { personName, relation, phone: digits, work: work.trim() || undefined });
+              })
             }
           />
         </View>
@@ -432,29 +427,27 @@ function ContactForm({ p, userId }: FormProps) {
       <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'flex-start' }}>
         <Ionicons name="lock-closed-outline" size={16} color={colors.muted} style={{ marginTop: 2 }} />
         <Text style={[styles.muted, { flex: 1 }]}>
-          {t('Only a family whose invite is accepted sees these. Nobody else, before or after.')}
+          {t('Other families see the number hidden except the last two digits (+91 ***** ***21). The full number shows only to a family whose invite is accepted.')}
         </Text>
       </View>
       <Card>
-        <Field
-          label={t('Who should they ask for?')}
-          value={personName}
-          onChangeText={setPersonName}
-          placeholder={t('e.g. Lakshmi Sundaram')}
-        />
         <ChoiceChips
-          label={t('Who are they to {name}?', { name: p.fullName.split(' ')[0] })}
-          options={CONTACT_RELATIONS.map((o) => ({
-            ...o,
-            label:
-              o.value === 'self'
-                ? t(p.gender === 'female' ? '{name} (the bride)' : '{name} (the groom)', {
-                    name: p.fullName.split(' ')[0],
-                  })
-                : t(o.label),
-          }))}
+          label={t('Who should families call?')}
+          options={CONTACT_RELATIONS.map((o) => ({ ...o, label: t(o.label) }))}
           selected={relation ? [relation] : []}
           onToggle={(v) => setRelation(v as ContactRelation)}
+        />
+        <Field
+          label={t('Their name')}
+          value={personName}
+          onChangeText={setPersonName}
+          placeholder={t('e.g. Ramesh Krishnan')}
+        />
+        <Field
+          label={t('Their work (optional)')}
+          value={work}
+          onChangeText={setWork}
+          placeholder={t('e.g. Retired teacher')}
         />
         <Field
           label={t('Mobile number')}
@@ -463,15 +456,7 @@ function ContactForm({ p, userId }: FormProps) {
           placeholder="98765 43210"
           keyboardType="phone-pad"
         />
-        <Field
-          label={t('Email (optional)')}
-          value={email}
-          onChangeText={setEmail}
-          placeholder="name@example.com"
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        <Text style={styles.hint}>{t('A mobile number or an email is enough.')}</Text>
+        <Text style={styles.hint}>{t('A parent’s or guardian’s number, not the bride’s or groom’s own.')}</Text>
       </Card>
     </FormScroll>
   );

@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, gradientFor, radius, space, wineGradient } from '@/constants/theme';
+import { colors, fonts, gradientFor, placeholderInk, radius, space, virunthuGradient } from '@/constants/theme';
 import { fetchWeddingMatches, upcomingWeddings } from '@/services/discovery';
 import { usesAstrology } from '@/services/permissions';
+import { useShortlist } from '@/state/shortlist';
 import type { Profile, WeddingEvent, WeddingMatch } from '@/types/domain';
 import { NameWithBadge } from './VerifiedBadge';
 import { Button, formatDate, styles } from './ui';
@@ -23,7 +24,10 @@ interface KalyanaVirunthuProps {
 export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: KalyanaVirunthuProps) {
   const upcoming = upcomingWeddings(events);
   const hidden = upcoming.filter((e) => !e.visibleToOthers);
-  const [matches, setMatches] = useState<WeddingMatch[] | null>(null);
+  const [fetched, setMatches] = useState<WeddingMatch[] | null>(null);
+  // "Don't show" applies here too, for the person who chose it.
+  const { hidden: hiddenIds } = useShortlist();
+  const matches = fetched && fetched.filter((x) => !hiddenIds.has(x.attendee.id));
 
   useEffect(() => {
     let live = true;
@@ -47,7 +51,7 @@ export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: Kalyana
   };
 
   return (
-    <LinearGradient colors={wineGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.wrap}>
+    <LinearGradient colors={virunthuGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.wrap}>
       <View style={{ gap: space(1) }}>
         <Text style={[styles.overline, { color: colors.gold }]}>Only on Kadhaipoma</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
@@ -95,11 +99,11 @@ export function KalyanaVirunthu({ viewer, events, onOpenEvent, onScan }: Kalyana
                   >
                     <Text style={s.mono}>{a.name.charAt(0).toUpperCase()}</Text>
                     <View style={s.lock}>
-                      <Ionicons name="lock-closed" size={11} color={colors.primary} />
+                      <Ionicons name="lock-closed" size={11} color={colors.muted} />
                     </View>
                     {usesAstrology(viewer) && a.horoscopeMatch != null && (
                       <View style={s.badge}>
-                        <Ionicons name="sparkles" size={11} color={colors.gold} />
+                        <Ionicons name="sparkles" size={11} color={colors.accentInk} />
                         <Text style={s.badgeText}>{a.horoscopeMatch}/10</Text>
                       </View>
                     )}
@@ -160,10 +164,10 @@ const s = StyleSheet.create({
     gap: space(4),
     marginVertical: space(2),
     borderWidth: 1,
-    borderColor: 'rgba(227,194,122,0.45)',
+    borderColor: 'rgba(227,194,122,0.55)',
   },
   title: {
-    fontFamily: fonts.displayBold,
+    fontFamily: fonts.brand,
     fontSize: 32,
     lineHeight: 36,
     color: '#FBF3E4',
@@ -176,9 +180,9 @@ const s = StyleSheet.create({
   },
   tile: { height: 112, alignItems: 'center', justifyContent: 'center' },
   mono: {
-    fontFamily: fonts.displayBold,
+    fontFamily: fonts.brand,
     fontSize: 60,
-    color: 'rgba(227,194,122,0.55)',
+    color: placeholderInk,
   },
   lock: {
     position: 'absolute',
@@ -195,14 +199,13 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    // The same dark glass pill as on match cards.
-    backgroundColor: 'rgba(20,10,12,0.4)',
+    backgroundColor: 'rgba(255,255,255,0.9)',
     borderRadius: 999,
     paddingHorizontal: space(2),
     paddingVertical: 3,
   },
-  badgeText: { fontSize: 12, fontWeight: '600', color: colors.gold },
-  name: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.text },
+  badgeText: { fontSize: 12, fontWeight: '600', color: colors.accentInk },
+  name: { fontFamily: fonts.semibold, fontSize: 17, color: colors.text },
   at: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,24 +1,27 @@
+import { CormorantGaramond_700Bold, useFonts } from '@expo-google-fonts/cormorant-garamond';
 import {
-  CormorantGaramond_600SemiBold,
-  CormorantGaramond_700Bold,
-  useFonts,
-} from '@expo-google-fonts/cormorant-garamond';
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { wineHeader } from '@/constants/navigation';
+import { stackHeader } from '@/constants/navigation';
 import { SessionProvider, useSession } from '@/state/session';
 import { ShortlistProvider } from '@/state/shortlist';
 import { StoreProvider } from '@/state/store';
 import { LanguageProvider, useT } from '@/state/language';
 
 export default function RootLayout() {
-  // Cormorant Garamond is the display face (docs/DESIGN.md). Fall back to the system font if it fails to load.
+  // Plus Jakarta Sans for headings, Cormorant Garamond for the wordmark (docs/DESIGN.md). System font if they fail.
   const [fontsLoaded, fontError] = useFonts({
-    CormorantGaramond_600SemiBold,
     CormorantGaramond_700Bold,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
   });
   if (!fontsLoaded && !fontError) return null;
 
@@ -29,7 +32,7 @@ export default function RootLayout() {
           <SessionProvider>
             <StoreProvider>
               <ShortlistProvider>
-                <StatusBar style="light" />
+                <StatusBar style="dark" />
                 <Gate />
               </ShortlistProvider>
             </StoreProvider>
@@ -57,7 +60,7 @@ function Gate() {
   return (
     <Stack
       screenOptions={{
-        ...wineHeader,
+        ...stackHeader,
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -83,6 +86,7 @@ function Gate() {
         <Stack.Screen name="notifications" options={{ title: t('Notifications') }} />
         <Stack.Screen name="conversation/[id]" options={{ title: t('Conversation') }} />
         <Stack.Screen name="settings/index" options={{ title: t('Settings') }} />
+        <Stack.Screen name="settings/hidden" options={{ title: t('Hidden profiles') }} />
         <Stack.Screen name="settings/purchases" options={{ title: t('My purchases') }} />
         <Stack.Screen name="settings/payments" options={{ title: t('Payment methods') }} />
         <Stack.Screen name="settings/help" options={{ title: t('Help & support') }} />

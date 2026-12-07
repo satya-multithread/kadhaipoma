@@ -76,7 +76,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.accent,
   },
-  title: { fontFamily: fonts.displayBold, fontSize: 36, color: colors.primaryDark, textAlign: 'center' },
+  title: { fontFamily: fonts.brand, fontSize: 36, color: colors.primaryDark, textAlign: 'center' },
   center: { textAlign: 'center' },
   ask: { gap: space(3), paddingVertical: space(4), borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
 });

@@ -183,7 +183,6 @@ export function BotChat({
   }
 
   const sendDraft = () => draft.trim() && answer(draft.trim());
-  const canChange = Object.keys(answered).length > 0 && !locked;
 
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -227,9 +226,6 @@ export function BotChat({
         </ScrollView>
 
         <View style={s.composer}>
-          {canChange && !editing && !done && Object.keys(answered).length > 0 && (
-            <Text style={s.tip}>{t('Made a mistake? Tap any of your answers above to change it.')}</Text>
-          )}
           {editing && (
             <Pressable
               onPress={() => {
@@ -362,7 +358,7 @@ function Chip({
 
 const s = StyleSheet.create({
   progressTrack: { height: 4, backgroundColor: colors.border },
-  progressFill: { height: 4, backgroundColor: colors.accent },
+  progressFill: { height: 4, backgroundColor: colors.primary },
   bubble: {
     maxWidth: '82%',
     paddingVertical: space(2.5),

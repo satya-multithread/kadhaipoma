@@ -55,6 +55,29 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
   );
 }
 
+/** A light round icon button for headers (bell, settings): 44 across, white with a hairline. */
+export function IconButton({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.7 }]}
+    >
+      <Ionicons name={icon} size={22} color={colors.text} />
+    </Pressable>
+  );
+}
+
 export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
   return (
     <View style={{ marginBottom: space(4) }}>
@@ -71,10 +94,10 @@ export function Card({ children, style }: { children: React.ReactNode; style?: V
 
 type PillTone = 'muted' | 'gold' | 'green' | 'primary';
 const PILL: Record<PillTone, { bg: string; fg: string }> = {
-  muted: { bg: '#F4EDE6', fg: colors.muted },
+  muted: { bg: '#F3EFEC', fg: colors.muted },
   gold: { bg: colors.accentSoft, fg: colors.accentInk },
   green: { bg: colors.successSoft, fg: colors.success },
-  primary: { bg: colors.primarySoft, fg: colors.primary },
+  primary: { bg: colors.primaryTint, fg: colors.primary },
 };
 
 export function Pill({ text, tone = 'muted', icon }: { text: string; tone?: PillTone; icon?: IconName }) {
@@ -82,12 +105,12 @@ export function Pill({ text, tone = 'muted', icon }: { text: string; tone?: Pill
   return (
     <View style={[styles.pill, { backgroundColor: t.bg }]}>
       {icon && <Ionicons name={icon} size={13} color={t.fg} />}
-      <Text style={{ color: t.fg, fontSize: 13, fontWeight: '600' }}>{text}</Text>
+      <Text style={{ color: t.fg, fontSize: 13, fontFamily: fonts.medium }}>{text}</Text>
     </View>
   );
 }
 
-/** A tab screen's title, drawn on the wine band: ivory serif title, short gold rule, soft ivory line under it. */
+/** A tab screen's title in the white header: bold sans title, optional muted line under it. */
 export function ScreenHeader({
   title,
   subtitle,
@@ -100,9 +123,10 @@ export function ScreenHeader({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(3) }}>
       <View style={{ flex: 1, gap: space(1) }}>
-        <Text style={[styles.display, { color: colors.ivory }]}>{title}</Text>
-        <View style={[styles.rule, { backgroundColor: colors.gold }]} />
-        {subtitle ? <Text style={[styles.muted, { color: colors.ivorySoft }]}>{subtitle}</Text> : null}
+        <Text accessibilityRole="header" style={styles.display}>
+          {title}
+        </Text>
+        {subtitle ? <Text style={[styles.muted, { fontSize: 14, lineHeight: 20 }]}>{subtitle}</Text> : null}
       </View>
       {right}
     </View>
@@ -143,7 +167,7 @@ export function SectionHeader({ title, detail }: { title: string; detail?: strin
   );
 }
 
-/** Icon in a soft circle, one serif line, one sentence, optional action. */
+/** Icon in a soft circle, one bold line, one sentence, optional action. */
 export function EmptyState({
   icon,
   title,
@@ -171,16 +195,26 @@ export function EmptyState({
 
 export const styles = StyleSheet.create({
   btn: {
-    minHeight: 50,
+    minHeight: 52,
     paddingVertical: space(3),
     paddingHorizontal: space(5),
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   btnPrimary: { backgroundColor: colors.primary },
   btnSecondary: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.primary },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  btnText: { color: '#fff', fontSize: 16, fontFamily: fonts.semibold },
   label: { fontSize: 14, fontWeight: '600', color: colors.muted, marginBottom: space(1.5) },
   hint: { fontSize: 13, color: colors.muted, marginTop: space(1) },
   input: {
@@ -197,7 +231,7 @@ export const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     padding: space(4),
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
     ...shadow.card,
   },
@@ -206,7 +240,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space(1),
     paddingHorizontal: space(2.5),
-    paddingVertical: space(1),
+    paddingVertical: space(1.25),
     borderRadius: radius.pill,
     alignSelf: 'flex-start',
   },
@@ -214,17 +248,17 @@ export const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  display: { fontFamily: fonts.displayBold, fontSize: 36, lineHeight: 40, color: colors.text },
-  h1: { fontFamily: fonts.displayBold, fontSize: 30, lineHeight: 34, color: colors.text },
-  h2: { fontSize: 18, fontWeight: '700', color: colors.text },
-  title: { fontFamily: fonts.displayBold, fontSize: 23, lineHeight: 28, color: colors.text },
+  display: { fontFamily: fonts.displayBold, fontSize: 26, lineHeight: 32, color: colors.text },
+  h1: { fontFamily: fonts.displayBold, fontSize: 24, lineHeight: 30, color: colors.text },
+  h2: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.text },
+  title: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.text },
   body: { fontSize: 16, color: colors.text, lineHeight: 24 },
   muted: { fontSize: 15, color: colors.muted, lineHeight: 22 },
-  caption: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  caption: { fontSize: 13, fontFamily: fonts.medium, color: colors.muted },
   rule: { width: 36, height: 2, borderRadius: 1, backgroundColor: colors.accent, marginVertical: space(1) },
   overline: {
     fontSize: 12,

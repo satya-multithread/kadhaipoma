@@ -48,6 +48,10 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 - **Settings** (`app/settings/`) holds the profile's matching switches (we follow astrology, caste no bar, pause), language,
   notifications, purchases, help, sign out and delete account. Keep it to four short groups. The Matches caste
   filter only narrows the view; the saved caste preference changes only in Settings or Edit details.
+- **"Don't show"** (`services/hidden.ts`): a viewing choice **per person**, not per profile. Anyone (parent,
+  bride/groom, well-wisher) may hide a profile for themselves; it leaves their own Matches, Favourites and Kalyana
+  Virunthu ("Hidden · Undo"; Settings → Hidden profiles to show again). It never touches invites: theirs still
+  arrive to be answered, ours stay as they are (founder, 2026-12-07).
 - **Still looking?** (`services/statusCheck.ts`): inactive profiles are asked every quarter; paused and married
   profiles never appear in Matches, attendee lists or others' Favourites ("No longer available" where already saved).
   Only the candidate and family answer it, never well-wishers.
@@ -63,8 +67,11 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   flow (Aadhaar via a KYC provider, PLAN.md Phase 5), never from the app. Show it with `components/VerifiedBadge.tsx`
   right after the name, and show nothing when a profile isn't verified.
 - Privacy defaults are on:
-  - photos stay hidden (initial + "Photo after acceptance") and contact details (`services/contacts.ts`) stay hidden until an interest is
-    accepted; a family may choose "Everyone" for photos on the Photos screen (`photoVisibility`, = `blur_photos = false`);
+  - photos stay hidden (initial + "Photo after acceptance") until an interest is accepted;
+  - contact is a **parent's or guardian's** mobile only (`services/contacts.ts`): other families see the relation,
+    name and work, whichever are known ("Father · Murugan Subramaniam · Retired teacher"), and the number masked to
+    the last two digits ("+91 ***** ***21"); in full with tap to call once an invite is accepted. The service masks
+    it; never send the full number to a screen that may not show it; a family may choose "Everyone" for photos on the Photos screen (`photoVisibility`, = `blur_photos = false`);
   - at an event, a user is visible only to other attendees of that same event, and only after turning
     visibility on for that event (default off);
   - invitation images are never shown to other users.
@@ -95,8 +102,9 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 
 ## Design
 - **Read `docs/DESIGN.md` before changing any screen** and follow it: tokens from `constants/theme.ts`, shared
-  pieces from `components/ui.tsx` (Button, Card, Pill, ScreenHeader, SectionHeader, EmptyState), Cormorant Garamond for names
-  and titles, Ionicons for UI icons (no emoji as icons), one primary action per screen.
+  pieces from `components/ui.tsx` (Button, IconButton, Card, Pill, ScreenHeader, SectionHeader, EmptyState), Plus Jakarta
+  Sans (`fonts.*`) for names and titles with the phone's font for body text, Cormorant Garamond (`fonts.brand`) only
+  for the wordmark and signature moments, Ionicons for UI icons (no emoji as icons), one primary action per screen.
 - **Keyboard:** every screen with a text field scrolls with `components/FormScroll.tsx` (react-native-keyboard-controller),
   so the field being typed into always sits just above the keyboard. Chat-style screens use the library's
   `KeyboardAvoidingView` and scroll to the latest message when the keyboard opens. Never use a plain `ScrollView`
@@ -112,8 +120,11 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 - Wherever a rasi or nakshatra name appears, show its icon with `components/AstroIcon.tsx` (`docs/ASTRO_SYMBOLS.md`).
   Show only the icon and the name: never write what the symbol is ("Makara (crocodile)", "Drum"), anywhere
   in the app or in screen-reader labels. It confuses families (founder, 2026-12-06).
-- Tab screens use `components/TabScreen.tsx` (wine header band, ivory content); stack headers use `wineHeader`
-  from `constants/navigation.ts`.
+- Tab screens use `components/TabScreen.tsx` (white header, off-white content); stack headers use `stackHeader`
+  from `constants/navigation.ts`. Wine fills are for the main button, active states and the signature surfaces
+  (welcome, Kalyana Virunthu) only; gold is a small accent (porutham, horoscope). Photo placeholders are always
+  pale (`portraitGradients`, `placeholderInk`, grey lock and words), never dark; only Kalyana Virunthu is a dark
+  block (`virunthuGradient`).
 
 ## Code style
 - Functional React components only. Strict TypeScript: explicit `interface`s for props and data, no `any`.

@@ -33,7 +33,7 @@ export function ActingForSwitcher() {
         <Text style={s.triggerName} numberOfLines={1}>
           {first}
         </Text>
-        <Ionicons name="chevron-down" size={14} color={colors.gold} />
+        <Ionicons name="chevron-down" size={14} color={colors.primary} />
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -83,11 +83,11 @@ const s = StyleSheet.create({
     marginBottom: space(2),
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: 'rgba(227,194,122,0.45)',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  triggerSmall: { color: colors.ivorySoft, fontSize: 12 },
-  triggerName: { color: colors.gold, fontSize: 14, fontWeight: '700', maxWidth: 160 },
+  triggerSmall: { color: colors.muted, fontSize: 13 },
+  triggerName: { color: colors.primary, fontSize: 14, fontFamily: fonts.semibold, maxWidth: 160 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(20,10,12,0.45)' },
   sheet: {
     position: 'absolute',
@@ -101,7 +101,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: space(2) },
-  title: { fontFamily: fonts.display, fontSize: 24, color: colors.text },
+  title: { fontFamily: fonts.display, fontSize: 20, color: colors.text },
   muted: { fontSize: 14, color: colors.muted },
   row: {
     flexDirection: 'row',

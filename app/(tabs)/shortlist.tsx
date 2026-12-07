@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
+import { HiddenToast } from '@/components/HiddenToast';
 import { LiveMatchCard } from '@/components/MatchCard';
 import { UnavailableRow } from '@/components/UnavailableRow';
 import { TabScreen } from '@/components/TabScreen';
@@ -18,7 +19,9 @@ export default function FavouritesScreen() {
   const router = useRouter();
   const t = useT();
   const { activeProfile: viewer } = useSession();
-  const { shortlisted, sentTo, sent: sentInterests, decide } = useShortlist();
+  const { shortlisted: allSaved, sentTo, sent: sentInterests, decide, hidden } = useShortlist();
+  // Profiles this person chose "Don't show" for stay out of their view (the shared list itself is unchanged).
+  const shortlisted = allSaved.filter((id) => !hidden.has(id));
   const [profiles, setProfiles] = useState<Record<string, MatchProfile> | null>(null);
 
   const ids = [...new Set([...sentTo, ...shortlisted])];
@@ -53,11 +56,12 @@ export default function FavouritesScreen() {
 
   return (
     <TabScreen
+      footer={<HiddenToast />}
       header={<ScreenHeader title={t('Favourites')} subtitle={t('Everyone in the family on this profile sees the same list.')} />}
     >
       {decide && !decide.allowed && (
-        <Card style={{ backgroundColor: colors.accentSoft, borderColor: colors.accentSoft }}>
-          <Text style={[styles.body, { color: colors.accentInk }]}>{t(decide.reason, decide.params)}</Text>
+        <Card style={{ backgroundColor: colors.primaryTint, borderColor: 'transparent', boxShadow: 'none' }}>
+          <Text style={[styles.body, { color: colors.text }]}>{t(decide.reason, decide.params)}</Text>
         </Card>
       )}
 

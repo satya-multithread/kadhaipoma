@@ -26,8 +26,8 @@ import type { FamilyLink } from '@/types/domain';
 
 /**
  * Settings: four short groups, nothing more (founder, 2026-12-07: "keep it very simple").
- *   Matching: horoscope matching, caste no bar (saved on the profile; the feed applies them both ways), pause my
- *             profile, or "Marked as married · Undo" after the quarterly check (services/statusCheck.ts)
+ *   Matching: horoscope matching, caste no bar (saved on the profile; the feed applies them both ways), who sees
+ *             photos, hidden profiles ("Don't show"), pause my profile, or "Marked as married · Undo" after the quarterly check (services/statusCheck.ts)
  *   Account: verified (or "Get verified · Coming soon"), language, notifications
  *   Payments: my purchases, payment methods
  *   Help: help & support, privacy, terms, sign out, delete account
@@ -37,7 +37,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const t = useT();
   const { session, account, activeProfile: p, refresh, signOut } = useSession();
-  const { refresh: refreshBell } = useShortlist();
+  const { refresh: refreshBell, hidden } = useShortlist();
   const [devNote, setDevNote] = useState<string | null>(null);
   const [links, setLinks] = useState<FamilyLink[] | null>(null);
   const [notify, setNotify] = useState(true);
@@ -114,6 +114,20 @@ export default function SettingsScreen() {
       setDevNote(`Asked ${r.asked.length}, paused ${r.paused.length}`);
     });
 
+  // "Don't show" is each person's own list; well-wishers (no Matching group) find it under Account.
+  const hiddenRow = (
+    <SettingsRow
+      icon="eye-off-outline"
+      label={t('Hidden profiles')}
+      detail={
+        hidden.size === 0
+          ? t('None yet. “Don’t show” on a match card hides it.')
+          : t(hidden.size === 1 ? '1 profile' : '{n} profiles', { n: hidden.size })
+      }
+      onPress={() => router.push('/settings/hidden')}
+    />
+  );
+
   return (
     <ScrollView contentContainerStyle={{ padding: space(4), gap: space(6), paddingBottom: space(10) }}>
       {canChange && (
@@ -140,6 +154,7 @@ export default function SettingsScreen() {
             detail={t((p.photoVisibility ?? 'accepted') === 'everyone' ? 'Everyone' : 'After an invite is accepted')}
             onPress={() => router.push('/photos')}
           />
+          {hiddenRow}
           {p.status === 'married' ? (
             <SettingsRow
               icon="heart-outline"
@@ -187,6 +202,7 @@ export default function SettingsScreen() {
             }
           />
         )}
+        {!canChange && hiddenRow}
         <SettingsRow icon="language-outline" label={t('Language')} right={<LanguageToggle />} />
         <SettingsRow
           icon="notifications-outline"

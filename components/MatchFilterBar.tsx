@@ -63,7 +63,7 @@ function withFilter(filters: MatchFilters, key: FilterKey, value: string | null)
   return next;
 }
 
-const activeCount = (f: MatchFilters) => (Object.keys(f) as FilterKey[]).filter((k) => f[k] != null).length;
+export const activeCount = (f: MatchFilters) => (Object.keys(f) as FilterKey[]).filter((k) => f[k] != null).length;
 
 interface MatchFilterBarProps {
   filters: MatchFilters;
@@ -73,16 +73,26 @@ interface MatchFilterBarProps {
   astrology?: boolean;
   /** The profile's saved caste preference in words ("Caste no bar", or the castes), shown under Community. */
   savedCaste?: string;
+  /** "All filters" is opened from the Filter half of the bar at the bottom of Matches (`SortFilterBar`). */
+  allOpen: boolean;
+  onAllOpenChange: (open: boolean) => void;
 }
 
 /**
- * The filter row at the top of the matches feed: age, community, location, star/rasi and horoscope match, always
- * visible like standard matrimony apps. Tapping a chip opens a small sheet with that filter's choices; the filter
- * icon at the start opens every filter at once, grouped, on one page. Both edit the same filters.
+ * The quick filter chips at the top of the matches feed: age, community, location, star/rasi and horoscope match,
+ * like standard matrimony apps. Tapping a chip opens a small sheet with that filter's choices; "Filter" in the bar at
+ * the bottom opens every filter at once, grouped, on one page. Both edit the same filters.
  */
-export function MatchFilterBar({ filters, options, onChange, astrology = true, savedCaste }: MatchFilterBarProps) {
+export function MatchFilterBar({
+  filters,
+  options,
+  onChange,
+  astrology = true,
+  savedCaste,
+  allOpen,
+  onAllOpenChange: setAllOpen,
+}: MatchFilterBarProps) {
   const [open, setOpen] = useState<FilterKey | null>(null);
-  const [allOpen, setAllOpen] = useState(false);
   const t = useT();
   const plain = (xs: string[]): Choice[] => xs.map((x) => ({ value: x, label: x }));
 
@@ -187,19 +197,6 @@ export function MatchFilterBar({ filters, options, onChange, astrology = true, s
         style={{ marginHorizontal: -space(4) }}
         contentContainerStyle={{ gap: space(2), paddingHorizontal: space(4) }}
       >
-        <Pressable
-          onPress={() => setAllOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={active > 0 ? t('All filters, {n} on', { n: active }) : t('All filters')}
-          style={({ pressed }) => [s.lead, active > 0 && s.leadOn, pressed && { opacity: 0.75 }]}
-        >
-          <Ionicons name="options-outline" size={20} color={active > 0 ? '#fff' : colors.text} />
-          {active > 0 && (
-            <View style={s.badge}>
-              <Text style={s.badgeText}>{active}</Text>
-            </View>
-          )}
-        </Pressable>
         {active > 0 && (
           <Chip label={t('Clear')} icon="close" selected={false} onPress={() => onChange(NO_FILTERS)} subtle />
         )}
@@ -294,7 +291,7 @@ interface AllFiltersSheetProps {
 
 /**
  * Every filter on one page, under a few headings. Choices are kept as a draft until "Show matches", so people can
- * pick several at once; "Clear all" empties the draft. Opened from the filter icon at the start of the chip row.
+ * pick several at once; "Clear all" empties the draft. Opened from "Filter" in the bar at the bottom of Matches.
  */
 function AllFiltersSheet({ defs, filters, onClose, onApply }: AllFiltersSheetProps) {
   const t = useT();
@@ -388,30 +385,6 @@ function Chip({ label, selected, onPress, subtle, chevron, icon, rasiName }: Chi
 }
 
 const s = StyleSheet.create({
-  lead: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  leadOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  badge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.gold,
-  },
-  badgeText: { fontSize: 11, fontWeight: '800', color: colors.primaryDark },
   allHeader: {
     flexDirection: 'row',
     alignItems: 'center',

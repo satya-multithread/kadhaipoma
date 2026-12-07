@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import React from 'react';
 import { Pressable, Text } from 'react-native';
-import { wineHeader } from '@/constants/navigation';
+import { stackHeader } from '@/constants/navigation';
 import { colors } from '@/constants/theme';
 import { useSession } from '@/state/session';
 import { useT } from '@/state/language';
@@ -11,14 +11,14 @@ export default function OnboardingLayout() {
   const t = useT();
   const signOutButton = () => (
     <Pressable onPress={signOut} accessibilityRole="button" hitSlop={8}>
-      <Text style={{ color: colors.gold, fontWeight: '600' }}>{t('Sign out')}</Text>
+      <Text style={{ color: colors.primary, fontWeight: '600' }}>{t('Sign out')}</Text>
     </Pressable>
   );
 
   return (
     <Stack
       screenOptions={{
-        ...wineHeader,
+        ...stackHeader,
         headerBackVisible: false,
         headerRight: signOutButton,
       }}

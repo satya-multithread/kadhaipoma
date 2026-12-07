@@ -160,14 +160,13 @@ export const partnerPrefsSchema = z
     message: 'The shortest height should be below the tallest.',
   });
 
-/** Contact details: a name, who they are, and a mobile number or an email (at least one). */
-export const contactSchema = z
-  .object({
-    personName: z.string().trim().min(2, 'Please add the name to ask for'),
-    relation: z.enum(['self', 'father', 'mother', 'sibling', 'relative']),
-    phone: z.string().trim().optional(),
-    email: z.string().trim().optional(),
-  })
-  .refine((c) => !!c.phone || !!c.email, { message: 'Add a mobile number or an email' })
-  .refine((c) => !c.phone || phoneSchema.safeParse(c.phone).success, { message: 'Enter a 10-digit mobile number' })
-  .refine((c) => !c.email || emailSchema.safeParse(c.email).success, { message: 'Enter a valid email address' });
+/** Contact details: who they are (father, mother, guardian) and their mobile; their name and work if they like. */
+export const contactSchema = z.object({
+  personName: z.string().trim().refine((v) => v === '' || v.length >= 2, { message: 'Please add the name to ask for' }),
+  relation: z.enum(['father', 'mother', 'guardian']),
+  phone: z
+    .string()
+    .trim()
+    .refine((v) => phoneSchema.safeParse(v).success, { message: 'Enter a 10-digit mobile number' }),
+  work: z.string().trim().max(60).optional(),
+});

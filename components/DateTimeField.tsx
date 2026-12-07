@@ -136,7 +136,7 @@ const s = StyleSheet.create({
     paddingTop: space(3),
   },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space(2) },
-  title: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.text },
+  title: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.text },
   cancel: { fontSize: 16, color: colors.muted, fontWeight: '600' },
   done: { fontSize: 16, color: colors.primary, fontWeight: '800' },
   preview: { textAlign: 'center', fontSize: 15, color: colors.accentInk, fontWeight: '600', marginTop: space(1) },

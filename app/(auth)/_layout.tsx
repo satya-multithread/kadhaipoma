@@ -1,12 +1,12 @@
 import { Stack } from 'expo-router';
 import React from 'react';
-import { wineHeader } from '@/constants/navigation';
+import { stackHeader } from '@/constants/navigation';
 
 export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
-        ...wineHeader,
+        ...stackHeader,
       }}
     >
       <Stack.Screen name="welcome" options={{ headerShown: false }} />

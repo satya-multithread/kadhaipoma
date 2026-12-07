@@ -124,7 +124,7 @@ const s = StyleSheet.create({
     paddingTop: space(4),
   },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(2) },
-  title: { fontFamily: fonts.displayBold, fontSize: 24, color: colors.text, flex: 1 },
+  title: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.text, flex: 1 },
   test: {
     flexDirection: 'row',
     gap: space(2),

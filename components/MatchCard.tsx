@@ -1,20 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { RasiStar } from './AstroIcon';
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, gradientFor, radius, space } from '@/constants/theme';
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { colors, fonts, gradientFor, placeholderInk, radius, space } from '@/constants/theme';
 import { formatPorutham } from '@/services/horoscope';
 import { formatHeight } from '@/services/onboardingScript';
 import { useFinishFirst } from '@/state/finishFirst';
 import { useShortlist } from '@/state/shortlist';
 import { useSession } from '@/state/session';
 import { type SuggestTarget, usesAstrology } from '@/services/permissions';
-import type { MatchProfile } from '@/types/domain';
+import type { MatchProfile, MatchReason } from '@/types/domain';
 import { HeartButton } from './HeartButton';
 import { Card, type IconName, Pill } from './ui';
 import { NameWithBadge } from './VerifiedBadge';
-import { useT } from '@/state/language';
+import { type Translate, useT } from '@/state/language';
 
 interface MatchAvatarProps {
   name: string;
@@ -26,7 +26,7 @@ interface MatchAvatarProps {
 
 /**
  * A profile's small photo. When the viewer may not see it yet (only after an accepted invite, by default), or there
- * is none, a warm gradient with a serif monogram stands in, with a lock when a photo exists but is hidden.
+ * is none, a pale warm tint with a soft serif monogram stands in, with a grey lock when a photo exists but is hidden.
  */
 export function MatchAvatar({ name, hasPhoto, size = 72, photoUri }: MatchAvatarProps) {
   const initial = name.trim().charAt(0).toUpperCase();
@@ -49,80 +49,140 @@ export function MatchAvatar({ name, hasPhoto, size = 72, photoUri }: MatchAvatar
       <Text style={[s.initial, { fontSize: size * 0.42 }]}>{initial}</Text>
       {hasPhoto && (
         <View style={s.lockDot}>
-          <Ionicons name="lock-closed" size={Math.max(10, size * 0.14)} color={colors.primary} />
+          <Ionicons name="lock-closed" size={Math.max(10, size * 0.14)} color={colors.muted} />
         </View>
       )}
     </LinearGradient>
   );
 }
 
+/** Days a profile counts as "Newly joined" on its card. */
+const NEW_DAYS = 14;
+
+function isNew(joinedAt?: string): boolean {
+  return !!joinedAt && Date.now() - new Date(joinedAt).getTime() < NEW_DAYS * 86_400_000;
+}
+
+interface CardPhotoProps {
+  m: MatchProfile;
+  /** Opens the profile. The heart and "View horoscope" sit beside this, not inside it (no button in a button). */
+  onPress: () => void;
+  shortlisted: boolean;
+  onToggleShortlist: () => Promise<void>;
+  /** Shown only when both families follow astrology: opens the horoscope part of their profile. */
+  onViewHoroscope?: () => void;
+  /** The viewer follows astrology: the porutham (or "Horoscope not a priority") sits on the photo, bottom left. */
+  astrology: boolean;
+}
+
 /**
- * The large portrait at the top of a match card: gradient, monogram, name over a soft shade, and the porutham
- * score at the top right in the same glass pill as the photo note (sparkle and score in gold). With no horoscope of their own yet, the viewer sees how to get one instead.
+ * The big photo at the top of a match card (founder, 2026-12-07: "like the Newly joined profile"): the full card
+ * width, square, cropped to fill and never squeezed. On it: "Newly joined" (top left), the heart (top right) and
+ * "View horoscope" (bottom right). When the viewer may not see the photo yet, or there is none, a shorter band
+ * with the initial and "Photo after acceptance".
  */
-function Portrait({ m, poruthamHint, astrology }: { m: MatchProfile; poruthamHint: boolean; astrology: boolean }) {
+function CardPhoto({ m, onPress, shortlisted, onToggleShortlist, onViewHoroscope, astrology }: CardPhotoProps) {
   const t = useT();
-  // The main photo, when this viewer may see it; otherwise the monogram and the photo note.
+  // On narrow phones the porutham and "View horoscope" can't both fit in words: the planet alone stands for it.
+  const { width } = useWindowDimensions();
+  const compactHoro = width < 360 && astrology && m.sharesHoroscope && m.horoscopeMatch != null;
   const main = m.photos[0];
-  return (
-    <LinearGradient colors={gradientFor(m.name)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.portrait}>
-      {main ? (
-        <Image
-          source={{ uri: main.uri }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          accessibilityIgnoresInvertColors
-        />
-      ) : (
-        <Text style={s.monogram}>{m.name.trim().charAt(0).toUpperCase()}</Text>
+  const note = main ? null : t(m.hasPhoto ? 'Photo after acceptance' : 'No photo yet');
+  const overlays = (
+    <>
+      {isNew(m.joinedAt) && (
+        <View style={[s.chip, s.chipTopLeft]}>
+          <Text style={s.chipText}>{t('Newly joined')}</Text>
+        </View>
       )}
-      <View style={s.topRow}>
-        {main ? (
-          <View />
-        ) : (
-          <View style={s.glass}>
-            <Ionicons name={m.hasPhoto ? 'lock-closed' : 'image-outline'} size={12} color="#fff" />
-            <Text style={s.glassText} numberOfLines={1}>
-              {t(m.hasPhoto ? 'Photo after acceptance' : 'No photo yet')}
-            </Text>
-          </View>
-        )}
-        {!astrology ? null : !m.sharesHoroscope ? (
-          <View style={s.glass}>
-            <Text style={s.glassText} numberOfLines={1}>
-              {t('Horoscope not a priority')}
-            </Text>
-          </View>
-        ) : m.horoscopeMatch != null ? (
-          // Same glass pill as "Photo after acceptance"; only the sparkle and the score are gold.
-          <View
-            style={s.glass}
-            accessible
-            accessibilityLabel={t('Porutham {score}', { score: formatPorutham(m.horoscopeMatch) })}
-          >
-            <Ionicons name="sparkles" size={12} color={colors.gold} />
-            <Text style={s.glassText} numberOfLines={1}>
-              {t('Porutham')} <Text style={{ color: colors.gold }}>{formatPorutham(m.horoscopeMatch)}</Text>
-            </Text>
-          </View>
-        ) : poruthamHint ? (
-          <View style={s.glass}>
-            <Ionicons name="sparkles-outline" size={12} color={colors.gold} />
-            <Text style={s.glassText} numberOfLines={1}>
-              {t('Add birth details to see porutham')}
-            </Text>
-          </View>
-        ) : null}
+      <View style={s.heartSpot}>
+        <HeartButton saved={shortlisted} onToggle={onToggleShortlist} name={m.name} size={40} />
       </View>
-      <LinearGradient colors={['rgba(20,10,12,0)', 'rgba(20,10,12,0.7)']} style={s.shade}>
-        <NameWithBadge verified={m.verified} style={s.name} numberOfLines={1}>
-          {m.name}, {m.age}
-        </NameWithBadge>
-        <Text style={s.sub} numberOfLines={1}>
-          {m.profession} · {m.city}
-        </Text>
-      </LinearGradient>
+      <PhotoPorutham m={m} astrology={astrology} />
+      {onViewHoroscope && (
+        <Pressable
+          onPress={onViewHoroscope}
+          accessibilityRole="button"
+          accessibilityLabel={t('View {name}’s horoscope', { name: m.name.split(' ')[0] })}
+          hitSlop={6}
+          style={({ pressed }) => [s.chip, s.chipBottomRight, s.horoChip, pressed && { opacity: 0.85 }]}
+        >
+          <Ionicons name="planet-outline" size={compactHoro ? 18 : 15} color={colors.primary} />
+          {!compactHoro && <Text style={[s.chipText, { color: colors.primary }]}>{t('View horoscope')}</Text>}
+        </Pressable>
+      )}
+    </>
+  );
+  if (main) {
+    return (
+      <View style={s.photo}>
+        <Pressable onPress={onPress} style={StyleSheet.absoluteFill} accessibilityLabel={t('Photo of {name}', { name: m.name })}>
+          <Image
+            source={{ uri: main.uri }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </Pressable>
+        {overlays}
+      </View>
+    );
+  }
+  return (
+    <LinearGradient colors={gradientFor(m.name)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.band}>
+      {/* The initial and the grey note sit above the bottom edge, so they never meet "View horoscope". */}
+      <Pressable onPress={onPress} style={[StyleSheet.absoluteFill, s.bandPress]} accessibilityLabel={note ?? undefined}>
+        <Text style={s.bandInitial}>{m.name.trim().charAt(0).toUpperCase()}</Text>
+        <View style={s.bandNote}>
+          {m.hasPhoto && <Ionicons name="lock-closed" size={12} color={colors.muted} />}
+          <Text style={s.bandNoteText}>{note}</Text>
+        </View>
+      </Pressable>
+      {overlays}
     </LinearGradient>
+  );
+}
+
+/**
+ * The porutham on the photo, bottom left (founder, 2026-12-07: "all 4 corners of the photo for some intel"), or
+ * "Horoscope not a priority". Nothing when the viewer doesn't follow astrology or there's no score yet.
+ */
+function PhotoPorutham({ m, astrology }: { m: MatchProfile; astrology: boolean }) {
+  const t = useT();
+  if (!astrology) return null;
+  if (!m.sharesHoroscope) {
+    return (
+      <View style={[s.chip, s.chipBottomLeft]}>
+        <Text style={s.chipText}>{t('Horoscope not a priority')}</Text>
+      </View>
+    );
+  }
+  if (m.horoscopeMatch == null) return null;
+  return (
+    <View
+      style={[s.chip, s.chipBottomLeft]}
+      accessible
+      accessibilityLabel={t('Porutham {score}', { score: formatPorutham(m.horoscopeMatch) })}
+    >
+      <Ionicons name="sparkles" size={13} color={colors.accentInk} />
+      <Text style={[s.chipText, { color: colors.accentInk }]}>
+        {t('Porutham')} {formatPorutham(m.horoscopeMatch)}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * Under the facts, only when the viewer follows astrology but has no horoscope yet: how to see porutham.
+ */
+function HoroscopePill({ m, poruthamHint, astrology }: { m: MatchProfile; poruthamHint: boolean; astrology: boolean }) {
+  const t = useT();
+  if (!astrology || !m.sharesHoroscope || m.horoscopeMatch != null || !poruthamHint) return null;
+  return (
+    <View style={s.quiet}>
+      <Ionicons name="sparkles-outline" size={12} color={colors.gold} />
+      <Text style={s.quietText}>{t('Add birth details to see porutham')}</Text>
+    </View>
   );
 }
 
@@ -159,6 +219,16 @@ interface MatchCardProps {
   onToggleShortlist: () => Promise<void>;
   /** Opens the send-interest step (reason + weekly-limit check); never sends on one tap. */
   onSendInterest: () => void;
+  /** "Don't show": hides the profile for this person only. */
+  onHide?: () => void;
+  /** Opens their profile at the horoscope part. */
+  onViewHoroscope?: () => void;
+}
+
+/** A "why this match" chip in the reader's language (languages are translated too; places stay as written). */
+export function reasonText(r: MatchReason, t: Translate): string {
+  const params = r.params && Object.fromEntries(Object.entries(r.params).map(([k, v]) => [k, k === 'city' ? v : t(v)]));
+  return t(r.text, params);
 }
 
 export function MatchCard({
@@ -175,106 +245,148 @@ export function MatchCard({
   invite = null,
   onToggleShortlist,
   onSendInterest,
+  onHide,
+  onViewHoroscope,
 }: MatchCardProps) {
   const t = useT();
-  const reasons = m.reasons.filter((r) => !r.endsWith('porutham')).slice(0, 3);
-  const basics = [formatHeight(m.heightCm).split(' ')[0], m.community, m.motherTongue].filter(Boolean).join(' · ');
+  // Very narrow phones: the main button drops its icon so "Kadhaipoma?" fits beside "Don't show".
+  const narrow = useWindowDimensions().width < 360;
+  const reasons = m.reasons.filter((r) => r.kind !== 'porutham').slice(0, 2);
+  const facts = [formatHeight(m.heightCm).split(' ')[0], m.community, m.education, m.profession, m.city]
+    .filter(Boolean)
+    .join(' · ');
+  // Not offered once both families said yes: they're talking.
+  const hide = invite === 'accepted' ? undefined : onHide;
+
+  let main: React.ReactNode;
+  if (invite === 'accepted' || invite === 'received') {
+    main = (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={invite === 'received' ? t('They’d like to talk') : undefined}
+        style={({ pressed }) => [s.action, invite === 'accepted' ? s.send : s.reply, pressed && { opacity: 0.85 }]}
+      >
+        <Ionicons
+          name={invite === 'accepted' ? 'chatbubbles' : 'mail-unread-outline'}
+          size={16}
+          color={invite === 'accepted' ? '#fff' : colors.primary}
+        />
+        <Text style={[s.actionText, { color: invite === 'accepted' ? '#fff' : colors.primary }]} numberOfLines={1}>
+          {t(invite === 'accepted' ? 'Talk' : 'Reply')}
+        </Text>
+      </Pressable>
+    );
+  } else if (interestSent) {
+    main = (
+      <View style={[s.action, s.sent]}>
+        <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+        <Text style={[s.actionText, { color: colors.success }]}>{t('Invite sent')}</Text>
+      </View>
+    );
+  } else if (canSend) {
+    main = (
+      <Pressable
+        onPress={onSendInterest}
+        accessibilityRole="button"
+        accessibilityLabel={t('Invite {name}’s family to talk', { name: m.name })}
+        style={({ pressed }) => [s.action, s.send, pressed && { opacity: 0.85 }]}
+      >
+        {!narrow && <Ionicons name="chatbubbles" size={16} color="#fff" />}
+        <Text style={[s.actionText, { color: '#fff' }]} numberOfLines={1}>
+          {t('Kadhaipoma?')}
+        </Text>
+      </Pressable>
+    );
+  } else if (suggestTo && suggestedBy) {
+    main = (
+      <View style={[s.action, s.sent]}>
+        <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+        {/* Short, to fit beside "Don't show"; the line under the buttons says who sends invites. */}
+        <Text
+          style={[s.actionText, { color: colors.success }]}
+          numberOfLines={1}
+          accessibilityLabel={
+            suggestTo.who === 'candidate'
+              ? t('Suggested to {name}', { name: suggestTo.name })
+              : t('Suggested to the family')
+          }
+        >
+          {t('Suggested')}
+        </Text>
+      </View>
+    );
+  } else if (suggestTo && onSuggest) {
+    main = (
+      <Pressable
+        onPress={onSuggest}
+        accessibilityRole="button"
+        accessibilityLabel={
+          suggestTo.who === 'candidate' ? t('Suggest to {name}', { name: suggestTo.name }) : t('Suggest to the family')
+        }
+        style={({ pressed }) => [s.action, s.send, pressed && { opacity: 0.85 }]}
+      >
+        <Ionicons name="sparkles-outline" size={16} color="#fff" />
+        <Text style={[s.actionText, { color: '#fff' }]} numberOfLines={1}>
+          {t('Suggest')}
+        </Text>
+      </Pressable>
+    );
+  }
+
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
+      <CardPhoto
+        m={m}
+        onPress={onPress}
+        shortlisted={shortlisted}
+        onToggleShortlist={onToggleShortlist}
+        onViewHoroscope={astrology && m.sharesHoroscope ? onViewHoroscope : undefined}
+        astrology={astrology}
+      />
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={t('Open {name}’s profile', { name: m.name })}
-        style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}
+        style={({ pressed }) => ({ opacity: pressed ? 0.94 : 1 })}
       >
-        <Portrait m={m} poruthamHint={astrology && poruthamHint} astrology={astrology} />
-        <View style={{ padding: space(4), gap: space(2.5) }}>
-          <View style={{ gap: space(1.5) }}>
-            {basics ? <Fact icon="person-outline" text={basics} /> : null}
-            {astrology && m.sharesHoroscope && (
-              <RasiStar rasi={m.rasi} nakshatra={m.nakshatra} size={16} textStyle={s.signText} />
-            )}
-            {m.managedBy === 'family' && <Fact icon="people-outline" text={t('Profile run by the family')} />}
-            {suggestedBy ? (
-              <Fact
-                icon="sparkles-outline"
-                text={t('Suggested by {who}', { who: t(suggestedBy) })}
-              />
-            ) : null}
-          </View>
-          {reasons.length > 0 && (
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: space(1.5),
-              }}
-            >
+        <View style={s.info}>
+          <NameWithBadge verified={m.verified} style={s.name} numberOfLines={1}>
+            {m.name}, {m.age}
+          </NameWithBadge>
+          {facts ? (
+            <Text style={s.facts} numberOfLines={2}>
+              {facts}
+            </Text>
+          ) : null}
+          {m.managedBy === 'family' && <Text style={s.small}>{t('Profile run by the family')}</Text>}
+          {suggestedBy ? <Fact icon="sparkles-outline" text={t('Suggested by {who}', { who: t(suggestedBy) })} /> : null}
+          {((astrology && poruthamHint && m.sharesHoroscope && m.horoscopeMatch == null) || reasons.length > 0) && (
+            <View style={s.reasons}>
+              <HoroscopePill m={m} poruthamHint={poruthamHint} astrology={astrology} />
               {reasons.map((r) => (
-                <Pill key={r} text={t(r)} tone="green" icon="checkmark" />
+                <Pill key={r.kind} text={reasonText(r, t)} tone="green" icon="checkmark" />
               ))}
             </View>
           )}
         </View>
       </Pressable>
-      <View style={s.actions}>
-        {invite === 'accepted' || invite === 'received' ? (
-          <Pressable
-            onPress={onPress}
-            accessibilityRole="button"
-            style={({ pressed }) => [s.action, invite === 'accepted' ? s.send : s.reply, pressed && { opacity: 0.85 }]}
-          >
-            <Ionicons
-              name={invite === 'accepted' ? 'chatbubbles' : 'mail-unread-outline'}
-              size={16}
-              color={invite === 'accepted' ? '#fff' : colors.accentInk}
-            />
-            <Text style={[s.actionText, { color: invite === 'accepted' ? '#fff' : colors.accentInk }]}>
-              {t(invite === 'accepted' ? 'Talk' : 'They’d like to talk')}
-            </Text>
-          </Pressable>
-        ) : interestSent ? (
-          <View style={[s.action, s.sent]}>
-            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-            <Text style={[s.actionText, { color: colors.success }]}>{t('Invite sent')}</Text>
-          </View>
-        ) : canSend ? (
-          <Pressable
-            onPress={onSendInterest}
-            accessibilityRole="button"
-            accessibilityLabel={t('Invite {name}’s family to talk', { name: m.name })}
-            style={({ pressed }) => [s.action, s.send, pressed && { opacity: 0.85 }]}
-          >
-            <Ionicons name="chatbubbles" size={16} color="#fff" />
-            <Text style={[s.actionText, { color: '#fff' }]}>{t('Kadhaipoma?')}</Text>
-          </Pressable>
-        ) : suggestTo && suggestedBy ? (
-          <View style={[s.action, s.sent]}>
-            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-            <Text style={[s.actionText, { color: colors.success }]}>
-              {suggestTo.who === 'candidate'
-                ? t('Suggested to {name}', { name: suggestTo.name })
-                : t('Suggested to the family')}
-            </Text>
-          </View>
-        ) : suggestTo && onSuggest ? (
-          <Pressable
-            onPress={onSuggest}
-            accessibilityRole="button"
-            style={({ pressed }) => [s.action, pressed && { opacity: 0.85 }]}
-          >
-            <Ionicons name="sparkles-outline" size={16} color={colors.primary} />
-            <Text style={[s.actionText, { color: colors.primary }]}>
-              {suggestTo.who === 'candidate'
-                ? t('Suggest to {name}', { name: suggestTo.name })
-                : t('Suggest to the family')}
-            </Text>
-          </Pressable>
-        ) : (
-          <View style={{ flex: 1 }} />
-        )}
-        <HeartButton saved={shortlisted} onToggle={onToggleShortlist} name={m.name} />
-      </View>
+      {(hide || main) && (
+        <View style={s.actions}>
+          {hide && (
+            <Pressable
+              onPress={hide}
+              accessibilityRole="button"
+              accessibilityLabel={t('Don’t show {name} again', { name: m.name.split(' ')[0] })}
+              style={({ pressed }) => [s.action, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="close" size={18} color={colors.text} />
+              <Text style={s.actionText}>{t('Don’t show')}</Text>
+            </Pressable>
+          )}
+          {main}
+        </View>
+      )}
       {suggestTo && !canSend && !interestSent && invite == null ? (
         <Text style={s.whoSends}>
           {suggestTo.who === 'candidate'
@@ -298,6 +410,7 @@ export function LiveMatchCard({ match, onPress, poruthamHint }: LiveMatchCardPro
   const list = useShortlist();
   const finishFirst = useFinishFirst();
   const { activeProfile } = useSession();
+  const router = useRouter();
   return (
     <MatchCard
       match={match}
@@ -316,6 +429,8 @@ export function LiveMatchCard({ match, onPress, poruthamHint }: LiveMatchCardPro
       poruthamHint={poruthamHint}
       onToggleShortlist={() => list.toggleShortlist(match.id)}
       onSendInterest={() => finishFirst.go(`/interest/${match.id}`)}
+      onHide={() => list.hide(match.id, match.name.split(' ')[0])}
+      onViewHoroscope={() => router.push({ pathname: '/profile/[id]', params: { id: match.id, section: 'horoscope' } })}
     />
   );
 }
@@ -326,7 +441,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  initial: { fontFamily: fonts.displayBold, color: colors.gold },
+  initial: { fontFamily: fonts.brand, color: placeholderInk },
   lockDot: {
     position: 'absolute',
     bottom: 4,
@@ -335,54 +450,46 @@ const s = StyleSheet.create({
     borderRadius: 999,
     padding: 3,
   },
-  portrait: { height: 196, justifyContent: 'flex-end' },
-  monogram: {
+  photo: { width: '100%', aspectRatio: 1, backgroundColor: colors.border },
+  band: { width: '100%', height: 200, alignItems: 'center', justifyContent: 'center' },
+  bandPress: { alignItems: 'center', justifyContent: 'center', paddingBottom: space(10) },
+  bandInitial: { fontFamily: fonts.brand, fontSize: 72, color: placeholderInk },
+  bandNote: { flexDirection: 'row', alignItems: 'center', gap: space(1), marginTop: -space(1) },
+  bandNoteText: { color: colors.muted, fontSize: 13, fontFamily: fonts.medium },
+  chip: {
     position: 'absolute',
-    alignSelf: 'center',
-    top: 28,
-    fontFamily: fonts.displayBold,
-    fontSize: 120,
-    color: 'rgba(227,194,122,0.35)',
-  },
-  topRow: {
-    position: 'absolute',
-    top: space(3),
-    left: space(3),
-    right: space(3),
-    flexDirection: 'row',
-    // Two long pills (e.g. Tamil) wrap to a second line rather than being cut off.
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: space(2),
-  },
-  // The small pills on the portrait (photo note, porutham, horoscope not a priority): one style, one line each.
-  glass: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1),
-    backgroundColor: 'rgba(20,10,12,0.4)',
+    paddingHorizontal: space(2.5),
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+  },
+  chipTopLeft: { top: space(3), left: space(3) },
+  chipBottomRight: { bottom: space(3), right: space(3) },
+  chipBottomLeft: { bottom: space(3), left: space(3), minHeight: 34 },
+  horoChip: { minHeight: 34, paddingHorizontal: space(3) },
+  chipText: { fontSize: 12, fontFamily: fonts.semibold, color: colors.text },
+  heartSpot: { position: 'absolute', top: space(2.5), right: space(2.5) },
+  info: { gap: space(1.5), padding: space(4), paddingBottom: space(3) },
+  name: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.text },
+  facts: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  small: { color: colors.muted, fontSize: 13 },
+  quiet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1),
+    backgroundColor: colors.accentSoft,
     paddingHorizontal: space(2),
-    height: 28,
+    paddingVertical: 3,
     borderRadius: radius.pill,
     maxWidth: '100%',
   },
-  glassText: { color: '#fff', fontSize: 12, fontWeight: '600', flexShrink: 1 },
-  shade: {
-    paddingHorizontal: space(4),
-    paddingTop: space(8),
-    paddingBottom: space(3.5),
-  },
-  name: {
-    fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 30,
-    color: '#fff',
-  },
-  sub: { color: 'rgba(255,255,255,0.9)', fontSize: 14, marginTop: 2 },
+  quietText: { color: colors.accentInk, fontSize: 12, flexShrink: 1 },
+  reasons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space(1.5), marginTop: 2 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
   factText: { flex: 1, fontSize: 14, color: colors.text },
-  signText: { fontSize: 14, color: colors.text },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -396,19 +503,19 @@ const s = StyleSheet.create({
     gap: space(1.5),
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 46,
-    borderRadius: radius.pill,
+    minHeight: 48,
+    borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   send: { backgroundColor: colors.primary, borderColor: colors.primary },
-  reply: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  reply: { backgroundColor: colors.primaryTint, borderColor: colors.primary },
   sent: {
     backgroundColor: colors.successSoft,
     borderColor: colors.successSoft,
   },
-  actionText: { fontSize: 14, fontWeight: '700', color: colors.text },
+  actionText: { fontSize: 15, fontFamily: fonts.semibold, color: colors.text },
   whoSends: {
     fontSize: 13,
     color: colors.muted,

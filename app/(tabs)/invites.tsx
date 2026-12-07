@@ -60,8 +60,8 @@ export default function InvitesTab() {
                 {t(key === 'received' ? 'Received' : 'Sent')}
               </Text>
               {key === 'received' && waiting.length > 0 && (
-                <View style={[s.count, on && { backgroundColor: colors.gold }]}>
-                  <Text style={[s.countText, on && { color: colors.primaryDark }]}>{waiting.length}</Text>
+                <View style={[s.count, on && { backgroundColor: '#fff' }]}>
+                  <Text style={[s.countText, on && { color: colors.primary }]}>{waiting.length}</Text>
                 </View>
               )}
             </Pressable>
@@ -141,7 +141,7 @@ function InviteCard({ invite, m, canAnswer, onOpen }: InviteCardProps) {
       ? { text: t('Accepted'), tone: 'green' as const, icon: 'chatbubbles-outline' as const }
       : invite.status === 'declined'
         ? { text: t('Not now'), tone: 'muted' as const, icon: undefined }
-        : { text: t('Waiting'), tone: 'gold' as const, icon: 'time-outline' as const };
+        : { text: t('Waiting'), tone: 'muted' as const, icon: 'time-outline' as const };
 
   return (
     <Card style={{ gap: space(3), ...(invite.status === 'declined' ? { opacity: 0.75 } : {}) }}>
@@ -168,7 +168,7 @@ function InviteCard({ invite, m, canAnswer, onOpen }: InviteCardProps) {
         <Ionicons name="chevron-forward" size={18} color={colors.faint} />
       </Pressable>
       <View style={s.words}>
-        <Text style={[styles.caption, { color: colors.accentInk, fontWeight: '700' }]}>{t(invite.reason)}</Text>
+        <Text style={[styles.caption, { color: colors.primary }]}>{t(invite.reason)}</Text>
         {invite.note ? <Text style={styles.body}>“{invite.note}”</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -236,6 +236,6 @@ const s = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.bg,
     borderLeftWidth: 3,
-    borderLeftColor: colors.accent,
+    borderLeftColor: colors.primary,
   },
 });

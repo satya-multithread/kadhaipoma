@@ -1,12 +1,13 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { AstroIcon } from '@/components/AstroIcon';
 import type { AstroKind } from '@/constants/astro';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, ScrollView, type ScrollViewInstance, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HeartButton } from '@/components/HeartButton';
 import { InvitePanel } from '@/components/InvitePanel';
-import { MatchAvatar } from '@/components/MatchCard';
+import { ParentContact } from '@/components/ParentContact';
+import { MatchAvatar, reasonText } from '@/components/MatchCard';
 import { BirthChart } from '@/components/BirthChart';
 import { ReportPurchaseSheet } from '@/components/ReportPurchaseSheet';
 import { SavedReports } from '@/components/SavedReports';
@@ -30,6 +31,13 @@ const MARITAL: Record<MatchProfile['maritalStatus'], string> = {
   widowed: 'Widowed',
   awaiting_divorce: 'Awaiting divorce',
 };
+const STRIP_H = 250;
+/** Width for a photo shown at the strip's height in its own proportions (old photos without a size: 4:5). */
+function photoWidth(ph: { width?: number; height?: number }): number {
+  const ratio = ph.width && ph.height ? ph.width / ph.height : 0.8;
+  return Math.round(Math.min(Math.max(STRIP_H * ratio, 140), 330));
+}
+
 const DIET: Record<MatchProfile['diet'], string> = {
   vegetarian: 'Vegetarian',
   eggetarian: 'Eggetarian',
@@ -43,7 +51,10 @@ const DIET: Record<MatchProfile['diet'], string> = {
  * before an invite is accepted, with nothing to tap that would act on it.
  */
 export default function MatchProfileScreen() {
-  const { id, preview: previewParam } = useLocalSearchParams<{ id: string; preview?: string }>();
+  const { id, preview: previewParam, section } = useLocalSearchParams<{ id: string; preview?: string; section?: string }>();
+  // "View horoscope" on a match card opens the profile scrolled to the horoscope part.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrolledTo = useRef(false);
   const { activeProfile: viewer } = useSession();
   const preview = previewParam === '1' && !!viewer && viewer.id === id;
   const [match, setMatch] = useState<MatchProfile | null | undefined>(undefined);
@@ -117,7 +128,7 @@ export default function MatchProfileScreen() {
   ];
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(4), gap: space(4) }}>
+    <ScrollView ref={scrollRef} contentContainerStyle={{ padding: space(4), gap: space(4) }}>
       <Stack.Screen options={{ title: preview ? t('Preview') : m.name.split(' ')[0] }} />
 
       {preview && (
@@ -130,11 +141,11 @@ export default function MatchProfileScreen() {
             paddingVertical: space(2.5),
             paddingHorizontal: space(3),
             borderRadius: radius.sm,
-            backgroundColor: colors.accentSoft,
+            backgroundColor: colors.primaryTint,
           }}
         >
-          <Ionicons name="eye-outline" size={18} color={colors.accentInk} />
-          <Text style={{ flex: 1, color: colors.accentInk, fontWeight: '600', fontSize: 14 }}>
+          <Ionicons name="eye-outline" size={18} color={colors.primary} />
+          <Text style={{ flex: 1, color: colors.primary, fontWeight: '600', fontSize: 14 }}>
             {t('This is how other families see you')}
           </Text>
         </View>
@@ -147,7 +158,7 @@ export default function MatchProfileScreen() {
             {m.name}, {m.age}
           </NameWithBadge>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
-            <Pill text={t(m.gender === 'female' ? 'Bride' : 'Groom')} tone="gold" />
+            <Pill text={t(m.gender === 'female' ? 'Bride' : 'Groom')} tone="primary" />
           </View>
           {/* Only when the bride/groom has no account of their own (founder, 2026-12-07). */}
           {m.managedBy === 'family' && (
@@ -171,7 +182,9 @@ export default function MatchProfileScreen() {
             <Image
               key={ph.uri}
               source={{ uri: ph.uri }}
-              style={{ width: 200, height: 250, borderRadius: radius.md }}
+              // As uploaded: the photo's own shape, never cropped or stretched (the card shows a square crop).
+              style={{ width: photoWidth(ph), height: STRIP_H, borderRadius: radius.md }}
+              resizeMode="contain"
               accessibilityLabel={t('Photo {n} of {name}', { n: i + 1, name: m.name.split(' ')[0] })}
             />
           ))}
@@ -181,7 +194,7 @@ export default function MatchProfileScreen() {
       {m.reasons.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
           {m.reasons.map((r) => (
-            <Pill key={r} text={r} tone="green" />
+            <Pill key={r.kind} text={reasonText(r, t)} tone="green" />
           ))}
         </View>
       )}
@@ -193,7 +206,7 @@ export default function MatchProfileScreen() {
       )}
 
       {m.familyWords.length > 0 && (
-        <Card style={{ gap: space(3), borderColor: colors.accentSoft, backgroundColor: colors.accentSoft }}>
+        <Card style={{ gap: space(3) }}>
           <Text style={styles.title}>What the family says</Text>
           {m.familyWords.map((w) => (
             <View key={w.by} style={{ gap: space(1) }}>
@@ -218,6 +231,14 @@ export default function MatchProfileScreen() {
         <Text style={styles.muted}>{t('This family doesn’t follow astrology for matching.')}</Text>
       )}
       {astrology && m.sharesHoroscope && (
+        <View
+          onLayout={(e) => {
+            if (section !== 'horoscope' || scrolledTo.current) return;
+            scrolledTo.current = true;
+            const y = e.nativeEvent.layout.y;
+            setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - space(4)), animated: true }), 50);
+          }}
+        >
         <Card style={{ gap: space(2) }}>
           <Text style={styles.title}>{t('Horoscope')}</Text>
           <View style={{ flexDirection: 'row', gap: space(4) }}>
@@ -259,6 +280,7 @@ export default function MatchProfileScreen() {
             />
           )}
         </Card>
+        </View>
       )}
       {viewer && astrology && !preview && (
         <ReportPurchaseSheet
@@ -271,6 +293,7 @@ export default function MatchProfileScreen() {
         />
       )}
 
+      {!preview && <ParentContact profileId={m.id} />}
       {!preview && <InvitePanel m={m} />}
     </ScrollView>
   );

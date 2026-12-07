@@ -1,4 +1,6 @@
 import type {
+  MatchReason,
+  MatchSort,
   Diet,
   MaritalStatus,
   PartnerPrefs,
@@ -67,15 +69,17 @@ export const NO_FILTER_OPTIONS: FilterOptions = {
   languages: [],
 };
 
-/** Matches for `viewer`, filtered and sorted by horoscope match (then by how much they have in common). */
-export async function fetchMatches(viewer: Profile, filters: MatchFilters): Promise<MatchProfile[]> {
+/** Matches for `viewer`, filtered, in the chosen order (default: best match, see `sortMatches`). */
+export async function fetchMatches(
+  viewer: Profile,
+  filters: MatchFilters,
+  sort: MatchSort = 'best',
+): Promise<MatchProfile[]> {
   await delay(350);
   const pool = candidatesFor(viewer);
   const scores = await poruthamScores(viewer, pool);
-  return pool
-    .map((p) => toMatch(viewer, p, scores.get(p.id) ?? null))
-    .filter((m) => passes(m, filters))
-    .sort((a, b) => (b.horoscopeMatch ?? 0) - (a.horoscopeMatch ?? 0) || b.reasons.length - a.reasons.length);
+  const list = pool.map((p) => toMatch(viewer, p, scores.get(p.id) ?? null)).filter((m) => passes(m, filters));
+  return sortMatches(list, sort, viewer);
 }
 
 export async function getMatch(viewer: Profile, matchId: string): Promise<MatchProfile | null> {
@@ -306,6 +310,7 @@ function personaToPool(p: Profile): PoolProfile | null {
     about: p.about,
     familyDetails: p.familyDetails,
     partnerPrefs: p.partnerPrefs,
+    joinedAt: p.createdAt,
   };
 }
 
@@ -335,13 +340,15 @@ async function poruthamScores(viewer: Profile, pool: PoolProfile[]): Promise<Map
 }
 
 function toMatch(viewer: Profile, p: PoolProfile, porutham: number | null): MatchProfile {
-  const reasons: string[] = [];
-  if (porutham != null) reasons.push(`${formatPorutham(porutham)} porutham`);
+  const reasons: MatchReason[] = [];
+  if (porutham != null) reasons.push({ kind: 'porutham', text: 'Porutham {score}', params: { score: formatPorutham(porutham) } });
   const shared = p.languagesKnown.filter((l) => viewer.languagesKnown.includes(l));
-  if (shared.length > 0) reasons.push(`Both speak ${shared.slice(0, 2).join(' & ')}`);
-  if (viewer.community && p.community === viewer.community) reasons.push(`Same community`);
-  if (viewer.city && p.city === viewer.city) reasons.push(`Also in ${p.city}`);
-  if (viewer.diet && p.diet === viewer.diet) reasons.push(viewer.diet === 'vegetarian' ? 'Both vegetarian' : 'Same food preference');
+  if (shared.length > 1) reasons.push({ kind: 'language', text: 'Both speak {a} & {b}', params: { a: shared[0], b: shared[1] } });
+  else if (shared.length === 1) reasons.push({ kind: 'language', text: 'Both speak {a}', params: { a: shared[0] } });
+  if (viewer.community && p.community === viewer.community) reasons.push({ kind: 'community', text: 'Same community' });
+  if (viewer.city && p.city === viewer.city) reasons.push({ kind: 'city', text: 'Also in {city}', params: { city: p.city } });
+  if (viewer.diet && p.diet === viewer.diet)
+    reasons.push({ kind: 'diet', text: viewer.diet === 'vegetarian' ? 'Both vegetarian' : 'Same food preference' });
 
   // A profile with horoscope matching off doesn't share its rasi, star or chart with anyone.
   const shares = usesAstrology(p);
@@ -354,14 +361,38 @@ function toMatch(viewer: Profile, p: PoolProfile, porutham: number | null): Matc
   return {
     ...rest,
     verified: !!verifiedAt,
-    photos: seePhotos ? (photos ?? []).map(({ uri, thumbUri }) => ({ uri, thumbUri })) : [],
+    photos: seePhotos ? (photos ?? []).map(({ uri, thumbUri, width, height }) => ({ uri, thumbUri, width, height })) : [],
     rasi: shares ? p.rasi : '',
     nakshatra: shares ? p.nakshatra : '',
     sharesHoroscope: shares,
     horoscopeMatch: porutham,
     reasons,
     familyWords: familyWordsFor(p.id),
+    joinedAt: p.joinedAt ?? seedJoinedAt(p.id),
   };
+}
+
+/** Demo only: seed personas joined a few days apart, the later in the pool the newer. */
+function seedJoinedAt(id: string): string {
+  const i = Math.max(0, MATCH_POOL.findIndex((p) => p.id === id));
+  return new Date(Date.UTC(2026, 9, 1) + i * 4 * 86_400_000).toISOString();
+}
+
+/**
+ * Feed order. "best": the porutham score first when the viewer follows astrology (no scores otherwise), then how much
+ * the two have in common. "nearest": the viewer's own town first, then best. "age": youngest first. Ties keep best.
+ */
+function sortMatches(list: MatchProfile[], sort: MatchSort, viewer: Profile): MatchProfile[] {
+  const best = (a: MatchProfile, b: MatchProfile) =>
+    (b.horoscopeMatch ?? 0) - (a.horoscopeMatch ?? 0) || b.reasons.length - a.reasons.length;
+  const near = (m: MatchProfile) => (viewer.city && m.city === viewer.city ? 0 : 1);
+  const by: Record<MatchSort, (a: MatchProfile, b: MatchProfile) => number> = {
+    best,
+    newest: (a, b) => (b.joinedAt ?? '').localeCompare(a.joinedAt ?? '') || best(a, b),
+    nearest: (a, b) => near(a) - near(b) || best(a, b),
+    age: (a, b) => a.age - b.age || best(a, b),
+  };
+  return [...list].sort(by[sort]);
 }
 
 /** Whether an invite between these two profiles (either way) was accepted. (Supabase: the same check in RLS.) */

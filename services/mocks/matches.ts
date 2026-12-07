@@ -38,6 +38,8 @@ export interface PoolProfile {
   /** Real photos (seed personas only; the demo pool has `hasPhoto` without images). */
   photos?: ProfilePhoto[];
   photoVisibility?: PhotoVisibility;
+  /** When the profile joined (people who signed up in the demo). Seed personas get a date from their place in the pool. */
+  joinedAt?: string;
   familyDetails?: FamilyDetails;
   /** Their partner preferences; must-haves apply both ways. */
   partnerPrefs?: PartnerPrefs;
@@ -78,6 +80,7 @@ export const MATCH_POOL: PoolProfile[] = [
     languagesKnown: ['Tamil', 'English'], maritalStatus: 'never_married', diet: 'non_vegetarian',
     education: 'B.Com, CA', profession: 'Chartered accountant', rasi: 'Thulam', nakshatra: 'Swati', hasPhoto: false,
     managedBy: 'family',
+    familyDetails: { fatherOccupation: 'Retired teacher', motherOccupation: 'Homemaker', nativePlace: 'Pollachi' },
   }),
   groom({
     id: 'm-sathish', name: 'Sathish Kumar', age: 34, heightCm: 175, city: 'Madurai', community: 'Pillai',

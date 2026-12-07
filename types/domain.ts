@@ -464,15 +464,29 @@ export interface MatchProfile {
    * The photos this viewer may see (main first), as full and thumbnail uris. Empty when there are none, or when
    * they're only shown after an accepted invite and this viewer has none yet ("Photo after acceptance").
    */
-  photos: { uri: string; thumbUri: string }[];
+  photos: { uri: string; thumbUri: string; width?: number; height?: number }[];
   /** Who runs the profile: the bride/groom themself, or their family. */
   managedBy: 'self' | 'family';
   about?: string;
   familyDetails?: FamilyDetails;
   /** What their family and well-wishers say about them. */
   familyWords: FamilyWord[];
-  /** Short "why this match" chips, e.g. "Both speak Tamil & English". */
-  reasons: string[];
+  /** Short "why this match" chips, e.g. "Both speak {a} & {b}" with a = Tamil, b = English. */
+  reasons: MatchReason[];
+  /** When the profile joined, for "Newest first". */
+  joinedAt?: string;
+}
+
+/** How the matches feed is ordered (the Sort sheet). Supabase: the feed RPC takes the same values. */
+export type MatchSort = 'best' | 'newest' | 'nearest' | 'age';
+
+/** One "why this match" chip: English text with `{placeholders}`, translated with `t(text, params)`. */
+export interface MatchReason {
+  /** 'porutham' is the horoscope score; the card shows it as its own pill and skips this chip. */
+  kind: 'porutham' | 'language' | 'community' | 'city' | 'diet';
+  text: string;
+  /** Words that are translated too (languages); places and numbers are not. */
+  params?: Record<string, string>;
 }
 
 export type AgeBand = '21-25' | '26-30' | '31-35' | '36+';
@@ -535,6 +549,13 @@ export interface SentInterest {
   respondedAt?: string;
 }
 
+/** A profile someone chose "Don't show" for: it leaves their own Matches, Favourites and Kalyana Virunthu. */
+export interface HiddenProfile {
+  id: string;
+  name: string;
+  hiddenAt: string;
+}
+
 /**
  * One line in the bell's list. Shown in the UI as an "invite" (founder, 2026-12-06): "{name}'s family would like
  * to talk" (they invited us) or "{name}'s family accepted your invite". Declines are never shown.
@@ -588,13 +609,32 @@ export type DecideRight = { allowed: true } | { allowed: false; reason: string; 
  * (founder, 2026-12-07). Never part of Profile, MatchProfile, the feed, events or the preview.
  */
 export interface ContactDetails {
-  /** The person to ask for, e.g. "Lakshmi Sundaram". */
+  /** The parent or guardian to ask for, e.g. "Ramesh Krishnan". */
   personName: string;
-  /** Who they are to the bride/groom: 'self', 'father', 'mother', 'sibling', 'relative'. */
+  /** Who they are to the bride/groom. Only a parent or guardian (founder, 2026-12-07). */
   relation: ContactRelation;
   /** 10-digit Indian mobile number, without +91. */
-  phone?: string;
-  email?: string;
+  phone: string;
+  /** Their work, e.g. "Retired teacher". Optional; when missing, the father's/mother's occupation is used. */
+  work?: string;
 }
 
-export type ContactRelation = 'self' | 'father' | 'mother' | 'sibling' | 'relative';
+/**
+ * A family's contact as another family sees it on the profile (services/contacts.ts): the number masked to its last
+ * two digits until an invite between the two families is accepted, then in full.
+ */
+export interface ContactCard {
+  /** Empty when only the relation is known. */
+  personName: string;
+  relation: ContactRelation;
+  /** Their work, from the contact or the family details, when known. */
+  work?: string;
+  /** "+91 ***** ***21" before acceptance, "+91 98840 54321" after. */
+  phoneText: string;
+  /** True once an invite is accepted: the full number, and tap to call. */
+  revealed: boolean;
+  /** Only when revealed: the digits to dial. */
+  dial?: string;
+}
+
+export type ContactRelation = 'father' | 'mother' | 'guardian';

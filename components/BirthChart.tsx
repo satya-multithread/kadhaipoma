@@ -146,5 +146,5 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.primary,
   },
-  title: { fontFamily: fonts.displayBold, fontSize: 22, color: colors.primary },
+  title: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.primary },
 });

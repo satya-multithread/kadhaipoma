@@ -10,16 +10,16 @@ import { useShortlist } from '@/state/shortlist';
 import { useStore } from '@/state/store';
 import { useLanguage } from '@/state/language';
 
-/** Soft ivory for idle tabs on the wine bar. */
-const TAB_IDLE = 'rgba(241,228,214,0.62)';
+/** Warm grey for idle tabs on the white bar. */
+const TAB_IDLE = colors.muted;
 
-/** Outline when idle, filled gold when active (docs/DESIGN.md). */
+/** Outline when idle, filled wine when active (docs/DESIGN.md). */
 function TabIcon({ name, focused }: { name: string; focused: boolean }) {
   return (
     <Ionicons
       name={(focused ? name : `${name}-outline`) as IconName}
       size={23}
-      color={focused ? colors.gold : TAB_IDLE}
+      color={focused ? colors.primary : TAB_IDLE}
     />
   );
 }
@@ -52,13 +52,14 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.gold,
+        tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: TAB_IDLE,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 12, fontFamily: fonts.semibold },
         tabBarItemStyle: { paddingHorizontal: 0 },
         tabBarStyle: {
-          backgroundColor: colors.primaryDark,
-          borderTopColor: 'rgba(227,194,122,0.25)',
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
           ...(Platform.OS === 'web' ? { height: 64, paddingTop: 6 } : {}),
         },
         headerShown: false,
@@ -79,7 +80,7 @@ export default function TabsLayout() {
           title: lang === 'ta' ? 'அழைப்புகள்' : 'Invites',
           tabBarIcon: icon('mail'),
           tabBarBadge: waiting.length > 0 ? waiting.length : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.gold, color: colors.primaryDark, fontSize: 11, fontWeight: '700' },
+          tabBarBadgeStyle: { backgroundColor: colors.primary, color: '#fff', fontSize: 11, fontWeight: '700' },
         }}
       />
       <Tabs.Screen name="profile" options={{ title: t('Profile'), tabBarIcon: icon('person-circle') }} />

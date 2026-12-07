@@ -1,16 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, space } from '@/constants/theme';
-import { getSharedContact } from '@/services/contacts';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, fonts, radius, space } from '@/constants/theme';
 import { canTalk, listMessages } from '@/services/conversations';
 import { timeAgo } from '@/services/notifications';
 import { useFinishFirst } from '@/state/finishFirst';
 import { useT } from '@/state/language';
 import { useSession } from '@/state/session';
 import { useShortlist } from '@/state/shortlist';
-import type { ContactDetails, ContactRelation, ConversationMessage, MatchProfile } from '@/types/domain';
+import type { ConversationMessage, MatchProfile } from '@/types/domain';
 import { Button, Card, styles } from './ui';
 
 /**
@@ -30,7 +29,6 @@ export function InvitePanel({ m }: { m: MatchProfile }) {
   if (state === 'accepted') {
     return (
       <View style={{ gap: space(4) }}>
-        <SharedContact m={m} />
         <ConversationPreview m={m} />
       </View>
     );
@@ -102,9 +100,9 @@ function ReceivedInvite({ m }: { m: MatchProfile }) {
   }
 
   return (
-    <Card style={{ gap: space(3), borderColor: colors.accent, backgroundColor: colors.accentSoft }}>
+    <Card style={{ gap: space(3), borderColor: colors.primary }}>
       <Text style={styles.h2}>{t('{name}’s family would like to talk', { name: m.name.split(' ')[0] })}</Text>
-      <Text style={[styles.caption, { color: colors.accentInk, fontWeight: '700' }]}>{t(invite.reason)}</Text>
+      <Text style={[styles.caption, { color: colors.primary }]}>{t(invite.reason)}</Text>
       {invite.note ? <Text style={styles.body}>“{invite.note}”</Text> : null}
       {list.decide?.allowed ? (
         <View style={{ flexDirection: 'row', gap: space(3) }}>
@@ -128,73 +126,6 @@ function ReceivedInvite({ m }: { m: MatchProfile }) {
       ) : list.decide ? (
         <Text style={styles.muted}>{t(list.decide.reason, list.decide.params)}</Text>
       ) : null}
-    </Card>
-  );
-}
-
-const RELATION_LABEL: Record<ContactRelation, string> = {
-  self: 'The bride/groom',
-  father: 'Father',
-  mother: 'Mother',
-  sibling: 'Brother / Sister',
-  relative: 'Relative',
-};
-
-/**
- * The other family's contact details, once the invite is accepted (both directions). The service returns nothing
- * before that, so this card can't show them early even by mistake.
- */
-function SharedContact({ m }: { m: MatchProfile }) {
-  const t = useT();
-  const { session, activeProfile } = useSession();
-  const [contact, setContact] = useState<ContactDetails | null>(null);
-  const userId = session?.userId;
-  const viewerId = activeProfile?.id;
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!userId || !viewerId) return;
-      let live = true;
-      getSharedContact(userId, viewerId, m.id).then((c) => live && setContact(c));
-      return () => {
-        live = false;
-      };
-    }, [userId, viewerId, m.id]),
-  );
-
-  if (!contact) return null;
-  const phoneText = contact.phone ? `+91 ${contact.phone.slice(0, 5)} ${contact.phone.slice(5)}` : null;
-  return (
-    <Card style={{ gap: space(2) }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-        <Ionicons name="call-outline" size={18} color={colors.primary} />
-        <Text style={styles.h2}>{t('Contact')}</Text>
-      </View>
-      <Text style={[styles.body, { fontWeight: '700' }]}>
-        {contact.personName} · {t(RELATION_LABEL[contact.relation])}
-      </Text>
-      {phoneText && (
-        <Pressable
-          onPress={() => Linking.openURL(`tel:+91${contact.phone}`)}
-          accessibilityRole="link"
-          accessibilityLabel={t('Call {name}', { name: contact.personName })}
-          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space(2) }}
-        >
-          <Ionicons name="call" size={16} color={colors.primary} />
-          <Text style={[styles.body, { color: colors.primary, fontWeight: '600' }]}>{phoneText}</Text>
-        </Pressable>
-      )}
-      {contact.email && (
-        <Pressable
-          onPress={() => Linking.openURL(`mailto:${contact.email}`)}
-          accessibilityRole="link"
-          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space(2) }}
-        >
-          <Ionicons name="mail" size={16} color={colors.primary} />
-          <Text style={[styles.body, { color: colors.primary, fontWeight: '600' }]}>{contact.email}</Text>
-        </Pressable>
-      )}
-      <Text style={[styles.caption, { color: colors.muted }]}>{t('Shared because both families said yes.')}</Text>
     </Card>
   );
 }
@@ -281,8 +212,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: space(2),
     minHeight: 52,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     backgroundColor: colors.primary,
   },
-  openText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  openText: { color: '#fff', fontSize: 16, fontFamily: fonts.semibold },
 });

@@ -9,7 +9,7 @@ import { ReportPurchaseSheet } from '@/components/ReportPurchaseSheet';
 import { SavedReports } from '@/components/SavedReports';
 import { MatchAvatar } from '@/components/MatchCard';
 import { TabScreen } from '@/components/TabScreen';
-import { Button, Card, Pill, SectionHeader, styles, InfoRow } from '@/components/ui';
+import { Button, Card, IconButton, Pill, SectionHeader, styles, InfoRow } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { listInterestTags, getProfileInterests } from '@/services/interests';
 import { describeFamily, describePartnerPreference, describeSiblings, formatHeight } from '@/services/onboardingScript';
@@ -113,15 +113,7 @@ export default function ProfileScreen() {
   return (
     <TabScreen
       right={
-        <Pressable
-          onPress={() => router.push('/settings')}
-          accessibilityRole="button"
-          accessibilityLabel={t('Settings')}
-          hitSlop={6}
-          style={({ pressed }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}
-        >
-          <Ionicons name="settings-outline" size={24} color={colors.gold} />
-        </Pressable>
+        <IconButton icon="settings-outline" label={t('Settings')} onPress={() => router.push('/settings')} />
       }
       header={
         <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
@@ -129,7 +121,7 @@ export default function ProfileScreen() {
           <View style={{ flex: 1, gap: space(1.5) }}>
             <NameWithBadge
               verified={!!p.verifiedAt}
-              style={[styles.h1, { color: colors.ivory }]}
+              style={styles.h1}
               badgeSize={18}
               numberOfLines={2}
             >
@@ -137,7 +129,7 @@ export default function ProfileScreen() {
               {age != null ? `, ${age}` : ''}
             </NameWithBadge>
             <View style={{ flexDirection: 'row', gap: space(2), flexWrap: 'wrap' }}>
-              <Pill text={t(p.gender === 'female' ? 'Bride' : 'Groom')} tone="gold" />
+              <Pill text={t(p.gender === 'female' ? 'Bride' : 'Groom')} tone="primary" />
               <Pill
                 text={
                   p.candidateUserId
@@ -150,7 +142,7 @@ export default function ProfileScreen() {
               {p.status === 'draft' && <Pill text={t('Draft: not visible to others yet')} />}
             </View>
             {account?.role === 'family_guardian' && (
-              <Text style={[styles.muted, { marginTop: space(1), color: colors.ivorySoft }]}>
+              <Text style={[styles.muted, { marginTop: space(1), fontSize: 14 }]}>
                 {t('You’re signed in as {name}.', { name: account.fullName })}
               </Text>
             )}

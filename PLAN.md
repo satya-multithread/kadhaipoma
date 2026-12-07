@@ -248,7 +248,8 @@ biodata. Per-user data lives in `accounts`.
 | `partner_preferences` | profile | age/height ranges, marital status, religions, communities, languages, cities, education, diets, which are must-haves |
 | `interest_tags` | interest option | curated catalogue: music directors, music types, movie types, hobbies, sports, food, travel |
 | `profile_interests` | profile × interest | what each profile picked; used for "interests in common" |
-| `profile_contacts` | profile | phone, email, WhatsApp, **family contact person**. Revealed after acceptance |
+| `profile_contacts` | profile | a **parent's or guardian's** name, relation and mobile (founder, 2026-12-07: never the bride/groom's own, no email). Others see it masked to the last 2 digits; in full after acceptance |
+| `hidden_profiles` | user | "Don't show": profiles one person hid from their own view, when |
 | `profile_photos` | photo | full + thumbnail storage paths, order |
 | `birth_details` | profile | exact DOB, time, place. **Only people on the profile** |
 | `horoscopes` | profile | rasi, nakshatra, pada, lagna, doshas (the shareable summary) |
@@ -397,13 +398,14 @@ create table public.profile_interests (
 );
 
 create table public.profile_contacts (
-  profile_id            uuid primary key references public.profiles(id) on delete cascade,
-  phone                 text,
-  email                 text,
-  whatsapp              text,
-  contact_person_name   text,      -- e.g. "Lakshmi (mother)"; common in matrimony
-  contact_person_phone  text
+  profile_id   uuid primary key references public.profiles(id) on delete cascade,
+  person_name  text not null,                                   -- e.g. "Ramesh Krishnan"
+  relation     text not null check (relation in ('father','mother','guardian')),
+  phone        text not null,                                   -- 10-digit Indian mobile
+  work         text                                             -- optional; else father's/mother's occupation
 );
+-- Other families never read this table: the contact_card(viewer, other) RPC returns name, relation and
+-- '+91 ***** ***21', or the full number when an accepted interest joins the two profiles.
 
 create table public.profile_photos (
   id          uuid primary key default gen_random_uuid(),
@@ -487,6 +489,15 @@ create table public.shortlists (
   added_by               uuid not null references public.accounts(id),
   created_at             timestamptz not null default now(),
   primary key (for_profile_id, shortlisted_profile_id)
+);
+
+-- "Don't show" (founder, 2026-12-07): a viewing choice of one person. The feed, Favourites and attendee RPCs skip
+-- the caller's hidden ids. It never changes interests: theirs still arrive, ours stay.
+create table public.hidden_profiles (
+  user_id     uuid references public.accounts(id) on delete cascade,
+  hidden_id   uuid references public.profiles(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (user_id, hidden_id)
 );
 
 create table public.recommendations (
@@ -592,13 +603,14 @@ is_blocked_between(a, b)
 | `invites` | creator | `create_invite()` / `redeem_invite(code)` RPCs only |
 | `partner_preferences`, `horoscopes`, `profile_interests` | same as profiles | `can_act_for(profile_id)` (horoscopes written by the Edge Function) |
 | `interest_tags` | any signed-in user (approved tags, plus your own "Other" entries) | insert unapproved "Other" tags only; approving is an admin job |
-| `profile_contacts` | `can_act_for(profile_id)` or **`is_connected_to(profile_id)`** | `can_act_for(profile_id)` |
+| `profile_contacts` | `can_act_for(profile_id)` only; other families go through `contact_card()` (masked, or full when **`is_connected_to(profile_id)`**) | `can_act_for(profile_id)` |
 | `profile_photos` (rows) | same as profiles | `can_act_for(profile_id)` |
 | `birth_details` | **`can_act_for(profile_id)` only** | `can_act_for(profile_id)` |
 | `events` | `is_attending(id)` | via `confirm_invitation()` RPC only |
 | `invitation_scans` | `scanned_by = auth.uid()` | own |
 | `event_attendees` | rows for profiles I act for; others only when **`is_visible_at(event_id)`**, that row is `visible`, and not blocked | `can_act_for(profile_id)` |
 | `shortlists` | `can_act_for(for_profile_id)` | `can_act_for(for_profile_id)` |
+| `hidden_profiles` | `user_id = auth.uid()` | `user_id = auth.uid()` |
 | `recommendations` | `can_act_for(for_profile_id)`. Never the other side | insert only if `is_guardian_of(for_profile_id)` **and the candidate is on the app**; status updated by the candidate |
 | `matches` | `can_act_for` either side | `send_interest(from, to, event_id?)` requires **`can_decide_for(from)`**, target active, not blocked; from an event, **both profiles must be visible attendees (within 30 days after the wedding) and the sender's profile must have a photo**.
 `respond_to_interest()` requires **`can_decide_for(to)`** (no photo needed to accept). `withdraw_interest()` requires `can_decide_for(from)` |
@@ -831,11 +843,30 @@ Founder's request, ahead of Phase 2's invite codes:
   invites the parents sent stay valid, waiting ones are theirs to answer, and conversations so far stay visible to
   both. "Profile run by the family" shows only while the bride/groom has no account. Phase 5: `claim_profile` RPC.
 
-- ✅ **Contact details** (founder, 2026-12-07): optional section `edit/contact` (name to ask for, who they are, mobile
-  and/or email), 5 points on the meter. Kept apart from profiles (`services/contacts.ts`) and shown on the other
-  family's profile only after an invite between the two is accepted, either direction (`canSeeContact`). Never in
-  MatchProfile, the feed, events or the preview. Phase 5: `profile_contacts` table with RLS joined to accepted
-  interests. Meter weights now: essentials 40, photos 15, about 15, family 10, career 5, partner 10, contact 5.
+- ✅ **Contact details** (founder, 2026-12-07): optional section `edit/contact`, 5 points on the meter. Since the
+  second change that day it is **a parent's number only**: father, mother or guardian, their name and mobile (no
+  email, never the bride/groom's own). Kept apart from profiles (`services/contacts.ts`). On the other family's
+  profile it shows the relation, name and work, whichever are known (work from the form's optional "Their work",
+  else the father's/mother's occupation), e.g. "Father · Murugan Subramaniam · Retired teacher", then
+  "+91 ***** ***21 · Shown when your invite is accepted"; once an
+  invite between the two is accepted (either direction, `canSeeContact`) the full number with tap to call. The
+  service masks it (`getContactCard`), so the full number never reaches a screen that may not show it. Never in
+  MatchProfile, the feed, events or the preview. Phase 5: `profile_contacts` + `contact_card()` RPC.
+  Meter weights now: essentials 40, photos 15, about 15, family 10, career 5, partner 10, contact 5.
+- ✅ **Big photo match card** (founder, 2026-12-07, back from the compact card): the photo the full card width,
+  square, cropped to fill; all four corners carry something: "Newly joined" (last 14 days), the heart, the
+  porutham and "View horoscope" (both sides follow astrology; opens the profile at its horoscope part); a 200px band with the initial and "Photo after
+  acceptance" when the photo isn't visible. Below: name, one facts line, porutham and two reasons, then
+  "Don't show" + "Kadhaipoma?" (or "Reply" / "Talk" / "Invite sent" / "Suggest" for a parent whose child is on
+  the app, with "Only {name} sends invites" under it).
+- ✅ **"Don't show"** (founder, 2026-12-07; `services/hidden.ts`): hide-only and per person. Anyone on a profile
+  (parent, bride/groom, well-wisher) hides a match from their own Matches, Favourites and Kalyana Virunthu, with
+  "Hidden · Undo" and Settings → Hidden profiles ("Show again"). Invites are never touched: a hidden profile's
+  invite still arrives and is answered as usual. Not offered on accepted families. A parent whose child is on the
+  app sees "Don't show" + "Suggest". Phase 5: `hidden_profiles` keyed by user.
+- ✅ **Mild photo placeholders** (founder, 2026-12-07): every stand-in (cards, profile header, invites, bell,
+  switcher, Kalyana Virunthu tiles) is a pale warm tint with a soft wine initial and a grey lock / "Photo after
+  acceptance". Kalyana Virunthu alone stays dark, now deep wine into near-black with ivory and gold.
 
 **🔔 Before closing Phase 2, review these with the founder** (from the pre-Phase 2 review, 2026-12-06; Claude
 raises this list when Phase 2's walkthrough is done, before starting Phase 3):
