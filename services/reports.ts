@@ -1,5 +1,7 @@
 import type { ChartPlacement, PaidReport, Profile, ReportLanguage, SavedReport } from '@/types/domain';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import { getBirthDetails, getHoroscope } from './sb/profiles';
+import * as sb from './sb/social';
 import { db } from './mocks/db';
 import { POOL_BIRTHS, MATCH_POOL } from './mocks/matches';
 import { fetchChartPositions, requestFullReport, requestPoruthamReport, type ReportPerson, type ReportResult } from './horoscope';
@@ -34,6 +36,12 @@ function personFor(profileId: string): ReportPerson | null {
  * birth details, and keeps nothing. Anyone who can see the profile may view it (founder, 2026-12-06).
  */
 export async function viewProfileChart(profileId: string): Promise<ChartPlacement[]> {
+  if (!USE_MOCKS) {
+    // Own profile: the chart is kept with it. Other families' charts need the engine in the cloud (next step).
+    const kept = (await getHoroscope(profileId))?.chart;
+    if (kept) return kept;
+    throw new Error('Charts of other families will be available in the next test update.');
+  }
   if (!sharesHoroscope(profileId)) throw new Error('This family doesn’t use horoscope matching.');
   const kept = db.horoscopes.get(profileId)?.chart;
   if (kept) return kept; // a profile on the app already has its own chart
@@ -44,6 +52,7 @@ export async function viewProfileChart(profileId: string): Promise<ChartPlacemen
 
 /** Whether a detailed porutham report can be made for this pair (both need birth details). */
 export function canMakePoruthamReport(viewer: Profile, matchId: string): boolean {
+  if (!USE_MOCKS) return false; // needs both birth details on the server: comes with the engine's move to the cloud
   if (!usesAstrology(viewer)) return false;
   return !!personFor(viewer.id) && !!personFor(matchId);
 }
@@ -68,6 +77,13 @@ export async function getFullReport(
   language: ReportLanguage,
   receipt: PaymentReceipt,
 ): Promise<ReportResult> {
+  if (!USE_MOCKS) {
+    const birth = usesAstrology(profile) ? await getBirthDetails(profile.id) : null;
+    if (!birth) throw new Error('Add the birth details first.');
+    const r = await requestFullReport(profile.id, { name: profile.fullName, gender: profile.gender, birth }, language, receipt);
+    await sb.saveReport(profile.id, 'full_report', language, r.pdfPath);
+    return r;
+  }
   const me = personFor(profile.id);
   if (!me) throw new Error('Add the birth details first.');
   const r = await requestFullReport(profile.id, me, language, receipt);
@@ -77,6 +93,7 @@ export async function getFullReport(
 
 /** Reports this profile has paid for, newest first. Phase 5: a `saved_reports` table under RLS. */
 export async function listSavedReports(profileId: string, matchId?: string): Promise<SavedReport[]> {
+  if (!USE_MOCKS) return sb.listSavedReports(profileId, matchId);
   await delay(80);
   return db.savedReports
     .filter((r) => r.profileId === profileId && (matchId === undefined || r.matchId === matchId))

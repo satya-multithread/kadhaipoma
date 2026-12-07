@@ -132,7 +132,9 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   directly), shared types in `types/`.
 - Each service exposes the same function signatures in mock mode and Supabase mode, so screens don't change when
   the backend is wired up.
-- Secrets: only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` may go in the app. Never put the
+- Supabase (Phase 5) is wired behind a switch: see `docs/SUPABASE.md`. With `EXPO_PUBLIC_USE_SUPABASE=1` services call
+  `services/sb/*`; otherwise the mock. Keep both paths working, and add every database change as a new migration.
+- Secrets: only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` may go in the app. (plus the `EXPO_PUBLIC_USE_SUPABASE` switch). Never put the
   service-role key or any third-party API key (SMS, astrology, OCR/LLM, Maps server key) in the client.
 - Database changes go in `supabase/migrations/*.sql`, never as ad-hoc edits in the dashboard.
 - **Horoscope engine** (porutham score, birth chart, paid reports): the app calls only the gateway in

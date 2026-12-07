@@ -1,5 +1,6 @@
 import type { InterestQuota, SentInterest } from '@/types/domain';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/social';
 import { db, newId } from './mocks/db';
 import { MATCH_POOL } from './mocks/matches';
 import { canDecideFor } from './permissions';
@@ -30,6 +31,7 @@ export const NOTE_MAX = 200;
 export const NOTE_MIN = 25;
 
 export async function listSentInterests(profileId: string): Promise<SentInterest[]> {
+  if (!USE_MOCKS) return sb.listSentInterests(profileId);
   await delay(100);
   return db.sentInterests.filter((i) => i.fromProfileId === profileId);
 }
@@ -39,6 +41,7 @@ export async function listSentInterests(profileId: string): Promise<SentInterest
  * profile answered "Not now" (they stay in its own Invites tab; the sender's bell never announces a decline).
  */
 export async function listReceivedInterests(profileId: string): Promise<SentInterest[]> {
+  if (!USE_MOCKS) return sb.listReceivedInterests(profileId);
   await delay(100);
   return db.sentInterests
     .filter((i) => i.toProfileId === profileId)
@@ -56,6 +59,7 @@ export async function respondToInterest(
   interestId: string,
   accept: boolean,
 ): Promise<SentInterest> {
+  if (!USE_MOCKS) return sb.respondToInterest(profileId, interestId, accept);
   await delay(250);
   const profile = db.profiles.get(profileId);
   if (!profile) throw new Error('Profile not found');
@@ -81,8 +85,20 @@ export function acceptedBetween(a: string, b: string): SentInterest | null {
 }
 
 /** Display name of any profile, ours or another family's (mock: seed personas and the match pool). */
-export function profileName(profileId: string): string {
+export async function profileName(profileId: string): Promise<string> {
+  if (!USE_MOCKS) return (await sb.profileNames([profileId])).get(profileId)?.full_name ?? 'A family';
+  return mockProfileName(profileId);
+}
+
+/** Mock mode only: the name from the in-memory data. */
+export function mockProfileName(profileId: string): string {
   return db.profiles.get(profileId)?.fullName ?? MATCH_POOL.find((p) => p.id === profileId)?.name ?? 'A family';
+}
+
+/** Whether an invite between two profiles (either way) was accepted. */
+export async function isAcceptedBetween(a: string, b: string): Promise<boolean> {
+  if (!USE_MOCKS) return sb.acceptedBetween(a, b);
+  return !!acceptedBetween(a, b);
 }
 
 /** Whether this profile's bride/groom is verified (the tick in the bell list). */
@@ -91,6 +107,10 @@ export function isVerified(profileId: string): boolean {
 }
 
 export async function getInterestQuota(profileId: string): Promise<InterestQuota> {
+  if (!USE_MOCKS) {
+    const used = await sb.sentThisWeek(profileId);
+    return { limit: WEEKLY_INTEREST_LIMIT, used, remaining: Math.max(0, WEEKLY_INTEREST_LIMIT - used) };
+  }
   await delay(100);
   return quotaFor(profileId);
 }
@@ -107,6 +127,13 @@ export async function sendInterest(
   toProfileId: string,
   input: SendInterestInput,
 ): Promise<SentInterest> {
+  if (!USE_MOCKS) {
+    if (!(INTEREST_REASONS as readonly string[]).includes(input.reason)) throw new Error('Pick why you’d like to talk.');
+    const text = input.note.trim();
+    if (text.length < NOTE_MIN) throw new Error(`Write a line in your own words (at least ${NOTE_MIN} characters).`);
+    if (text.length > NOTE_MAX) throw new Error(`Keep the note under ${NOTE_MAX} characters.`);
+    return sb.sendInterest(fromProfileId, toProfileId, input.reason, text);
+  }
   await delay(300);
   const profile = db.profiles.get(fromProfileId);
   if (!profile) throw new Error('Profile not found');

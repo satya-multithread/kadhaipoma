@@ -1,4 +1,5 @@
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/social';
 import { db } from './mocks/db';
 import { canShortlist } from './permissions';
 
@@ -14,12 +15,14 @@ function access(profileId: string) {
 }
 
 export async function listShortlist(profileId: string): Promise<string[]> {
+  if (!USE_MOCKS) return sb.listShortlist(profileId);
   await delay(100);
   return [...(db.shortlists.get(profileId) ?? [])];
 }
 
 /** Adds or removes a match. Returns the new list. */
 export async function toggleShortlist(userId: string, profileId: string, matchId: string): Promise<string[]> {
+  if (!USE_MOCKS) return sb.toggleShortlist(profileId, matchId);
   await delay(150);
   if (!canShortlist(userId, access(profileId))) throw new Error('You can’t shortlist for this profile.');
   const current = db.shortlists.get(profileId) ?? [];
@@ -34,6 +37,7 @@ export async function toggleShortlist(userId: string, profileId: string, matchId
  * "Suggested by Amma". Same people as the shortlist. Phase 5: a `suggested_by` column on `shortlists`.
  */
 export async function suggestMatch(userId: string, profileId: string, matchId: string): Promise<string[]> {
+  if (!USE_MOCKS) return sb.suggestMatch(profileId, matchId);
   await delay(150);
   if (!canShortlist(userId, access(profileId))) throw new Error('You can’t shortlist for this profile.');
   const current = db.shortlists.get(profileId) ?? [];
@@ -47,6 +51,7 @@ export async function suggestMatch(userId: string, profileId: string, matchId: s
 
 /** Who suggested each match: "Amma" or "Appa" for a parent, otherwise their first name. */
 export async function listSuggestions(profileId: string): Promise<Record<string, string>> {
+  if (!USE_MOCKS) return sb.listSuggestions(profileId);
   await delay(80);
   const out: Record<string, string> = {};
   for (const [matchId, by] of db.suggestions.get(profileId) ?? []) {

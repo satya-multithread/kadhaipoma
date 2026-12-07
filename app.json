@@ -35,7 +35,8 @@
           "cameraPermission": "Kadhaipoma uses the camera to scan wedding invitation cards."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-secure-store"
     ],
     "scheme": "kadhaipoma",
     "extra": {

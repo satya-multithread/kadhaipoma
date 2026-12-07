@@ -1,5 +1,7 @@
 import type { ConversationMessage } from '@/types/domain';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/social';
+import { getProfile, linksOf } from './sb/profiles';
 import { db, newId } from './mocks/db';
 import { acceptedBetween } from './matches';
 import { canChat } from './permissions';
@@ -25,6 +27,14 @@ function access(profileId: string) {
 
 /** True when the invite is accepted and this user may talk for `myProfileId`. */
 export async function canTalk(userId: string, myProfileId: string, otherProfileId: string): Promise<boolean> {
+  if (!USE_MOCKS) {
+    const [open, profile, links] = await Promise.all([
+      sb.acceptedBetween(myProfileId, otherProfileId),
+      getProfile(myProfileId),
+      linksOf(myProfileId),
+    ]);
+    return open && canChat(userId, { profile, links });
+  }
   await delay(50);
   return !!acceptedBetween(myProfileId, otherProfileId) && canChat(userId, access(myProfileId));
 }
@@ -34,6 +44,12 @@ export async function listMessages(
   myProfileId: string,
   otherProfileId: string,
 ): Promise<ConversationMessage[]> {
+  if (!USE_MOCKS) {
+    if (!(await canTalk(userId, myProfileId, otherProfileId))) {
+      throw new Error('The conversation opens once an invite is accepted.');
+    }
+    return sb.listMessages(myProfileId, otherProfileId);
+  }
   await delay(120);
   if (!acceptedBetween(myProfileId, otherProfileId)) throw new Error('The conversation opens once an invite is accepted.');
   if (!canChat(userId, access(myProfileId))) throw new Error('Only the family can see this conversation.');
@@ -53,6 +69,7 @@ export async function sendMessage(
   const clean = text.trim();
   if (!clean) throw new Error('Type a message first.');
   if (clean.length > MESSAGE_MAX) throw new Error(`Keep it under ${MESSAGE_MAX} characters.`);
+  if (!USE_MOCKS) return sb.sendMessage(myProfileId, otherProfileId, clean);
   if (!acceptedBetween(myProfileId, otherProfileId)) throw new Error('The conversation opens once an invite is accepted.');
   const a = access(myProfileId);
   if (!canChat(userId, a)) throw new Error('Only the family can write here.');

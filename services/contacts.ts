@@ -1,6 +1,7 @@
 import type { ContactCard, ContactDetails } from '@/types/domain';
 import { contactSchema } from '@/types/schemas';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/social';
 import { db } from './mocks/db';
 import { MATCH_POOL } from './mocks/matches';
 import { canEditProfile, canSeeContact } from './permissions';
@@ -24,6 +25,7 @@ function access(profileId: string) {
 
 /** The profile's own contact details, for its candidate and family to see and edit. */
 export async function getOwnContact(userId: string, profileId: string): Promise<ContactDetails | null> {
+  if (!USE_MOCKS) return sb.getOwnContact(profileId);
   await delay(80);
   if (!canEditProfile(userId, access(profileId))) return null;
   return db.contacts.get(profileId) ?? null;
@@ -31,6 +33,11 @@ export async function getOwnContact(userId: string, profileId: string): Promise<
 
 /** Saves the contact details, or removes them with null. Same people as Edit details. */
 export async function saveContact(userId: string, profileId: string, contact: ContactDetails | null): Promise<void> {
+  if (!USE_MOCKS) {
+    if (contact === null) return sb.saveContact(profileId, null);
+    const v = contactSchema.parse({ ...contact, phone: contact.phone.replace(/\D/g, '').slice(-10) });
+    return sb.saveContact(profileId, { personName: v.personName.trim(), relation: v.relation, phone: v.phone, work: v.work?.trim() || undefined });
+  }
   await delay(200);
   const a = access(profileId);
   if (!canEditProfile(userId, a)) throw new Error('You can’t edit this profile.');
@@ -85,6 +92,7 @@ export async function getContactCard(
   viewerProfileId: string,
   otherProfileId: string,
 ): Promise<ContactCard | null> {
+  if (!USE_MOCKS) return sb.getContactCard(viewerProfileId, otherProfileId);
   await delay(100);
   const c = db.contacts.get(otherProfileId);
   if (!c) return null;

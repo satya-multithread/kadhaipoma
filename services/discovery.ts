@@ -16,7 +16,11 @@ import type {
   WeddingMatch,
 } from '@/types/domain';
 import { fetchAttendees } from './attendees';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import { rpc } from './supabase';
+import { signPhotoLists } from './sb/common';
+import { getFamilyLinks, getHoroscope } from './sb/profiles';
+import { profileNames } from './sb/social';
 import { keyFromSigns, keyOf, scorePoruthams, formatPorutham } from './horoscope';
 import { db } from './mocks/db';
 import { usesAstrology } from './permissions';
@@ -75,6 +79,10 @@ export async function fetchMatches(
   filters: MatchFilters,
   sort: MatchSort = 'best',
 ): Promise<MatchProfile[]> {
+  if (!USE_MOCKS) {
+    const list = (await serverPool(viewer)).filter((m) => passes(m, filters));
+    return sortMatches(list, sort, viewer);
+  }
   await delay(350);
   const pool = candidatesFor(viewer);
   const scores = await poruthamScores(viewer, pool);
@@ -83,6 +91,10 @@ export async function fetchMatches(
 }
 
 export async function getMatch(viewer: Profile, matchId: string): Promise<MatchProfile | null> {
+  if (!USE_MOCKS) {
+    const card = await rpc<MatchProfile | null>('get_match', { for_profile: viewer.id, match_id: matchId });
+    return card ? (await finishCards(viewer, [card]))[0] : null;
+  }
   await delay(150);
   // The whole pool, not just the feed, so a profile shortlisted before a preference changed still opens.
   const p = poolFor(viewer).find((c) => c.id === matchId);
@@ -98,10 +110,15 @@ export async function getMatch(viewer: Profile, matchId: string): Promise<MatchP
  */
 export async function previewAsOthers(p: Profile): Promise<MatchProfile | null> {
   await delay(150);
-  const pool = personaToPool(p);
+  const pool = USE_MOCKS ? personaToPool(p) : toPool(p, usesAstrology(p) ? await getHoroscope(p.id) : null);
   if (!pool) return null;
   const stranger: Profile = { ...p, id: 'preview-viewer', languagesKnown: [], community: undefined, city: undefined, diet: undefined };
-  return toMatch(stranger, pool, null);
+  const card = toMatch(stranger, pool, null);
+  if (USE_MOCKS) return card;
+  const words = (await getFamilyLinks(p.id))
+    .filter((l) => l.about)
+    .map((l) => ({ by: l.guardianName, relationshipLabel: l.relationshipLabel ?? l.relationship, text: l.about ?? '' }));
+  return { ...card, familyWords: words };
 }
 
 /**
@@ -110,6 +127,12 @@ export async function previewAsOthers(p: Profile): Promise<MatchProfile | null> 
  * id → first-name lookup for the rest.)
  */
 export async function unavailableProfiles(ids: string[]): Promise<{ id: string; name: string }[]> {
+  if (!USE_MOCKS) {
+    const names = await profileNames(ids);
+    return [...names.values()]
+      .filter((n) => n.status === 'unavailable')
+      .map((n) => ({ id: n.id, name: n.full_name.split(' ')[0] }));
+  }
   await delay(50);
   return ids
     .map((id) => db.profiles.get(id))
@@ -120,8 +143,19 @@ export async function unavailableProfiles(ids: string[]): Promise<{ id: string; 
 /** The choices each filter offers, taken from the profiles this viewer can actually see. */
 export async function getFilterOptions(viewer: Profile): Promise<FilterOptions> {
   await delay(100);
-  const pool = candidatesFor(viewer);
   const uniq = (xs: (string | undefined)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort();
+  if (!USE_MOCKS) {
+    const list = await serverPool(viewer);
+    return {
+      communities: uniq(list.map((p) => p.community)),
+      cities: uniq(list.map((p) => p.city)),
+      rasis: usesAstrology(viewer) ? uniq(list.filter((p) => p.sharesHoroscope).map((p) => p.rasi)) : [],
+      religions: uniq(list.map((p) => p.religion)),
+      motherTongues: uniq(list.map((p) => p.motherTongue)),
+      languages: uniq(list.flatMap((p) => p.languagesKnown)),
+    };
+  }
+  const pool = candidatesFor(viewer);
   return {
     communities: uniq(pool.map((p) => p.community)),
     cities: uniq(pool.map((p) => p.city)),
@@ -134,6 +168,8 @@ export async function getFilterOptions(viewer: Profile): Promise<FilterOptions> 
 
 /** Weddings this profile is already attending (mock: the seed personas have a few). */
 export async function listMyWeddings(profileId: string): Promise<WeddingEvent[]> {
+  // Weddings (Phase 4) still run on demo data; with real accounts the section stays empty until then.
+  if (!USE_MOCKS) return [];
   await delay(150);
   return seededWeddings(profileId);
 }
@@ -274,9 +310,33 @@ export function accepts(who: Background, other: Background): boolean {
   return true;
 }
 
+/**
+ * Supabase: the server applies the two-way rules (religion, caste, must-haves, same family, hidden) and returns
+ * only what other families may see. The app adds the "why this match" chips and signed photo links.
+ * Porutham scores need both horoscopes, which stay on the server: they come with the engine's move to the cloud.
+ */
+async function serverPool(viewer: Profile): Promise<MatchProfile[]> {
+  return finishCards(viewer, await rpc<MatchProfile[]>('discover_profiles', { for_profile: viewer.id }));
+}
+
+async function finishCards(viewer: Profile, cards: MatchProfile[]): Promise<MatchProfile[]> {
+  const photos = await signPhotoLists(cards.map((c) => c.photos ?? []));
+  return cards.map((c, i) => ({
+    ...c,
+    languagesKnown: c.languagesKnown ?? [],
+    familyWords: c.familyWords ?? [],
+    photos: photos[i],
+    horoscopeMatch: null,
+    reasons: reasonsFor(viewer, c, null),
+  }));
+}
+
 function personaToPool(p: Profile): PoolProfile | null {
+  return toPool(p, usesAstrology(p) ? db.horoscopes.get(p.id) : undefined);
+}
+
+function toPool(p: Profile, h: { rasi: string; nakshatra: string } | null | undefined): PoolProfile | null {
   const astro = usesAstrology(p);
-  const h = astro ? db.horoscopes.get(p.id) : undefined;
   const age = ageFrom(p.dateOfBirth);
   if ((astro && !h) || age == null) return null;
   return {
@@ -339,7 +399,11 @@ async function poruthamScores(viewer: Profile, pool: PoolProfile[]): Promise<Map
   }
 }
 
-function toMatch(viewer: Profile, p: PoolProfile, porutham: number | null): MatchProfile {
+function reasonsFor(
+  viewer: Profile,
+  p: Pick<PoolProfile, 'languagesKnown' | 'community' | 'city' | 'diet'>,
+  porutham: number | null,
+): MatchReason[] {
   const reasons: MatchReason[] = [];
   if (porutham != null) reasons.push({ kind: 'porutham', text: 'Porutham {score}', params: { score: formatPorutham(porutham) } });
   const shared = p.languagesKnown.filter((l) => viewer.languagesKnown.includes(l));
@@ -349,6 +413,11 @@ function toMatch(viewer: Profile, p: PoolProfile, porutham: number | null): Matc
   if (viewer.city && p.city === viewer.city) reasons.push({ kind: 'city', text: 'Also in {city}', params: { city: p.city } });
   if (viewer.diet && p.diet === viewer.diet)
     reasons.push({ kind: 'diet', text: viewer.diet === 'vegetarian' ? 'Both vegetarian' : 'Same food preference' });
+  return reasons;
+}
+
+function toMatch(viewer: Profile, p: PoolProfile, porutham: number | null): MatchProfile {
+  const reasons = reasonsFor(viewer, p, porutham);
 
   // A profile with horoscope matching off doesn't share its rasi, star or chart with anyone.
   const shares = usesAstrology(p);

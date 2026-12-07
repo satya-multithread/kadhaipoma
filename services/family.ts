@@ -1,7 +1,8 @@
 import type { Account, FamilyInvite, FamilyLink, InviteFor, InviteRelation, PendingInvite, Relationship, SignInMethod } from '@/types/domain';
 import { type JoinFamily, emailSchema, joinFamilySchema, phoneSchema } from '@/types/schemas';
 import { toIdentifier } from './auth';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/family';
 import { db, newId } from './mocks/db';
 import { canInvite, isOnProfile } from './permissions';
 
@@ -100,6 +101,7 @@ function isLive(i: FamilyInvite): boolean {
 export async function createInviteCode(userId: string, profileId: string, invitedAs: InviteFor | null): Promise<FamilyInvite> {
   await delay(250);
   if (!invitedAs || !INVITE_FOR.some((r) => r.value === invitedAs)) throw new Error('Pick who they are.');
+  if (!USE_MOCKS) return sb.createInvite(profileId, invitedAs, 'code');
   const profile = db.profiles.get(profileId);
   if (!profile) throw new Error('Profile not found');
   if (!canInvite(userId, { profile, links: linksOf(profileId) })) throw new Error('Friends and well-wishers can’t invite others.');
@@ -148,6 +150,7 @@ export async function findInviteByCode(raw: string): Promise<PendingInvite> {
   await delay(250);
   const code = normaliseCode(raw);
   if (code.length !== CODE_LENGTH) throw new Error('The code has 6 letters and numbers.');
+  if (!USE_MOCKS) return sb.findInviteByCode(code);
   const invite = db.familyInvites.find((i) => i.code === code);
   if (!invite) throw new Error('That code doesn’t match an invite. Check it with the person who sent it.');
   if (invite.status === 'joined') throw new Error('This code has already been used.');
@@ -173,6 +176,11 @@ export async function createInvite(
 ): Promise<FamilyInvite> {
   await delay(400);
   if (!invitedAs || !INVITE_FOR.some((r) => r.value === invitedAs)) throw new Error('Pick who they are.');
+  if (!USE_MOCKS) {
+    const ok = method === 'phone' ? phoneSchema.safeParse(value.replace(/\D/g, '').slice(-10)) : emailSchema.safeParse(value);
+    if (!ok.success) throw new Error(ok.error.issues[0]?.message ?? 'Check the number or email');
+    return sb.createInvite(profileId, invitedAs, method, toIdentifier(method, value));
+  }
   const profile = db.profiles.get(profileId);
   if (!profile) throw new Error('Profile not found');
   if (!canInvite(userId, { profile, links: linksOf(profileId) })) throw new Error('Friends and well-wishers can’t invite others.');
@@ -207,11 +215,13 @@ export async function createInvite(
 }
 
 export async function listInvites(profileId: string): Promise<FamilyInvite[]> {
+  if (!USE_MOCKS) return sb.listInvites(profileId);
   await delay(100);
   return db.familyInvites.filter((i) => i.profileId === profileId && isLive(i));
 }
 
 export async function cancelInvite(userId: string, inviteId: string): Promise<void> {
+  if (!USE_MOCKS) return sb.cancelInvite(inviteId);
   await delay(150);
   const invite = db.familyInvites.find((i) => i.id === inviteId);
   if (!invite) return;
@@ -222,6 +232,7 @@ export async function cancelInvite(userId: string, inviteId: string): Promise<vo
 
 /** The pending invite for someone signing in for the first time with this phone or email, if any. */
 export async function findInviteFor(identifier: string): Promise<PendingInvite | null> {
+  if (!USE_MOCKS) return sb.findMyInvite();
   await delay(100);
   const invite = [...db.familyInvites].reverse().find((i) => i.method !== 'code' && i.identifier === identifier && isLive(i));
   if (!invite) return null;
@@ -244,6 +255,11 @@ export async function findInviteFor(identifier: string): Promise<PendingInvite |
  * Phase 5: a `claim_profile(invite_id)` RPC that sets `profiles.candidate_user_id` once.
  */
 export async function claimOwnProfile(userId: string, identifier: string, inviteId: string, fullName: string): Promise<void> {
+  if (!USE_MOCKS) {
+    const name = fullName.trim();
+    if (name.length < 2) throw new Error('Please type your name.');
+    return sb.claimOwnProfile(inviteId, name);
+  }
   await delay(400);
   const invite = db.familyInvites.find((i) => i.id === inviteId && isLive(i));
   if (!invite || invite.invitedAs !== 'candidate' || (invite.method !== 'code' && invite.identifier !== identifier)) {
@@ -268,6 +284,11 @@ export async function claimOwnProfile(userId: string, identifier: string, invite
 
 /** Creates the invited person's account (as family) and links them to the profile. Onboarding ends here. */
 export async function acceptInvite(userId: string, identifier: string, inviteId: string, input: JoinFamily): Promise<void> {
+  if (!USE_MOCKS) {
+    const v = joinFamilySchema.parse(input);
+    const label = INVITE_RELATIONS.find((r) => r.value === v.relation)?.label ?? 'Family';
+    return sb.acceptInvite(inviteId, v.fullName, TO_RELATIONSHIP[v.relation], label, v.about);
+  }
   await delay(400);
   const invite = db.familyInvites.find((i) => i.id === inviteId && isLive(i));
   // A phone/email invite belongs to that number or email; a code invite to whoever typed the code.

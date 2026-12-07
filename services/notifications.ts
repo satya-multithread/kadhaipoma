@@ -1,8 +1,10 @@
 import type { AppNotification } from '@/types/domain';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/social';
 import { db } from './mocks/db';
-import { isVerified, profileName } from './matches';
+import { isVerified, mockProfileName as profileName } from './matches';
 import { canAnswerStatusCheck } from './permissions';
+import { getProfile, linksOf } from './sb/profiles';
 import { isAwaitingAnswer } from './statusCheck';
 
 /**
@@ -17,6 +19,19 @@ import { isAwaitingAnswer } from './statusCheck';
  * written by the invite RPCs (RLS: own rows only) and push notifications to the phone.
  */
 export async function listNotifications(userId: string, profileId: string): Promise<AppNotification[]> {
+  if (!USE_MOCKS) {
+    const [items, own, links, seen] = await Promise.all([
+      sb.inviteNotifications(profileId),
+      getProfile(profileId),
+      linksOf(profileId),
+      sb.seenIds(),
+    ]);
+    if (own.checkAskedAt && isAwaitingAnswer(own) && canAnswerStatusCheck(userId, { profile: own, links })) {
+      const id = `check-${own.checkAskedAt}`;
+      items.push({ id, kind: 'still_looking', profileId, name: own.fullName, at: own.checkAskedAt, unread: !seen.has(id) });
+    }
+    return items.sort((a, b) => b.at.localeCompare(a.at));
+  }
   await delay(100);
   const seen = db.notificationsSeen.get(userId) ?? new Set<string>();
   const items: AppNotification[] = [];
@@ -57,6 +72,7 @@ export async function listNotifications(userId: string, profileId: string): Prom
 
 /** Marks these notifications as read for this account (when the bell's list is opened). */
 export async function markNotificationsRead(userId: string, ids: string[]): Promise<void> {
+  if (!USE_MOCKS) return sb.markNotificationsRead(ids);
   await delay(50);
   const seen = db.notificationsSeen.get(userId) ?? new Set<string>();
   ids.forEach((id) => seen.add(id));

@@ -608,12 +608,23 @@ begin
        or (p.candidate_user_id is not null and p.candidate_user_id <> uid) then
       if p.candidate_user_id = uid then update public.profiles set candidate_user_id = null where id = p.id; end if;
     else
-      delete from storage.objects where bucket_id = 'profile-photos' and name like p.id::text || '/%';
       delete from public.profiles where id = p.id;
     end if;
   end loop;
   delete from auth.users where id = uid;
 end $$;
+
+-- The profiles delete_my_account() will remove (the ones nobody else runs), so the app can first delete their photo
+-- files through the Storage API while it still may.
+create function public.account_deletion_plan() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select pr.id from public.profiles pr
+  where (pr.candidate_user_id = auth.uid()
+         or exists (select 1 from public.family_links l where l.profile_id = pr.id and l.guardian_user_id = auth.uid()))
+    and not exists (select 1 from public.family_links l where l.profile_id = pr.id and l.guardian_user_id <> auth.uid()
+                      and l.status = 'active' and l.relationship <> 'other')
+    and not (pr.candidate_user_id is not null and pr.candidate_user_id <> auth.uid());
+$$;
 
 -- Only signed-in users call RPCs.
 revoke execute on all functions in schema public from public, anon;
@@ -626,7 +637,7 @@ grant execute on function
   public.contact_card(uuid, uuid), public.send_message(uuid, uuid, text),
   public.create_invite(uuid, text, text, text), public.find_invite_by_code(text), public.find_my_invite(),
   public.claim_own_profile(uuid, text), public.accept_family_invite(uuid, text, text, text, text),
-  public.delete_my_account(),
+  public.delete_my_account(), public.account_deletion_plan(),
   -- helpers used inside RLS policies
   public.is_member_of(uuid), public.is_family_of(uuid), public.can_decide_for(uuid), public.accepted_between(uuid, uuid),
   public.can_see_photos(uuid), public.shares_profile_with(uuid)

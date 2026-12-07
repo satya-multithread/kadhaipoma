@@ -130,5 +130,19 @@ select pg_temp.check((select count(*) from public.profile_photos) = 0, 'a strang
 select pg_temp.as_user('ramesh');
 select pg_temp.check(public.can_decide_for(pg_temp.pid('divya')), 'a parent decides when the daughter isn’t on the app');
 
+-- Karthik deletes his account: his profile (nobody else runs it) and his messages' authorship go with it.
+select pg_temp.as_user('karthik');
+select pg_temp.check((select count(*) from public.account_deletion_plan()) = 1, 'Karthik’s own profile is in his deletion plan');
+select public.delete_my_account();
 select pg_temp.as_admin();
+select pg_temp.check(not exists (select 1 from public.profiles where id = pg_temp.pid('karthik')), 'deleting the account removes his profile');
+select pg_temp.check(not exists (select 1 from auth.users where id = pg_temp.id('karthik')), 'and his sign-in');
+
+-- Lakshmi leaves: Meena's profile stays, because Meena runs it.
+select pg_temp.as_user('lakshmi');
+select pg_temp.check((select count(*) from public.account_deletion_plan()) = 0, 'a parent leaving doesn’t delete the bride’s profile');
+select public.delete_my_account();
+select pg_temp.as_admin();
+select pg_temp.check(exists (select 1 from public.profiles where id = pg_temp.pid('meena')), 'Meena’s profile stays');
+
 rollback;

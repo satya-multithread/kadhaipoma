@@ -16,7 +16,8 @@ export default function SignIn() {
   const router = useRouter();
   const { setPendingSignIn } = useSession();
   const t = useT();
-  const [method, setMethod] = useState<SignInMethod>('phone');
+  // Pre-alpha signs in by email; phone OTP waits for the SMS provider (founder, 2026-12-07).
+  const [method, setMethod] = useState<SignInMethod>(USE_MOCKS ? 'phone' : 'email');
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);

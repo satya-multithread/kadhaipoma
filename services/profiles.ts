@@ -9,18 +9,21 @@ import {
   profileDetailsSchema,
   profileEditSchema,
 } from '@/types/schemas';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/profiles';
 import { db, newId } from './mocks/db';
 import { canAddChildProfile, canChangeSettings, canDeleteAccount, canEditProfile } from './permissions';
 
 // ───────────── Accounts ─────────────
 
 export async function getAccount(userId: string): Promise<Account | null> {
+  if (!USE_MOCKS) return sb.getAccount(userId);
   await delay(150);
   return db.accounts.get(userId) ?? null;
 }
 
 export async function setOnboardingStep(userId: string, step: OnboardingStep): Promise<void> {
+  if (!USE_MOCKS) return sb.setOnboardingStep(userId, step);
   await delay(100);
   const a = db.accounts.get(userId);
   if (a) db.accounts.set(userId, { ...a, onboardingStep: step });
@@ -30,6 +33,7 @@ export async function setOnboardingStep(userId: string, step: OnboardingStep): P
 
 /** Profiles this user can act for: their own (candidate) plus any they're an active guardian of. */
 export async function listProfilesForUser(userId: string): Promise<Profile[]> {
+  if (!USE_MOCKS) return sb.listProfilesForUser();
   await delay(150);
   const own = [...db.profiles.values()].filter((p) => p.candidateUserId === userId);
   const guarded = db.familyLinks
@@ -40,6 +44,7 @@ export async function listProfilesForUser(userId: string): Promise<Profile[]> {
 }
 
 export async function getFamilyLinks(profileId: string): Promise<(FamilyLink & { guardianName: string })[]> {
+  if (!USE_MOCKS) return sb.getFamilyLinks(profileId);
   await delay(100);
   return db.familyLinks
     .filter((l) => l.profileId === profileId && l.status === 'active')
@@ -72,6 +77,7 @@ export function hasFullDetails(p: Profile): boolean {
  * Phase 5: one `create_profile` RPC so it all happens in a single transaction.
  */
 export async function createAccountAndProfile(userId: string, a: OnboardingStart): Promise<Profile> {
+  if (!USE_MOCKS) return sb.createAccountAndProfile(a);
   await delay(400);
   const isSelf = a.profileFor === 'self';
   const account: Account = {
@@ -111,6 +117,7 @@ export async function createAccountAndProfile(userId: string, a: OnboardingStart
 
 /** The signed-in person's own active family links (which profiles they run, and as whom). */
 export async function myFamilyLinks(userId: string): Promise<FamilyLink[]> {
+  if (!USE_MOCKS) return sb.myFamilyLinks(userId);
   await delay(100);
   return db.familyLinks.filter((l) => l.guardianUserId === userId && l.status === 'active');
 }
@@ -121,6 +128,10 @@ export async function myFamilyLinks(userId: string): Promise<FamilyLink[]> {
  * same rule (canAddChildProfile) before inserting the profile and the family link.
  */
 export async function addChildProfile(userId: string, a: OnboardingStart): Promise<Profile> {
+  if (!USE_MOCKS) {
+    if (a.profileFor !== 'son' && a.profileFor !== 'daughter') throw new Error('Please choose son or daughter.');
+    return sb.addChildProfile(a);
+  }
   await delay(400);
   const account = db.accounts.get(userId);
   const links = db.familyLinks.filter((l) => l.guardianUserId === userId);
@@ -155,10 +166,7 @@ export async function addChildProfile(userId: string, a: OnboardingStart): Promi
  */
 export async function updateProfile(userId: string, profileId: string, edit: ProfileEdit): Promise<Profile> {
   await delay(300);
-  const p = db.profiles.get(profileId);
-  if (!p) throw new Error('Profile not found');
-  const links = db.familyLinks.filter((l) => l.profileId === profileId);
-  if (!canEditProfile(userId, { profile: p, links })) throw new Error('You can’t edit this profile.');
+  const p = await editableProfile(userId, profileId, 'You can’t edit this profile.');
   const v = profileEditSchema.parse(edit);
   const working = v.employmentType !== 'not_working';
   const updated: Profile = {
@@ -174,20 +182,17 @@ export async function updateProfile(userId: string, profileId: string, edit: Pro
     educationLevel: v.educationLevel || undefined,
     income: working ? v.income : undefined,
   };
-  db.profiles.set(profileId, updated);
-  // The bride/groom's own account carries their name too.
-  const own = p.candidateUserId ? db.accounts.get(p.candidateUserId) : undefined;
+  const saved = await persist(p, updated);
+  // The bride/groom's own account carries their name too (Supabase: the RPC does it).
+  const own = USE_MOCKS && p.candidateUserId ? db.accounts.get(p.candidateUserId) : undefined;
   if (own) db.accounts.set(own.id, { ...own, fullName: updated.fullName });
-  return updated;
+  return saved;
 }
 
 /** "Finish the profile": saves the rest of the essentials. Same people as Edit details may do it. */
 export async function completeProfileDetails(userId: string, profileId: string, details: ProfileDetails): Promise<Profile> {
   await delay(300);
-  const p = db.profiles.get(profileId);
-  if (!p) throw new Error('Profile not found');
-  const links = db.familyLinks.filter((l) => l.profileId === profileId);
-  if (!canEditProfile(userId, { profile: p, links })) throw new Error('Only the family can finish this profile.');
+  const p = await editableProfile(userId, profileId, 'Only the family can finish this profile.');
   const v = profileDetailsSchema.parse(details);
   const working = v.employmentType !== 'not_working';
   const updated: Profile = {
@@ -202,19 +207,40 @@ export async function completeProfileDetails(userId: string, profileId: string, 
     workCity: working ? v.workCity || undefined : undefined,
     income: working ? v.income : undefined,
   };
-  db.profiles.set(profileId, updated);
-  return updated;
+  return persist(p, updated);
 }
 
 // ───────────── Optional sections ("Complete your profile") ─────────────
 
 /** The profile, if this user may edit it (the bride/groom or linked family, never well-wishers). */
-function editableProfile(userId: string, profileId: string): Profile {
+async function editableProfile(userId: string, profileId: string, denied = 'You can’t edit this profile.'): Promise<Profile> {
+  if (!USE_MOCKS) {
+    const [p, links] = await Promise.all([sb.getProfile(profileId), sb.linksOf(profileId)]);
+    if (!canEditProfile(userId, { profile: p, links })) throw new Error(denied);
+    return p;
+  }
   const p = db.profiles.get(profileId);
   if (!p) throw new Error('Profile not found');
   const links = db.familyLinks.filter((l) => l.profileId === profileId);
-  if (!canEditProfile(userId, { profile: p, links })) throw new Error('You can’t edit this profile.');
+  if (!canEditProfile(userId, { profile: p, links })) throw new Error(denied);
   return p;
+}
+
+/**
+ * Saves the edited profile. Supabase: sends only the fields that changed (the server re-checks who may edit and
+ * which fields can change) and returns the saved profile.
+ */
+async function persist(before: Profile, updated: Profile): Promise<Profile> {
+  if (USE_MOCKS) {
+    db.profiles.set(updated.id, updated);
+    return updated;
+  }
+  const keys = new Set([...Object.keys(before), ...Object.keys(updated)]) as Set<keyof Profile>;
+  const changed: Partial<Profile> = {};
+  for (const k of keys) {
+    if (JSON.stringify(before[k]) !== JSON.stringify(updated[k])) (changed as Record<string, unknown>)[k] = updated[k];
+  }
+  return Object.keys(changed).length ? sb.updateFields(updated.id, changed) : updated;
 }
 
 const blank = (s?: string) => (s && s.trim() ? s.trim() : undefined);
@@ -222,17 +248,16 @@ const blank = (s?: string) => (s && s.trim() ? s.trim() : undefined);
 /** "About": a few lines in their own words, up to 300 characters. An empty text removes it. */
 export async function saveAbout(userId: string, profileId: string, text: string): Promise<Profile> {
   await delay(200);
-  const p = editableProfile(userId, profileId);
+  const p = await editableProfile(userId, profileId);
   const about = text.trim() ? aboutSchema.parse(text) : undefined;
   const updated = { ...p, about };
-  db.profiles.set(profileId, updated);
-  return updated;
+  return persist(p, updated);
 }
 
 /** "Family details": parents' work, family type and values, native place. Every field is optional. */
 export async function saveFamilyDetails(userId: string, profileId: string, details: FamilyDetails): Promise<Profile> {
   await delay(200);
-  const p = editableProfile(userId, profileId);
+  const p = await editableProfile(userId, profileId);
   const v = familyDetailsSchema.parse(details);
   const familyDetails: FamilyDetails = {
     fatherOccupation: blank(v.fatherOccupation),
@@ -242,8 +267,7 @@ export async function saveFamilyDetails(userId: string, profileId: string, detai
     nativePlace: blank(v.nativePlace),
   };
   const updated = { ...p, familyDetails };
-  db.profiles.set(profileId, updated);
-  return updated;
+  return persist(p, updated);
 }
 
 /**
@@ -252,7 +276,7 @@ export async function saveFamilyDetails(userId: string, profileId: string, detai
  */
 export async function savePartnerPrefs(userId: string, profileId: string, prefs: PartnerPrefs): Promise<Profile> {
   await delay(200);
-  const p = editableProfile(userId, profileId);
+  const p = await editableProfile(userId, profileId);
   const v = partnerPrefsSchema.parse(prefs);
   const has = {
     age: v.ageMin != null || v.ageMax != null,
@@ -263,8 +287,7 @@ export async function savePartnerPrefs(userId: string, profileId: string, prefs:
     diet: (v.diet?.length ?? 0) > 0,
   };
   const updated = { ...p, partnerPrefs: { ...v, mustHave: v.mustHave.filter((k) => has[k]) } };
-  db.profiles.set(profileId, updated);
-  return updated;
+  return persist(p, updated);
 }
 
 // ───────────── Birth details & horoscope ─────────────
@@ -278,6 +301,7 @@ export async function saveBirthAndHoroscope(
   /** False when adding birth details later from Settings: onboarding is already done. */
   duringOnboarding = true,
 ): Promise<void> {
+  if (!USE_MOCKS) return sb.saveBirth(profileId, birth, horoscope, true, duringOnboarding ? 'horoscope' : null);
   await delay(200);
   const p = db.profiles.get(profileId);
   if (!p) throw new Error('Profile not found');
@@ -292,6 +316,7 @@ export async function saveBirthAndHoroscope(
  * They can switch horoscope matching on later in Settings.
  */
 export async function skipHoroscope(userId: string, profileId: string, dateOfBirth: string): Promise<void> {
+  if (!USE_MOCKS) return sb.saveBirth(profileId, { birthDate: dateOfBirth }, null, false, 'done');
   await delay(200);
   const p = db.profiles.get(profileId);
   if (!p) throw new Error('Profile not found');
@@ -301,7 +326,12 @@ export async function skipHoroscope(userId: string, profileId: string, dateOfBir
 
 // ───────────── Settings ─────────────
 
-function settingsProfile(userId: string, profileId: string): Profile {
+async function settingsProfile(userId: string, profileId: string): Promise<Profile> {
+  if (!USE_MOCKS) {
+    const [p, links] = await Promise.all([sb.getProfile(profileId), sb.linksOf(profileId)]);
+    if (!canChangeSettings(userId, { profile: p, links })) throw new Error('Only the family can change this.');
+    return p;
+  }
   const p = db.profiles.get(profileId);
   if (!p) throw new Error('Profile not found');
   const links = db.familyLinks.filter((l) => l.profileId === profileId);
@@ -315,9 +345,8 @@ function settingsProfile(userId: string, profileId: string): Profile {
  */
 export async function setUsesAstrology(userId: string, profileId: string, on: boolean): Promise<Profile> {
   await delay(150);
-  const updated = { ...settingsProfile(userId, profileId), usesAstrology: on };
-  db.profiles.set(profileId, updated);
-  return updated;
+  const p = await settingsProfile(userId, profileId);
+  return persist(p, { ...p, usesAstrology: on });
 }
 
 /** True when the profile's saved caste preference is "caste no bar" (or no caste was given). */
@@ -331,7 +360,7 @@ export function isCasteNoBar(p: Pick<Profile, 'community' | 'partnerCaste'>): bo
  */
 export async function setCasteNoBar(userId: string, profileId: string, on: boolean): Promise<Profile> {
   await delay(150);
-  const p = settingsProfile(userId, profileId);
+  const p = await settingsProfile(userId, profileId);
   let updated: Profile;
   if (on) {
     const previousPartnerCaste =
@@ -344,8 +373,7 @@ export async function setCasteNoBar(userId: string, profileId: string, on: boole
     const back = p.previousPartnerCaste ?? { caste: 'same' as const, castes: [] };
     updated = { ...p, partnerCaste: back.caste, partnerCastes: back.caste === 'chosen' ? back.castes : [] };
   }
-  db.profiles.set(profileId, updated);
-  return updated;
+  return persist(p, updated);
 }
 
 /**
@@ -354,6 +382,7 @@ export async function setCasteNoBar(userId: string, profileId: string, on: boole
  * Phase 5: an Edge Function deletes the auth user and its rows.
  */
 export async function deleteAccount(userId: string): Promise<void> {
+  if (!USE_MOCKS) return sb.deleteAccount();
   await delay(300);
   const profiles = [...db.profiles.values()].filter(
     (p) => p.candidateUserId === userId || db.familyLinks.some((l) => l.profileId === p.id && l.guardianUserId === userId),
@@ -381,11 +410,13 @@ export async function deleteAccount(userId: string): Promise<void> {
 }
 
 export async function getHoroscope(profileId: string): Promise<Horoscope | null> {
+  if (!USE_MOCKS) return sb.getHoroscope(profileId);
   await delay(100);
   return db.horoscopes.get(profileId) ?? null;
 }
 
 export async function getBirthDetails(profileId: string): Promise<BirthDetails | null> {
+  if (!USE_MOCKS) return sb.getBirthDetails(profileId);
   await delay(100);
   return db.birthDetails.get(profileId) ?? null;
 }

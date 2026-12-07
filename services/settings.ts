@@ -1,4 +1,5 @@
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/social';
 
 /**
  * Account settings that aren't part of the profile. Mock: kept in memory. Phase 5: an `account_settings` row
@@ -8,11 +9,13 @@ const notifyOff = new Set<string>();
 
 /** "Invites and replies" notifications (bell + push in Phase 5). On by default. */
 export async function getNotifyInvites(userId: string): Promise<boolean> {
+  if (!USE_MOCKS) return sb.getNotifyInvites();
   await delay(50);
   return !notifyOff.has(userId);
 }
 
 export async function setNotifyInvites(userId: string, on: boolean): Promise<void> {
+  if (!USE_MOCKS) return sb.setNotifyInvites(on);
   await delay(80);
   if (on) notifyOff.delete(userId);
   else notifyOff.add(userId);

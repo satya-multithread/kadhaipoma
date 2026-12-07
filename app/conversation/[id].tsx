@@ -42,7 +42,11 @@ export default function ConversationScreen() {
   const [sending, setSending] = useState(false);
   const userId = session?.userId;
   const mine = activeProfile?.id;
-  const theirName = id ? profileName(id) : '';
+  const [theirName, setTheirName] = useState('');
+
+  useEffect(() => {
+    if (id) profileName(id).then(setTheirName).catch(() => setTheirName(''));
+  }, [id]);
 
   useEffect(() => {
     if (!userId || !mine || !id) return;

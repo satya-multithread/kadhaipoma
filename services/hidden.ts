@@ -1,5 +1,6 @@
 import type { HiddenProfile } from '@/types/domain';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/social';
 import { db } from './mocks/db';
 import { MATCH_POOL } from './mocks/matches';
 
@@ -19,6 +20,7 @@ function nameOf(id: string): string {
 }
 
 export async function hideProfile(userId: string, otherId: string): Promise<void> {
+  if (!USE_MOCKS) return sb.hideProfile(otherId);
   await delay(120);
   const map = db.hidden.get(userId) ?? new Map<string, string>();
   if (!map.has(otherId)) map.set(otherId, new Date().toISOString());
@@ -26,12 +28,14 @@ export async function hideProfile(userId: string, otherId: string): Promise<void
 }
 
 export async function unhideProfile(userId: string, otherId: string): Promise<void> {
+  if (!USE_MOCKS) return sb.unhideProfile(otherId);
   await delay(120);
   db.hidden.get(userId)?.delete(otherId);
 }
 
 /** The profiles this person hid, newest first (Settings → Hidden profiles). */
 export async function listHidden(userId: string): Promise<HiddenProfile[]> {
+  if (!USE_MOCKS) return sb.listHidden();
   await delay(80);
   return [...(db.hidden.get(userId) ?? new Map<string, string>()).entries()]
     .map(([id, at]) => ({ id, name: nameOf(id), hiddenAt: at }))

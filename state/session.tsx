@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as auth from '@/services/auth';
 import { findInviteByCode, findInviteFor } from '@/services/family';
 import { getAccount, listProfilesForUser } from '@/services/profiles';
@@ -8,7 +8,7 @@ import type { Account, PendingInvite, Profile, Session, SignInMethod } from '@/t
 /**
  * Who is signed in, their account (role + onboarding step) and the profiles they can act for.
  * The root layout's gate reads `status` and `account.onboardingStep` to decide which route group to show.
- * Mock mode keeps this in memory only; Phase 5 restores the Supabase session on launch.
+ * Mock mode keeps this in memory only; Supabase mode restores the saved session on launch.
  */
 interface SessionContextValue {
   status: 'signedOut' | 'signedIn';
@@ -39,6 +39,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [pendingSignIn, setPendingSignIn] = useState<SessionContextValue['pendingSignIn']>(null);
   const [pendingInvite, setPendingInvite] = useState<PendingInvite | null>(null);
+  const [restoring, setRestoring] = useState(true);
 
   const load = useCallback(async ({ userId, identifier }: Session) => {
     // Signing in / opening the app counts as activity for the quarterly "still looking?" check.
@@ -59,6 +60,31 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [load],
   );
 
+  const clear = useCallback(() => {
+    setSession(null);
+    setAccount(null);
+    setProfiles([]);
+    setActiveProfileId(null);
+    setPendingInvite(null);
+  }, []);
+
+  // Supabase mode: pick up the session saved on this phone, and follow the server signing the user out.
+  useEffect(() => {
+    let alive = true;
+    auth
+      .restoreSession()
+      .then(async (s) => {
+        if (s && alive) await completeSignIn(s);
+      })
+      .catch((e: unknown) => console.warn('Could not restore the session:', e instanceof Error ? e.message : e))
+      .finally(() => alive && setRestoring(false));
+    const off = auth.onSignedOut(clear);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [completeSignIn, clear]);
+
   const refresh = useCallback(async () => {
     if (session) await load(session);
   }, [session, load]);
@@ -69,12 +95,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     await auth.signOut();
-    setSession(null);
-    setAccount(null);
-    setProfiles([]);
-    setActiveProfileId(null);
-    setPendingInvite(null);
-  }, []);
+    clear();
+  }, [clear]);
 
   const value = useMemo<SessionContextValue>(
     () => ({
@@ -95,6 +117,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [session, account, profiles, activeProfileId, pendingInvite, pendingSignIn, completeSignIn, refresh, redeemCode, signOut],
   );
 
+  // Nothing to show until we know whether this phone is already signed in.
+  if (restoring) return null;
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

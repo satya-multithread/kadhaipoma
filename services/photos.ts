@@ -1,6 +1,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { PhotoVisibility, Profile, ProfilePhoto } from '@/types/domain';
-import { delay } from './config';
+import { USE_MOCKS, delay } from './config';
+import * as sb from './sb/photos';
 import { db } from './mocks/db';
 import { canEditProfile } from './permissions';
 
@@ -34,12 +35,14 @@ export async function preparePhoto(sourceUri: string, sourceWidth: number): Prom
 }
 
 export async function listPhotos(profileId: string): Promise<ProfilePhoto[]> {
+  if (!USE_MOCKS) return sb.listPhotos(profileId);
   await delay(80);
   return [...(db.profiles.get(profileId)?.photos ?? [])];
 }
 
 /** Adds a prepared photo at the end (mock "upload"). The first photo ever added becomes the main photo. */
 export async function addPhoto(userId: string, profileId: string, photo: PreparedPhoto): Promise<ProfilePhoto[]> {
+  if (!USE_MOCKS) return sb.addPhoto(profileId, photo, MAX_PHOTOS);
   await delay(400);
   const p = guard(userId, profileId);
   const photos = p.photos ?? [];
@@ -53,6 +56,7 @@ export async function addPhoto(userId: string, profileId: string, photo: Prepare
 }
 
 export async function removePhoto(userId: string, profileId: string, photoId: string): Promise<ProfilePhoto[]> {
+  if (!USE_MOCKS) return sb.removePhoto(profileId, photoId);
   await delay(150);
   const p = guard(userId, profileId);
   return save(
@@ -68,6 +72,14 @@ export async function movePhoto(
   photoId: string,
   by: -1 | 1,
 ): Promise<ProfilePhoto[]> {
+  if (!USE_MOCKS) {
+    const ids = (await sb.listPhotos(profileId)).map((ph) => ph.id);
+    const i = ids.indexOf(photoId);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= ids.length) return sb.listPhotos(profileId);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    return sb.reorder(profileId, ids);
+  }
   await delay(80);
   const p = guard(userId, profileId);
   const photos = [...(p.photos ?? [])];
@@ -80,6 +92,11 @@ export async function movePhoto(
 
 /** Makes this photo the main one (moves it to the front). */
 export async function setMainPhoto(userId: string, profileId: string, photoId: string): Promise<ProfilePhoto[]> {
+  if (!USE_MOCKS) {
+    const ids = (await sb.listPhotos(profileId)).map((ph) => ph.id);
+    if (!ids.includes(photoId)) return sb.listPhotos(profileId);
+    return sb.reorder(profileId, [photoId, ...ids.filter((x) => x !== photoId)]);
+  }
   await delay(80);
   const p = guard(userId, profileId);
   const photos = p.photos ?? [];
@@ -90,6 +107,7 @@ export async function setMainPhoto(userId: string, profileId: string, photoId: s
 
 /** Settings → "Who can see photos". */
 export async function setPhotoVisibility(userId: string, profileId: string, v: PhotoVisibility): Promise<Profile> {
+  if (!USE_MOCKS) return sb.setPhotoVisibility(profileId, v);
   await delay(120);
   const p = guard(userId, profileId);
   const next = { ...p, photoVisibility: v };
