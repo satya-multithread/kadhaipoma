@@ -194,6 +194,18 @@ export default function MatchesScreen() {
 
       {matches == null ? (
         <ActivityIndicator color={colors.primary} style={{ marginVertical: space(8) }} />
+      ) : matches.length === 0 && activeCount(filters) === 0 ? (
+        // No filters to clear: the profile's own preferences (and the other side's) are what leave the feed empty.
+        <EmptyState
+          icon="people-outline"
+          title={t('No {who} match your preferences yet', { who: t(who) })}
+          text={
+            narrowed
+              ? t('You’re looking for {preference}. New profiles join every week, or you can widen who you’re looking for.', { preference })
+              : t('New profiles join every week. Must-have partner preferences also decide who shows here.')
+          }
+          action={{ title: t('Change preferences'), onPress: () => router.push('/edit-profile') }}
+        />
       ) : matches.length === 0 ? (
         <EmptyState
           icon="options-outline"

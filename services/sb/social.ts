@@ -161,6 +161,8 @@ interface InterestRow {
   sent_by: string | null;
   status: SentInterest['status'];
   reason: string;
+  /** Since migration 010; older rows were backfilled from `reason`. */
+  reasons: string[] | null;
   note: string | null;
   created_at: string;
   responded_at: string | null;
@@ -172,7 +174,7 @@ export const toInterest = (r: InterestRow): SentInterest => ({
   toProfileId: r.to_profile_id,
   sentBy: r.sent_by ?? '',
   status: r.status,
-  reason: r.reason,
+  reasons: r.reasons?.length ? r.reasons : [r.reason],
   note: r.note ?? undefined,
   createdAt: r.created_at,
   respondedAt: r.responded_at ?? undefined,
@@ -194,8 +196,8 @@ export async function respondToInterest(profileId: string, interestId: string, a
   return toInterest(await rpc<InterestRow>('respond_to_interest', { p_profile: profileId, p_interest: interestId, p_accept: accept }));
 }
 
-export async function sendInterest(from: string, to: string, reason: string, note: string): Promise<SentInterest> {
-  return toInterest(await rpc<InterestRow>('send_interest', { p_from: from, p_to: to, p_reason: reason, p_note: note }));
+export async function sendInterest(from: string, to: string, reasons: string[], note: string): Promise<SentInterest> {
+  return toInterest(await rpc<InterestRow>('send_interest', { p_from: from, p_to: to, p_reasons: reasons, p_note: note }));
 }
 
 export async function sentThisWeek(profileId: string): Promise<number> {

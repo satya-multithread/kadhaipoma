@@ -193,6 +193,7 @@ export const TA: Record<string, string> = {
   'Tap the heart on any match to keep them here.': 'எந்த வரனிலும் இதயத்தைத் தட்டினால் இங்கே சேரும்.',
   '{n} waiting for a reply': '{n} பதிலுக்குக் காத்திருக்கிறது',
   'Your reason': 'உங்கள் காரணம்',
+  'Your reasons': 'உங்கள் காரணங்கள்',
   'Going to a wedding soon?': 'விரைவில் திருமணத்துக்குச் செல்கிறீர்களா?',
   'Scan the invitation, a printed card or a digital invite. We’ll add the wedding here and show you families from your circle who are going too.':
     'அழைப்பிதழை (அச்சிட்டதோ டிஜிட்டலோ) ஸ்கேன் செய்யுங்கள். திருமணத்தை இங்கே சேர்த்து, அங்கு வரும் உங்கள் வட்டத்துக் குடும்பங்களைக் காட்டுவோம்.',
@@ -307,7 +308,15 @@ export const TA: Record<string, string> = {
   'Before sending an invite, finish the profile so {name}’s family knows the basics. It takes about three minutes.':
     'அழைப்பு அனுப்புவதற்கு முன், {name}-இன் குடும்பம் அடிப்படை விவரங்களைத் தெரிந்துகொள்ள சுயவிவரத்தை நிறைவு செய்யுங்கள். சுமார் மூன்று நிமிடங்கள் ஆகும்.',
   '1. Why this match?': '1. இந்த வரன் ஏன்?',
-  'Pick one reason below.': 'கீழே ஒரு காரணத்தைத் தேர்ந்தெடுக்கவும்.',
+  'No {who} match your preferences yet': 'உங்கள் விருப்பங்களுக்கு ஏற்ற {who} இன்னும் இல்லை',
+  'You’re looking for {preference}. New profiles join every week, or you can widen who you’re looking for.':
+    'நீங்கள் தேடுவது: {preference}. ஒவ்வொரு வாரமும் புதிய சுயவிவரங்கள் சேர்கின்றன; அல்லது உங்கள் தேடலை விரிவாக்கலாம்.',
+  'New profiles join every week. Must-have partner preferences also decide who shows here.':
+    'ஒவ்வொரு வாரமும் புதிய சுயவிவரங்கள் சேர்கின்றன. "கட்டாயம்" என்று குறித்த துணை விருப்பங்களும் இங்கே யார் தெரிவார்கள் என்பதைத் தீர்மானிக்கின்றன.',
+  'Change preferences': 'விருப்பங்களை மாற்று',
+  'Pick at least one reason below.': 'கீழே குறைந்தது ஒரு காரணத்தைத் தேர்ந்தெடுக்கவும்.',
+  'Pick one or more. {name}’s family will see them, so they know why to say yes.':
+    'ஒன்றோ பலவோ தேர்ந்தெடுக்கலாம். {name}-இன் குடும்பம் இவற்றைப் பார்ப்பார்கள்; ஏன் சம்மதிக்கலாம் என்று தெரிந்துகொள்வார்கள்.',
   '{name}’s family will see this, so they know why to say yes.':
     '{name}-இன் குடும்பம் இதைப் பார்ப்பார்கள்; ஏன் சம்மதிக்கலாம் என்று தெரிந்துகொள்வார்கள்.',
   'In your own words (required)': 'உங்கள் சொந்த வார்த்தைகளில் (கட்டாயம்)',

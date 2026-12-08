@@ -278,17 +278,17 @@ function seedInvites(db: MockDb) {
   db.sentInterests.push(
     {
       id: 'int-kavya', fromProfileId: 'f-kavya', toProfileId: 'p-karthik', sentBy: 'demo-kavya-family',
-      status: 'pending', reason: 'Education and career suit each other', createdAt: ago(2),
+      status: 'pending', reasons: ['Education and career suit each other'], createdAt: ago(2),
       note: 'Hi Karthik, I’m in Bengaluru too and work in tech. Our families seem to share the same values.',
     },
     {
       id: 'int-anitha', fromProfileId: 'f-anitha', toProfileId: 'p-karthik', sentBy: 'demo-anitha-family',
-      status: 'pending', reason: 'Similar family background and values', createdAt: ago(26),
+      status: 'pending', reasons: ['Similar family background and values'], createdAt: ago(26),
       note: 'Anitha’s amma here. She teaches maths in Chennai. We liked Karthik’s profile and would be happy to talk.',
     },
     {
       id: 'int-lavanya', fromProfileId: 'p-karthik', toProfileId: 'f-lavanya', sentBy: 'u-karthik',
-      status: 'accepted', reason: 'Our horoscopes match well', createdAt: ago(72), respondedAt: ago(5),
+      status: 'accepted', reasons: ['Our horoscopes match well'], createdAt: ago(72), respondedAt: ago(5),
       note: 'I liked how Lavanya writes about her work and her family. Would love for our families to talk.',
     },
   );
@@ -316,17 +316,17 @@ function seedInvites(db: MockDb) {
   db.sentInterests.push(
     {
       id: 'int-rahul-divya', fromProfileId: 'm-rahul', toProfileId: 'p-divya', sentBy: 'demo-rahul-family',
-      status: 'pending', reason: 'Similar family background and values', createdAt: ago(6),
+      status: 'pending', reasons: ['Similar family background and values'], createdAt: ago(6),
       note: 'Rahul’s appa here. We are also from Coimbatore and liked how Divya’s family describes her.',
     },
     {
       id: 'int-divya-arun', fromProfileId: 'p-divya', toProfileId: 'm-arun', sentBy: 'u-ramesh',
-      status: 'pending', reason: 'Education and career suit each other', createdAt: ago(20),
+      status: 'pending', reasons: ['Education and career suit each other'], createdAt: ago(20),
       note: 'Divya is a doctor in Coimbatore. We liked Arun’s profile and would be glad to talk with your family.',
     },
     {
       id: 'int-divya-harish', fromProfileId: 'p-divya', toProfileId: 'm-harish', sentBy: 'u-ramesh',
-      status: 'accepted', reason: 'Similar family background and values', createdAt: ago(80), respondedAt: ago(30),
+      status: 'accepted', reasons: ['Similar family background and values'], createdAt: ago(80), respondedAt: ago(30),
       note: 'Vanakkam, Divya’s appa here. Harish’s love for cooking and temple visits sounds just like our home.',
     },
   );

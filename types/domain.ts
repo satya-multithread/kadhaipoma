@@ -540,8 +540,8 @@ export interface SentInterest {
   /** The account that pressed "Send interest". */
   sentBy: string;
   status: 'pending' | 'accepted' | 'declined';
-  /** Why they're interested, picked from INTEREST_REASONS. Shown to the other family. */
-  reason: string;
+  /** Why they're interested: one or more of INTEREST_REASONS, in the order picked. Shown to the other family. */
+  reasons: string[];
   /** An optional line in their own words. */
   note?: string;
   createdAt: string;

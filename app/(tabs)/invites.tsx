@@ -168,7 +168,7 @@ function InviteCard({ invite, m, canAnswer, onOpen }: InviteCardProps) {
         <Ionicons name="chevron-forward" size={18} color={colors.faint} />
       </Pressable>
       <View style={s.words}>
-        <Text style={[styles.caption, { color: colors.primary }]}>{t(invite.reason)}</Text>
+        <Text style={[styles.caption, { color: colors.primary }]}>{invite.reasons.map((r) => t(r)).join(' · ')}</Text>
         {invite.note ? <Text style={styles.body}>“{invite.note}”</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

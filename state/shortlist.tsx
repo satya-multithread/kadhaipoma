@@ -43,7 +43,7 @@ interface ShortlistContextValue {
   hasSent: (matchId: string) => boolean;
   toggleShortlist: (matchId: string) => Promise<void>;
   /** Sends an interest (with its reason) and adds the profile to the shortlist. */
-  sendInterest: (matchId: string, reason: string, note: string) => Promise<void>;
+  sendInterest: (matchId: string, reasons: string[], note: string) => Promise<void>;
   /** Invites other families sent to this profile: waiting, accepted and the ones answered "Not now". */
   received: SentInterest[];
   /** Received invites still waiting for an answer. */
@@ -139,9 +139,9 @@ export function ShortlistProvider({ children }: { children: React.ReactNode }) {
   );
 
   const sendInterest = useCallback(
-    async (matchId: string, reason: string, note: string) => {
+    async (matchId: string, reasons: string[], note: string) => {
       if (!userId || !profileId) return;
-      const interest = await sendInterestService(userId, profileId, matchId, { reason, note });
+      const interest = await sendInterestService(userId, profileId, matchId, { reasons, note });
       setSent((s) => (s.some((i) => i.id === interest.id) ? s : [...s, interest]));
       if (!shortlisted.includes(matchId)) setShortlisted(await toggleShortlistService(userId, profileId, matchId));
     },

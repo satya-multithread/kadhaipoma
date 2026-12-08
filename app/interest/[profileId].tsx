@@ -30,7 +30,7 @@ export default function SendInterestScreen() {
   const list = useShortlist();
   const [match, setMatch] = useState<MatchProfile | null | undefined>(undefined);
   const [quota, setQuota] = useState<InterestQuota | null>(null);
-  const [reason, setReason] = useState<string | null>(null);
+  const [reasons, setReasons] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [understood, setUnderstood] = useState(false);
   const [sending, setSending] = useState(false);
@@ -56,7 +56,7 @@ export default function SendInterestScreen() {
   const noteLength = note.trim().length;
   const noteOk = noteLength >= NOTE_MIN && noteLength <= NOTE_MAX;
   // Steps still missing, in screen order. Send stays tappable and explains what's left (a grey button looks broken).
-  const stillMissing = !reason ? 'reason' : !noteOk ? 'note' : !understood ? 'confirm' : null;
+  const stillMissing = reasons.length === 0 ? 'reason' : !noteOk ? 'note' : !understood ? 'confirm' : null;
   const shownMissing = missing && missing === stillMissing ? missing : null;
 
   if (list.decide && !list.decide.allowed) {
@@ -86,10 +86,10 @@ export default function SendInterestScreen() {
 
   async function send() {
     if (stillMissing) return explainMissing(stillMissing);
-    if (!reason) return;
+    if (reasons.length === 0) return;
     setSending(true);
     try {
-      await list.sendInterest(m.id, reason, note.trim());
+      await list.sendInterest(m.id, reasons, note.trim());
       router.back();
     } catch (e) {
       Alert.alert(t('Couldn’t send'), e instanceof Error ? t(e.message) : String(e));
@@ -122,14 +122,14 @@ export default function SendInterestScreen() {
 
       <Card style={{ gap: space(1) }}>
         <Text style={[styles.h2, { marginBottom: space(2) }]}>{t('1. Why this match?')}</Text>
-        {shownMissing === 'reason' && <Missing text={t('Pick one reason below.')} />}
+        {shownMissing === 'reason' && <Missing text={t('Pick at least one reason below.')} />}
         <ChoiceChips
-          label={t('{name}’s family will see this, so they know why to say yes.', { name: first })}
+          label={t('Pick one or more. {name}’s family will see them, so they know why to say yes.', { name: first })}
           options={INTEREST_REASONS.filter(
             (r) => r !== 'Our horoscopes match well' || (usesAstrology(viewer) && m.sharesHoroscope),
           ).map((r) => ({ value: r, label: t(r) }))}
-          selected={reason ? [reason] : []}
-          onToggle={setReason}
+          selected={reasons}
+          onToggle={(r) => setReasons((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]))}
         />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={styles.label}>{t('In your own words (required)')}</Text>

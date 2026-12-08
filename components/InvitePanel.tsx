@@ -102,7 +102,7 @@ function ReceivedInvite({ m }: { m: MatchProfile }) {
   return (
     <Card style={{ gap: space(3), borderColor: colors.primary }}>
       <Text style={styles.h2}>{t('{name}’s family would like to talk', { name: m.name.split(' ')[0] })}</Text>
-      <Text style={[styles.caption, { color: colors.primary }]}>{t(invite.reason)}</Text>
+      <Text style={[styles.caption, { color: colors.primary }]}>{invite.reasons.map((r) => t(r)).join(' · ')}</Text>
       {invite.note ? <Text style={styles.body}>“{invite.note}”</Text> : null}
       {list.decide?.allowed ? (
         <View style={{ flexDirection: 'row', gap: space(3) }}>

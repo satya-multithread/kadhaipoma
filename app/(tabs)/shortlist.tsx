@@ -86,7 +86,7 @@ export default function FavouritesScreen() {
                     <LiveMatchCard match={m} onPress={() => openMatch(m.id)} />
                     {interest && (
                       <Text style={[styles.muted, { fontSize: 13, paddingHorizontal: space(2) }]}>
-                        {t('Your reason')}: “{t(interest.reason)}”{interest.note ? ` · ${interest.note}` : ''}
+                        {t(interest.reasons.length > 1 ? 'Your reasons' : 'Your reason')}: “{interest.reasons.map((r) => t(r)).join(' · ')}”{interest.note ? ` · ${interest.note}` : ''}
                       </Text>
                     )}
                   </View>

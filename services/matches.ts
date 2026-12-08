@@ -27,6 +27,15 @@ export const INTEREST_REASONS = [
 ] as const;
 
 export const NOTE_MAX = 200;
+
+/** One or more of INTEREST_REASONS, each once, in the order picked (the RPC checks the same). */
+function cleanReasons(picked: string[]): string[] {
+  const reasons = [...new Set(picked)];
+  if (reasons.length === 0 || reasons.some((r) => !(INTEREST_REASONS as readonly string[]).includes(r))) {
+    throw new Error('Pick why you’d like to talk.');
+  }
+  return reasons;
+}
 /** The note in their own words is required: a real sentence, not a word or two (founder's call). */
 export const NOTE_MIN = 25;
 
@@ -116,7 +125,8 @@ export async function getInterestQuota(profileId: string): Promise<InterestQuota
 }
 
 interface SendInterestInput {
-  reason: string;
+  /** One or more of INTEREST_REASONS. */
+  reasons: string[];
   /** In the sender's own words, NOTE_MIN to NOTE_MAX characters. */
   note: string;
 }
@@ -128,11 +138,11 @@ export async function sendInterest(
   input: SendInterestInput,
 ): Promise<SentInterest> {
   if (!USE_MOCKS) {
-    if (!(INTEREST_REASONS as readonly string[]).includes(input.reason)) throw new Error('Pick why you’d like to talk.');
+    const reasons = cleanReasons(input.reasons);
     const text = input.note.trim();
     if (text.length < NOTE_MIN) throw new Error(`Write a line in your own words (at least ${NOTE_MIN} characters).`);
     if (text.length > NOTE_MAX) throw new Error(`Keep the note under ${NOTE_MAX} characters.`);
-    return sb.sendInterest(fromProfileId, toProfileId, input.reason, text);
+    return sb.sendInterest(fromProfileId, toProfileId, reasons, text);
   }
   await delay(300);
   const profile = db.profiles.get(fromProfileId);
@@ -144,7 +154,7 @@ export async function sendInterest(
   const existing = db.sentInterests.find((i) => i.fromProfileId === fromProfileId && i.toProfileId === toProfileId);
   if (existing) return existing;
 
-  if (!(INTEREST_REASONS as readonly string[]).includes(input.reason)) throw new Error('Pick why you’d like to talk.');
+  const reasons = cleanReasons(input.reasons);
   const note = input.note.trim();
   if (note.length < NOTE_MIN) throw new Error(`Write a line in your own words (at least ${NOTE_MIN} characters).`);
   if (note.length > NOTE_MAX) throw new Error(`Keep the note under ${NOTE_MAX} characters.`);
@@ -158,7 +168,7 @@ export async function sendInterest(
     toProfileId,
     sentBy: userId,
     status: 'pending',
-    reason: input.reason,
+    reasons,
     note: note || undefined,
     createdAt: new Date().toISOString(),
   };
