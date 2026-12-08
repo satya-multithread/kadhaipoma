@@ -12,7 +12,7 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'create-outline',
     title: 'Tell us about your son or daughter',
-    text: 'Or about yourself. A short chat, no long forms.',
+    text: 'Or about yourself. One quick question at a time, no long forms.',
   },
   {
     icon: 'people-outline',

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
-import { BotChat } from '@/components/BotChat';
+import { StepFlow } from '@/components/StepFlow';
 import { FINISH_INTRO, FINISH_OUTRO, FINISH_STEPS, type OnboardingAnswers } from '@/services/onboardingScript';
 import { completeProfileDetails } from '@/services/profiles';
 import { useLanguage } from '@/state/language';
@@ -28,7 +28,7 @@ export default function FinishProfileScreen() {
   };
 
   return (
-    <BotChat
+    <StepFlow
       steps={FINISH_STEPS}
       draftKey={`finish:${activeProfile.id}`}
       intro={FINISH_INTRO(known, lang)}

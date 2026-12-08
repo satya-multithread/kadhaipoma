@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { BotChat } from '@/components/BotChat';
+import { StepFlow } from '@/components/StepFlow';
 import { colors, space } from '@/constants/theme';
 import { canAddChildProfile } from '@/services/permissions';
 import { ADD_CHILD_STEPS, type OnboardingAnswers } from '@/services/onboardingScript';
@@ -13,7 +13,7 @@ import { onboardingStartSchema } from '@/types/schemas';
 
 /**
  * "Add another son or daughter" (Settings → Account): a parent who already runs one profile starts another on the
- * same account. The same short chat as sign-up (son or daughter, name), then birth details, then the app switches
+ * same account. The same short questions as sign-up (son or daughter, name), then birth details, then the app switches
  * to the new profile and "Acting for ▾" appears in the tab headers.
  */
 export default function AddChildChat() {
@@ -34,7 +34,7 @@ export default function AddChildChat() {
   const initial: OnboardingAnswers = { guardianName: account?.fullName, relationship: parent?.relationship };
 
   return (
-    <BotChat
+    <StepFlow
       steps={ADD_CHILD_STEPS}
       initialAnswers={initial}
       draftKey={`addchild:${session.userId}`}
@@ -46,7 +46,7 @@ export default function AddChildChat() {
       outro={lang === 'ta' ? ['நன்றி! 🎉', 'அடுத்து பிறப்பு விவரங்கள்.'] : ['Thank you! 🎉', 'Next come the birth details.']}
       onComplete={async (a) => {
         const parsed = onboardingStartSchema.safeParse(a);
-        if (!parsed.success) throw new Error(t('Something was missed. Please restart the chat.'));
+        if (!parsed.success) throw new Error(t('Something was missed. Please go back and start again.'));
         const p = await addChildProfile(session.userId, parsed.data);
         await refresh();
         setActiveProfileId(p.id); // everything now follows the new profile

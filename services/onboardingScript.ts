@@ -88,8 +88,62 @@ export interface BotStep {
   apply: (a: OnboardingAnswers, value: string | string[], lang: Lang) => ApplyResult;
   /** Steps whose answers are cleared (and asked again) when this answer changes, e.g. elder/younger after a count. */
   resets?: string[];
+  /**
+   * A short, warm line shown in a card under the answer before they carry on (StepFlow), e.g. "Madurai, noted…".
+   * Only for a few answers, so it stays a pleasant surprise. Never for anything a family may feel judged on
+   * (marital status, religion, caste, height). No made-up numbers.
+   */
   ack?: (a: OnboardingAnswers, lang: Lang) => string | undefined;
+  /** The section it belongs to, shown above the question and as one dash of the progress bar (SEGMENTS). */
+  segment?: SegmentId;
 }
+
+// ───────────── Sections ─────────────
+
+/** Onboarding is grouped into short sections, one question per screen (components/StepFlow.tsx). */
+export type SegmentId = 'start' | 'about' | 'roots' | 'work' | 'looking';
+
+export const SEGMENTS: Record<SegmentId, { en: string; ta: string }> = {
+  start: { en: 'Getting started', ta: 'தொடக்கம்' },
+  about: { en: 'Personal details', ta: 'தனிப்பட்ட விவரங்கள்' },
+  roots: { en: 'Family roots', ta: 'குடும்ப வேர்கள்' },
+  work: { en: 'Studies and work', ta: 'படிப்பும் பணியும்' },
+  looking: { en: 'Looking for', ta: 'எதிர்பார்ப்பு' },
+};
+
+/** Which section each question sits in. "Finish the profile" asks them section by section, in this order. */
+const SEGMENT_ORDER: SegmentId[] = ['start', 'about', 'roots', 'work', 'looking'];
+const SEGMENT_OF: Record<string, SegmentId> = {
+  profileFor: 'start',
+  guardianName: 'start',
+  relationship: 'start',
+  fullName: 'start',
+  gender: 'start',
+  maritalStatus: 'about',
+  height: 'about',
+  diet: 'about',
+  religion: 'roots',
+  community: 'roots',
+  subCaste: 'roots',
+  brothers: 'roots',
+  brothersElder: 'roots',
+  sisters: 'roots',
+  sistersElder: 'roots',
+  motherTongue: 'roots',
+  languagesKnown: 'roots',
+  city: 'roots',
+  educationLevel: 'work',
+  education: 'work',
+  employmentType: 'work',
+  employer: 'work',
+  business: 'work',
+  profession: 'work',
+  workCity: 'work',
+  income: 'work',
+  partnerReligion: 'looking',
+  partnerCaste: 'looking',
+  partnerCastes: 'looking',
+};
 
 // ───────────── Wording helpers ─────────────
 
@@ -443,7 +497,7 @@ function siblingSteps(kind: 'brothers' | 'sisters'): BotStep[] {
   ];
 }
 
-export const BOT_STEPS: BotStep[] = [
+const ALL_STEPS: BotStep[] = [
   {
     id: 'profileFor',
     input: 'single',
@@ -585,6 +639,10 @@ export const BOT_STEPS: BotStep[] = [
       answers: { ...a, partnerCaste: v as PartnerCaste, partnerCastes: v === 'chosen' ? a.partnerCastes : undefined },
       shown: partnerCasteLabels(a.community, lang)[v as PartnerCaste],
     }),
+    ack: (a, lang) =>
+      a.partnerCaste === 'any'
+        ? say(lang, 'An open door. More families will show up in the matches.', 'திறந்த மனம். இன்னும் பல குடும்பங்கள் வரன்களில் தோன்றும்.')
+        : undefined,
   },
   {
     id: 'partnerCastes',
@@ -630,6 +688,11 @@ export const BOT_STEPS: BotStep[] = [
       const list = Array.isArray(v) ? v : [v];
       return list.length === 0 ? { error: 'Pick at least one language.' } : { answers: { ...a, languagesKnown: list } };
     },
+    ack: (a, lang) => {
+      const n = a.languagesKnown?.length ?? 0;
+      if (n < 2) return undefined;
+      return say(lang, `${n} languages. Families notice a detail like that.`, `${n} மொழிகள். குடும்பங்கள் கவனிக்கும் அழகான சிறப்பு இது.`);
+    },
   },
   {
     id: 'city',
@@ -642,6 +705,14 @@ export const BOT_STEPS: BotStep[] = [
     options: () => opts('Chennai', 'Bengaluru', 'Hyderabad', 'Coimbatore', 'Madurai'),
     apply: (a, v) =>
       looksLikePlace(text(v)) ? { answers: { ...a, city: text(v) } } : { error: 'Please type the name of a town or city.' },
+    ack: (a, lang) =>
+      a.city
+        ? say(
+            lang,
+            `${a.city}, noted. Sort matches by Nearest any time to see families close to home.`,
+            `${a.city}, குறித்துக்கொண்டோம். அருகிலுள்ள குடும்பங்களைப் பார்க்க வரன்களை “அருகில்” என்று வரிசைப்படுத்தலாம்.`,
+          )
+        : undefined,
   },
   {
     id: 'educationLevel',
@@ -654,6 +725,12 @@ export const BOT_STEPS: BotStep[] = [
       // Keep a degree they already typed, unless the new level has none.
       return { answers: { ...a, educationLevel: level, education: noDegree || !a.education ? level : a.education } };
     },
+    ack: (_a, lang) =>
+      say(
+        lang,
+        'Education is one of the first things families look at, so it’s good to have it on the profile.',
+        'பெரும்பாலான குடும்பங்கள் முதலில் பார்ப்பது கல்வியைத்தான். இது சுயவிவரத்தில் இருப்பது நல்லது.',
+      ),
   },
   {
     id: 'education',
@@ -768,6 +845,14 @@ export const BOT_STEPS: BotStep[] = [
       const period = YEARLY_INCOME.includes(range) ? 'yearly' : 'monthly';
       return { answers: { ...a, income: { period, range } } };
     },
+    ack: (a, lang) =>
+      a.income
+        ? say(
+            lang,
+            'Thank you. This stays private until you accept a family’s invite.',
+            'நன்றி. நீங்கள் ஒரு குடும்பத்தின் அழைப்பை ஏற்கும் வரை இது தனிப்பட்டதாகவே இருக்கும்.',
+          )
+        : undefined,
   },
   {
     id: 'height',
@@ -797,9 +882,11 @@ export const BOT_STEPS: BotStep[] = [
  * (founder, 2026-12-06). The rest of the essentials are asked by "Finish the profile" the first time someone
  * sends an interest or scans a wedding invitation.
  */
-const START_IDS = ['profileFor', 'guardianName', 'relationship', 'fullName', 'gender'];
-export const START_STEPS = BOT_STEPS.filter((st) => START_IDS.includes(st.id));
-export const FINISH_STEPS = BOT_STEPS.filter((st) => !START_IDS.includes(st.id));
+export const BOT_STEPS: BotStep[] = ALL_STEPS.map((st) => ({ ...st, segment: SEGMENT_OF[st.id] }));
+const segmentRank = (st: BotStep) => SEGMENT_ORDER.indexOf(st.segment ?? 'start');
+export const START_STEPS = BOT_STEPS.filter((st) => st.segment === 'start');
+/** Section by section (sort is stable, so questions keep their order inside a section). */
+export const FINISH_STEPS = BOT_STEPS.filter((st) => st.segment !== 'start').sort((x, y) => segmentRank(x) - segmentRank(y));
 
 
 // ───────────── Family details (optional section) ─────────────
@@ -831,6 +918,7 @@ export const ADD_CHILD_STEPS: BotStep[] = [
   {
     id: 'profileFor',
     input: 'single',
+    segment: 'start',
     ask: (_a, lang) => say(lang, 'Who are we adding?', 'யாரைச் சேர்க்கிறோம்?'),
     options: () => (['son', 'daughter'] as const).map((k) => ({ label: PROFILE_FOR[k].label, value: k })),
     apply: (a, v) => {

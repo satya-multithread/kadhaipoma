@@ -33,7 +33,7 @@ export const TA: Record<string, string> = {
   'Where two families begin a conversation.': 'இரண்டு குடும்பங்கள் பேசத் தொடங்கும் இடம்.',
   'How it works': 'இது எப்படிச் செயல்படுகிறது',
   'Tell us about your son or daughter': 'உங்கள் மகன் அல்லது மகளைப் பற்றிச் சொல்லுங்கள்',
-  'Or about yourself. A short chat, no long forms.': 'அல்லது உங்களைப் பற்றி. சிறிய உரையாடல், நீண்ட படிவங்கள் இல்லை.',
+  'Or about yourself. One quick question at a time, no long forms.': 'அல்லது உங்களைப் பற்றி. ஒரு நேரத்தில் ஒரு சிறிய கேள்வி, நீண்ட படிவங்கள் இல்லை.',
   'With porutham, if your family follows astrology.': 'உங்கள் குடும்பம் ஜாதகம் பார்த்தால், பொருத்தத்துடன்.',
   'Say “Kadhaipoma?”': '“கதைப்போமா?” என்று கேளுங்கள்',
   'And talk family to family once they accept.': 'அவர்கள் ஏற்றதும், குடும்பத்துடன் குடும்பமாகப் பேசுங்கள்.',
@@ -832,4 +832,11 @@ export const TA: Record<string, string> = {
   'Profiles you chose “Don’t show” for. Only you stop seeing them: in Matches, Favourites and Kalyana Virunthu. Invites from them still come to Invites as usual.': 'நீங்கள் “காட்ட வேண்டாம்” என்று தேர்ந்த சுயவிவரங்கள். பொருத்தங்கள், பிடித்தவை, கல்யாண விருந்து எதிலும் உங்களுக்கு மட்டும் இவை தெரியாது. அவர்களின் அழைப்புகள் வழக்கம்போல் அழைப்புகளில் வரும்.',
   Suggest: 'பரிந்துரை',
   Suggested: 'பரிந்துரைக்கப்பட்டது',
+  // One-question-per-screen onboarding (components/StepFlow.tsx)
+  Continue: 'தொடரவும்',
+  Back: 'பின்செல்',
+  'Pick one to carry on.': 'தொடர ஒன்றைத் தேர்ந்தெடுக்கவும்.',
+  'Please type an answer to carry on.': 'தொடர ஒரு பதிலைத் தட்டச்சு செய்யவும்.',
+  'Your answers': 'உங்கள் பதில்கள்',
+  '{segment} done. {k} of {n} sections.': '{segment} முடிந்தது. {n} பகுதிகளில் {k}.',
 };
