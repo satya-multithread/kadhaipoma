@@ -39,7 +39,7 @@ const PERSONA_CHARTS: Record<string, ChartPlacement[]> = {
     { body: 'Saturn', sign: 11, navamsa: 11 },
     { body: 'Rahu', sign: 4, navamsa: 4, retro: true },
     { body: 'Ketu', sign: 10, navamsa: 10, retro: true },
-    { body: 'Maandi', sign: 2, navamsa: 0 },
+    { body: 'Maandi', sign: 2, navamsa: 10 },
   ],
   'p-karthik': [
     { body: 'Lagna', sign: 6, navamsa: 9 },
@@ -52,7 +52,7 @@ const PERSONA_CHARTS: Record<string, ChartPlacement[]> = {
     { body: 'Saturn', sign: 10, navamsa: 2, retro: true },
     { body: 'Rahu', sign: 6, navamsa: 7, retro: true },
     { body: 'Ketu', sign: 0, navamsa: 1, retro: true },
-    { body: 'Maandi', sign: 6, navamsa: 10 },
+    { body: 'Maandi', sign: 6, navamsa: 8 },
   ],
   'p-divya': [
     { body: 'Lagna', sign: 0, navamsa: 2 },
@@ -65,7 +65,7 @@ const PERSONA_CHARTS: Record<string, ChartPlacement[]> = {
     { body: 'Saturn', sign: 11, navamsa: 5 },
     { body: 'Rahu', sign: 5, navamsa: 11, retro: true },
     { body: 'Ketu', sign: 11, navamsa: 5, retro: true },
-    { body: 'Maandi', sign: 0, navamsa: 2 },
+    { body: 'Maandi', sign: 0, navamsa: 0 },
   ],
 };
 
@@ -244,13 +244,13 @@ function seed(): MockDb {
   // Demo birth details; the horoscopes are what the horoscope engine calculates from them.
   const personas: [string, BirthDetails, Horoscope][] = [
     ['p-meena', { birthDate: '1998-04-01', birthTime: '15:24', birthPlace: 'Chennai, Tamil Nadu, India', birthLatitude: 13.0827, birthLongitude: 80.2707, birthTimezone: 'Asia/Kolkata' },
-      { rasi: 'Rishabam', nakshatra: 'Rohini', pada: 3, lagna: 'Simmam', doshas: [{ name: 'Chevvai (Mangal) dosham', present: true }], source: 'engine' }],
+      { rasi: 'Rishabam', nakshatra: 'Rohini', pada: 3, lagna: 'Simmam', doshas: [], source: 'engine' }],
     ['p-karthik', { birthDate: '1995-08-24', birthTime: '10:38', birthPlace: 'Bengaluru, Karnataka, India', birthLatitude: 12.9716, birthLongitude: 77.5946, birthTimezone: 'Asia/Kolkata' },
-      { rasi: 'Kadagam', nakshatra: 'Pushya', pada: 4, lagna: 'Thulam', doshas: [{ name: 'Chevvai (Mangal) dosham', present: true }], source: 'engine' }],
+      { rasi: 'Kadagam', nakshatra: 'Pushya', pada: 4, lagna: 'Thulam', doshas: [], source: 'engine' }],
     ['p-divya', { birthDate: '1997-01-15', birthTime: '12:38', birthPlace: 'Coimbatore, Tamil Nadu, India', birthLatitude: 11.0168, birthLongitude: 76.9558, birthTimezone: 'Asia/Kolkata' },
-      { rasi: 'Meenam', nakshatra: 'Revati', pada: 3, lagna: 'Mesham', doshas: [{ name: 'Chevvai (Mangal) dosham', present: true }], source: 'engine' }],
+      { rasi: 'Meenam', nakshatra: 'Revati', pada: 3, lagna: 'Mesham', doshas: [], source: 'engine' }],
     ['p-arvind', { birthDate: '1994-06-10', birthTime: '06:15', birthPlace: 'Coimbatore, Tamil Nadu, India', birthLatitude: 11.0168, birthLongitude: 76.9558, birthTimezone: 'Asia/Kolkata' },
-      { rasi: 'Simmam', nakshatra: 'Magha', pada: 2, lagna: 'Rishabam', doshas: [{ name: 'Chevvai (Mangal) dosham', present: false }], source: 'mock' }],
+      { rasi: 'Simmam', nakshatra: 'Magha', pada: 2, lagna: 'Rishabam', doshas: [], source: 'mock' }],
   ];
   for (const [id, birth, h] of personas) {
     db.birthDetails.set(id, birth);

@@ -1,6 +1,6 @@
 # Horoscope engine (local testing)
 
-The South Indian horoscope engine (v4.1, a locked Python file) calculates the horoscope, the porutham score and
+The South Indian horoscope engine (v5.0, a locked Python file) calculates the horoscope, the porutham score and
 the PDF reports. The app never calls it directly: it calls the **gateway** in `app/api/horoscope/[action]+api.ts`,
 which runs inside the Expo dev server, holds the engine's API key and forwards the request. A phone on Expo Go
 reaches the gateway through the same address it loads the app from, so LAN and tunnel mode both work.
@@ -8,6 +8,28 @@ reaches the gateway through the same address it loads the app from, so LAN and t
 ```
 phone (Expo Go) ──> Expo dev server /api/horoscope/*  ──(X-API-Key)──> engine on the Mac, port 8000
 ```
+
+Testers' builds (Supabase mode) use the Supabase Edge Function `horoscope` instead, which calls the same engine on
+Google Cloud Run (`horoscope-engine`, asia-south1). Updating the engine means updating both copies (see below).
+
+## Engine v5.0 (2026-12-09)
+
+- Needs Python 3.12 (the local `.venv` is built with Homebrew's `python3.12`; the Cloud Run image is `python:3.12-slim`).
+- No dosham any more: Chevvai, Rahu-Ketu, Kala Sarpa, papasamyam and dasa sandhi are neither returned nor printed.
+  The app no longer shows a dosham row; `Horoscope.doshas` stays in the type and table but is always empty.
+- Maandi uses the classical rule, so its navamsa can differ from v4. Charts are worked out on tap for other
+  profiles; a profile's own chart refreshes when its birth details are saved again.
+- Porutham keys from v4 still work and scores are unchanged.
+- Optional `ayanamsa`: `lahiri` (default, Thirukanitham) or `kp`. The app uses the default.
+
+### Updating the engine
+
+1. Copy the new engine file into `~/kadhaipoma-engine/` (keep the old one in `old/`). Keep our Cloud Run
+   `Dockerfile` and `.gcloudignore`; the vendor's own Dockerfile is kept in `old/` for reference.
+2. Restart locally: `~/kadhaipoma-engine/start.sh`, then `curl localhost:8000/health`.
+3. Redeploy Cloud Run from `~/kadhaipoma-engine`:
+   `gcloud run deploy horoscope-engine --source . --region asia-south1 --allow-unauthenticated --memory 1Gi --cpu 1 --min-instances 0 --max-instances 1 --timeout 120 --set-secrets "KP_ENGINE_PASSWORD=engine-password:latest,/secrets/config/engine_config.json=engine-config:latest"`.
+   The password and config stay in Secret Manager; nothing secret is in the image.
 
 ## What is where
 
@@ -45,10 +67,10 @@ With `EXPO_PUBLIC_USE_HOROSCOPE_ENGINE` unset the app goes back to demo values.
 
 Your Profile tab also draws the **rasi and navamsa charts** natively (`components/BirthChart.tsx`) from
 `Horoscope.chart`, a list of about 11 positions (~300 bytes) kept with the profile. No image or PDF is stored for
-it. The engine returns them with the birth chart at sign-up (v4.1).
+it. The engine returns them with the birth chart at sign-up (v4.1+).
 
 On another family's profile, **View chart** asks the gateway (`POST /api/horoscope/chart`) for the positions when
-tapped, shows them, and keeps nothing; birth date and time are never sent to the screen. The engine's `/profiles/chart` (v4.1) stores nothing.
+tapped, shows them, and keeps nothing; birth date and time are never sent to the screen. The engine's `/profiles/chart` (v4.1+) stores nothing.
 
 Paid reports are saved with the profile that bought them (`db.savedReports` in mock mode; a `saved_reports`
 table in Phase 5) and listed under the button, so the family can open them again without paying twice.

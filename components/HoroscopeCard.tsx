@@ -2,11 +2,11 @@ import React from 'react';
 import type { AstroKind } from '@/constants/astro';
 import { AstroIcon } from './AstroIcon';
 import { Alert, Text, View } from 'react-native';
-import { colors, space } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import type { Horoscope } from '@/types/domain';
 import { openReport } from '@/services/horoscope';
 import { useT } from '@/state/language';
-import { Button, Card, Pill, styles } from './ui';
+import { Button, Card, styles } from './ui';
 
 export function HoroscopeCard({ horoscope: h }: { horoscope: Horoscope }) {
   const t = useT();
@@ -17,13 +17,6 @@ export function HoroscopeCard({ horoscope: h }: { horoscope: Horoscope }) {
         <Row label={t('Rasi (moon sign)')} value={h.rasi} sign={{ kind: 'rasi', name: h.rasi }} />
         <Row label={t('Nakshatram')} value={`${h.nakshatra}, ${t('pada')} ${h.pada}`} sign={{ kind: 'nakshatra', name: h.nakshatra }} />
         <Row label={t('Lagnam')} value={h.lagna} sign={{ kind: 'rasi', name: h.lagna }} />
-        {h.doshas.length > 0 && <View style={{ height: 1, backgroundColor: colors.border }} />}
-        {h.doshas.map((d) => (
-          <View key={d.name} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={styles.body}>{t(d.name)}</Text>
-            <Pill text={t(d.present ? 'Present' : 'None')} tone={d.present ? 'gold' : 'green'} />
-          </View>
-        ))}
       </Card>
       {chart && (
         <Button

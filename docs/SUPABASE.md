@@ -56,7 +56,5 @@ Each line prints `ok: …`; the script stops at the first failure.
 
 - **Sign-in emails:** Supabase's built-in mailer sends only a few emails an hour. Connect Resend (custom SMTP in
   `config.jsonc`, key in `env(RESEND_API_KEY)`) before inviting testers.
-- **Horoscope engine in the cloud:** until then, horoscopes, porutham scores, other families' charts and porutham
-  reports need the engine on the Mac. Porutham scores are left out of the feed with real accounts.
 - **Weddings (Phase 4)** still run on demo data; with real accounts the section is empty.
 - **Phone OTP:** after the SMS provider and DLT registration are approved.

@@ -112,7 +112,7 @@ async function handle(action: string, body: Json): Promise<Json> {
     }
     case 'chart': {
       // Another family's chart, worked out when they tap "View chart". The engine stores nothing and the answer
-      // has no birth date, time or place (engine v4.1).
+      // has no birth date, time or place (engine v4.1+).
       const r = await engine('/profiles/chart', { ...(body.person as Json), plan: 'free' });
       return { chart: r.chart };
     }

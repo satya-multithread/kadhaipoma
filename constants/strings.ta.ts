@@ -402,8 +402,8 @@ export const TA: Record<string, string> = {
   // Horoscope engine reports (2026-12-06)
   'Detailed porutham report': 'விரிவான பொருத்த அறிக்கை',
   'Detailed horoscope report': 'விரிவான ஜாதக அறிக்கை',
-  'All 10 poruthams with their strength, Chevvai dosham and papasamyam for both, and dasa sandhi. A PDF to share with your family and astrologer.':
-    '10 பொருத்தங்களும் அவற்றின் வலிமையுடன், இருவரின் செவ்வாய் தோஷம், பாபசாம்யம் மற்றும் தசா சந்தி. குடும்பத்தினரிடமும் ஜோதிடரிடமும் பகிர PDF ஆக.',
+  'All 10 poruthams with their strength, and both rasi charts side by side. A PDF to share with your family and astrologer.':
+    '10 பொருத்தங்களும் அவற்றின் வலிமையுடன், இருவரின் ராசிக் கட்டங்களும் அருகருகே. குடும்பத்தினரிடமும் ஜோதிடரிடமும் பகிர PDF ஆக.',
   'The full jathagam with planet positions and the dasa bhukti timeline, as a PDF.':
     'கிரக நிலைகளும் தசா புக்தி காலவரிசையும் கொண்ட முழு ஜாதகம், PDF ஆக.',
   'Report language': 'அறிக்கையின் மொழி',
@@ -421,9 +421,6 @@ export const TA: Record<string, string> = {
   Nakshatram: 'நட்சத்திரம்',
   Lagnam: 'லக்னம்',
   pada: 'பாதம்',
-  Present: 'உண்டு',
-  None: 'இல்லை',
-  'Chevvai (Mangal) dosham': 'செவ்வாய் தோஷம்',
   'Welcome back. Carrying on where you left off.': 'மீண்டும் வருக. விட்ட இடத்திலிருந்து தொடர்கிறோம்.',
   'Change your answer:': 'உங்கள் பதிலை மாற்றுங்கள்:',
   'Updated.': 'மாற்றப்பட்டது.',

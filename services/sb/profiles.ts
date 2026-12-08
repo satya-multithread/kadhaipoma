@@ -153,7 +153,7 @@ export async function getHoroscope(profileId: string): Promise<Horoscope | null>
     nakshatra: r.nakshatra,
     pada: r.pada,
     lagna: r.lagna,
-    doshas: r.doshas,
+    doshas: [], // engine v5.0 dropped dosham; older saved values are not shown
     source: r.source,
     poruthamKey: r.porutham_key ?? undefined,
     birthChartPath: r.birth_chart_path ?? undefined,

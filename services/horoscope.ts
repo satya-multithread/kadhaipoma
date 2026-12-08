@@ -24,7 +24,6 @@ import type { PaymentReceipt } from './payments';
  */
 export const ENGINE_ON = process.env.EXPO_PUBLIC_USE_HOROSCOPE_ENGINE === '1';
 
-const CHEVVAI = 'Chevvai (Mangal) dosham';
 
 // ───────────── Talking to the gateway ─────────────
 
@@ -147,10 +146,7 @@ export async function generateHoroscope(
     nakshatra: NAKSHATRA_SIGNS[nak].name,
     pada: (seed % 4) + 1,
     lagna: RASI_SIGNS[(seed >>> 3) % 12].name,
-    doshas: [
-      { name: CHEVVAI, present: (seed >>> 5) % 4 === 0 },
-      { name: 'Rahu–Ketu dosham', present: (seed >>> 7) % 5 === 0 },
-    ],
+    doshas: [],
     source: 'mock',
   };
 }
@@ -162,7 +158,8 @@ export function horoscopeFromKey(key: PoruthamKey, birthChartPath?: string): Hor
     nakshatra: NAKSHATRA_SIGNS[key.nak].name,
     pada: key.pada ?? 1,
     lagna: RASI_SIGNS[key.lagna ?? key.rasi].name,
-    doshas: key.chevvai == null ? [] : [{ name: CHEVVAI, present: key.chevvai }],
+    // Engine v5.0 no longer works out dosham, so none is shown (older saved values are ignored too).
+    doshas: [],
     source: 'engine',
     poruthamKey: key,
     birthChartPath,
@@ -314,7 +311,7 @@ export async function requestFullReport(
 export const REPORT_PRODUCTS: Record<PaidReport, { title: string; blurb: string }> = {
   porutham_report: {
     title: 'Detailed porutham report',
-    blurb: 'All 10 poruthams with their strength, Chevvai dosham and papasamyam for both, and dasa sandhi. A PDF to share with your family and astrologer.',
+    blurb: 'All 10 poruthams with their strength, and both rasi charts side by side. A PDF to share with your family and astrologer.',
   },
   full_report: {
     title: 'Detailed horoscope report',
