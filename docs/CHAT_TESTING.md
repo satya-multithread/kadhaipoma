@@ -1,7 +1,9 @@
 # Testing the CometChat family chat
 
-Phones now use the CometChat React Native UI Kit for the family conversation (`components/FamilyChat.tsx`). The web
-app and demo-data mode keep the old Supabase chat (`components/FamilyChatClassic.tsx`).
+Phones use the CometChat React Native UI Kit for the family conversation (`components/FamilyChat.tsx`); the web app
+uses CometChat's React UI Kit (`components/FamilyChatWeb.tsx`, loaded only when a conversation opens). Both open the
+same family group, so a phone and a browser see one conversation. Demo-data mode keeps the old Supabase chat
+(`components/FamilyChatClassic.tsx`).
 
 **Expo Go can no longer run the app.** The UI Kit has its own native code, so you need the Kadhaipoma
 *development build* (a test app you install once). The JavaScript still comes live from your Mac, as with Expo Go.
@@ -61,6 +63,15 @@ What to check:
 - The keyboard never covers the box you type in; back returns to the profile.
 - A family member linked to either profile sees the same chat once they open it. A friend/well-wisher can't open it.
 - Sign out on one phone and sign in as someone else: they must not see the first person's chat.
+
+## Web
+
+```bash
+npm run build:web          # writes web-build/ (also copies the chat kit's fonts next to its CSS)
+```
+
+Serve `web-build/` as a single-page app (every unknown path → `index.html`), sign in, and open a conversation the
+same way. Try one family on a phone and the other in a browser: messages should appear on both.
 
 ## What runs where
 

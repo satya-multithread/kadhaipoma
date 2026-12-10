@@ -1,45 +1,20 @@
 import { CometChat } from '@cometchat/chat-sdk-react-native';
+import {
+  CHAT_APP_ID,
+  CHAT_REGION,
+  callChatFunction,
+  chatAvailable,
+  openFamilyGroup,
+  type ChatToken,
+} from './chatFunctions';
 import { CometChatUIKit } from './cometchatKit';
-import Constants from 'expo-constants';
-import { USE_MOCKS } from './config';
-import { supabase } from './supabase';
 
 /**
- * The family conversation on phones runs on CometChat (React Native UI Kit). The web app keeps the Supabase chat
- * (services/chat.web.ts), and so does demo-data mode.
- *
- * Nothing secret is in the app: the App ID and region are public (app.json → extra.cometchat). The `chat-token`
- * Edge Function logs the signed-in user in with a per-user auth token; the `chat-open` Edge Function checks the
- * invite is accepted and the caller is family (not a well-wisher), then makes the family group and its members.
- * Users never create or join groups themselves. There is no chat inbox: a group is only opened from the other
- * family's profile (app/conversation/[id].tsx).
+ * The family conversation on phones: CometChat's React Native UI Kit. The web app uses CometChat's React UI Kit
+ * (services/chat.web.ts), on the same family groups. Demo-data mode keeps the Supabase chat. See chatFunctions.ts.
  */
 
-interface ChatConfig {
-  appId: string;
-  region: string;
-}
-
-const config = (Constants.expoConfig?.extra?.cometchat ?? {}) as Partial<ChatConfig>;
-
-/** True when the phone can use CometChat (Supabase mode with the App ID set). */
-export const chatAvailable = !USE_MOCKS && !!config.appId && !!config.region;
-
-interface FunctionError {
-  error?: string;
-}
-
-async function callFunction<T>(name: 'chat-token' | 'chat-open', body: object): Promise<T> {
-  const { data, error } = await supabase().functions.invoke<T & FunctionError>(name, { body });
-  if (error) {
-    const context = (error as { context?: Response }).context;
-    const detail = context ? ((await context.json().catch(() => ({}))) as FunctionError).error : undefined;
-    throw new Error(detail ?? 'Chat isn’t available right now. Please try again.');
-  }
-  if (!data) throw new Error('Chat isn’t available right now. Please try again.');
-  if (data.error) throw new Error(data.error);
-  return data;
-}
+export { chatAvailable };
 
 // init must finish before login, and login before any chat component renders (blank screen otherwise), so both
 // are cached promises rather than flags.
@@ -50,8 +25,8 @@ function init(): Promise<void> {
   if (!chatAvailable) return Promise.reject(new Error('Chat isn’t available in demo mode.'));
   if (!initPromise) {
     initPromise = CometChatUIKit.initFromSettings({
-      appId: config.appId!,
-      region: config.region!,
+      appId: CHAT_APP_ID,
+      region: CHAT_REGION,
       chatSDK: {
         // No online dots: families shouldn't see when other people are on the app.
         presenceSubscription: { type: CometChat.AppSettings.SUBSCRIPTION_TYPE_NONE },
@@ -73,13 +48,13 @@ async function loginOnce(uid: string): Promise<string> {
   const current = await CometChat.getLoggedinUser().catch(() => null);
   if (current?.getUid() === uid) return uid;
   if (current) await CometChatUIKit.logout().catch(() => undefined);
-  const token = await callFunction<{ uid: string; authToken: string }>('chat-token', {});
+  const token = await callChatFunction<ChatToken>('chat-token', {});
   if (token.uid !== uid) throw new Error('Please sign in again.');
   try {
     await CometChatUIKit.login({ authToken: token.authToken });
   } catch {
     // A token can be refused once (expired or revoked): fetch a fresh one and try again.
-    const fresh = await callFunction<{ uid: string; authToken: string }>('chat-token', {});
+    const fresh = await callChatFunction<ChatToken>('chat-token', {});
     await CometChatUIKit.login({ authToken: fresh.authToken });
   }
   return uid;
@@ -109,8 +84,7 @@ export async function openFamilyChat(
   otherProfileId: string,
 ): Promise<CometChat.Group> {
   await startChat(userId);
-  const { guid } = await callFunction<{ guid: string }>('chat-open', { myProfileId, otherProfileId });
-  return CometChat.getGroup(guid);
+  return CometChat.getGroup(await openFamilyGroup(myProfileId, otherProfileId));
 }
 
 /** On sign-out: leave chat so the next person on this phone never sees these messages. */
