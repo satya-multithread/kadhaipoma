@@ -44,6 +44,7 @@ const cors = {
 const reply = (body: Json, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
+/** Every engine call carries the family's language (the app always sends it; Tamil only if it's missing). */
 const lang = (x: unknown) => (x === 'en' ? 'en' : 'ta');
 const uuid = (x: unknown): string => {
   const s = String(x ?? '');
@@ -195,8 +196,8 @@ async function handle(action: string, body: Json, user: SupabaseClient, admin: S
       } catch (e) {
         // The key and chart need no PDF, so sign-up still works if the PDF maker fails.
         if (!(e instanceof HttpError) || e.status < 500) throw e;
-        const k = await engine('/profiles/key', { ...person, plan: 'free' });
-        const c = await engine('/profiles/chart', { ...person, plan: 'free' });
+        const k = await engine('/profiles/key', { ...person, plan: 'free', language });
+        const c = await engine('/profiles/chart', { ...person, plan: 'free', language });
         return { poruthamKey: k.porutham_key, pdfPath: null, pdfNote: PDF_HELP, chart: c.chart ?? null };
       }
     }
@@ -212,7 +213,7 @@ async function handle(action: string, body: Json, user: SupabaseClient, admin: S
       }
       if (!allowed) throw new HttpError(404, 'Profile not found');
       const person = await personOf(admin, await profileOf(admin, target));
-      const r = await engine('/profiles/chart', { ...person, plan: 'free' });
+      const r = await engine('/profiles/chart', { ...person, plan: 'free', language: lang(body.language) });
       return { chart: r.chart };
     }
 
@@ -250,6 +251,7 @@ async function handle(action: string, body: Json, user: SupabaseClient, admin: S
       if (candidates.length === 0) return { results: [] };
       const r = await engine('/porutham/score', {
         plan: 'free',
+        language: lang(body.language),
         viewer_key: viewerKey,
         viewer_role: viewer.gender === 'female' ? 'bride' : 'groom',
         candidates,

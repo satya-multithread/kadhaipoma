@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { TA } from '@/constants/strings.ta';
+import { setEngineLanguage } from '@/services/horoscope';
 
 /**
  * The app's language: English or Tamil (founder, 2026-12-06). Many parents read Tamil more easily than English.
@@ -32,6 +33,8 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLang] = useState<Lang>('en');
+  // Every horoscope engine call carries the family's language (services/horoscope.ts).
+  useEffect(() => setEngineLanguage(lang), [lang]);
   const t = useCallback<Translate>((en, vars) => translate(lang, en, vars), [lang]);
   const value = useMemo(() => ({ lang, setLang, t }), [lang, t]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

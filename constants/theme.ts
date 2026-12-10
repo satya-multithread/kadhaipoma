@@ -21,6 +21,8 @@ export const colors = {
   text: '#1F1A1C', // near-black, a touch of wine
   muted: '#6B6266', // warm grey (passes 4.5:1 on white and bg)
   faint: '#9E9497',
+  /** Light smoke grey the horoscope engine uses for minor bodies (Maandi) and combust marks in charts. */
+  chartMinor: '#a3a3a3',
   border: '#EEE9E4', // soft hairline for cards, inputs, headers and the tab bar
   primaryTint: 'rgba(107,30,51,0.06)', // wine at 6%: quiet chips and icon buttons
   botBubble: '#FFFFFF',

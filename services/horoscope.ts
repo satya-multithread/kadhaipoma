@@ -24,6 +24,15 @@ import type { PaymentReceipt } from './payments';
  */
 export const ENGINE_ON = process.env.EXPO_PUBLIC_USE_HOROSCOPE_ENGINE === '1';
 
+/**
+ * The app's language, sent with every engine call (engine v5.1.1: `language: "ta" | "en"`), so nothing relies on the
+ * engine's default. `LanguageProvider` keeps it in step with the language the family chose.
+ */
+let engineLanguage: ReportLanguage = 'en';
+export function setEngineLanguage(lang: ReportLanguage): void {
+  engineLanguage = lang;
+}
+
 
 // ───────────── Talking to the gateway ─────────────
 
@@ -48,7 +57,9 @@ interface GatewayError {
   error?: string;
 }
 
-async function callGateway<T>(action: string, body: object): Promise<T> {
+async function callGateway<T>(action: string, payload: object): Promise<T> {
+  // A report's own language (chosen at payment) wins; every other call goes in the app's language.
+  const body = { language: engineLanguage, ...payload };
   if (!USE_MOCKS) return callFunction<T>(action, body);
   let res: Response;
   try {

@@ -1,6 +1,6 @@
 # Horoscope engine (local testing)
 
-The South Indian horoscope engine (v5.0, a locked Python file) calculates the horoscope, the porutham score and
+The South Indian horoscope engine (v5.1.1, a locked Python file) calculates the horoscope, the porutham score and
 the PDF reports. The app never calls it directly: it calls the **gateway** in `app/api/horoscope/[action]+api.ts`,
 which runs inside the Expo dev server, holds the engine's API key and forwards the request. A phone on Expo Go
 reaches the gateway through the same address it loads the app from, so LAN and tunnel mode both work.
@@ -11,6 +11,19 @@ phone (Expo Go) ──> Expo dev server /api/horoscope/*  ──(X-API-Key)─�
 
 Testers' builds (Supabase mode) use the Supabase Edge Function `horoscope` instead, which calls the same engine on
 Google Cloud Run (`horoscope-engine`, asia-south1). Updating the engine means updating both copies (see below).
+
+## Engine v5.1.1 (2026-12-10)
+
+- English 1-page birth chart in the same Kadhaipoma design as the Tamil one. Every engine call now sends the
+  family's language (`language: "ta" | "en"`; `setEngineLanguage` in `services/horoscope.ts`, kept in step by
+  `LanguageProvider`), so nothing relies on the engine's default.
+- `/profiles/chart` rows may carry `combust: true` (drawn with a small grey (அ) / (C)) and Maandi has `minor: true`
+  (smaller, light grey `colors.chartMinor`). `components/BirthChart.tsx` draws both.
+- The PDFs show the calendar weekday, with the Tamil day in brackets for births before sunrise. The engine's API
+  does not return the panchang, so the app keeps showing the calendar day from the date picker.
+- Scores, the score table and the porutham key format are unchanged. Old PDFs rebuild on their next request.
+- Rollback: `~/kadhaipoma-engine/south_indian_horoscope_engine_OLD.py` is v5.0 (also in `old/`); on Cloud Run, send
+  traffic back to the previous revision.
 
 ## Engine v5.0 (2026-12-09)
 

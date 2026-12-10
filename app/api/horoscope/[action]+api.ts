@@ -91,6 +91,7 @@ function checkReceipt(r: Receipt | undefined): void {
   if (!r?.ref || r.mode !== 'test' || !r.ref.startsWith('test_')) throw new GatewayError(402, 'Payment needed.');
 }
 
+/** Every engine call carries the family's language (the app always sends it; Tamil only if it's missing). */
 const lang = (x: unknown) => (x === 'en' ? 'en' : 'ta');
 const safeId = (x: unknown) => String(x ?? '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'profile';
 
@@ -105,20 +106,21 @@ async function handle(action: string, body: Json): Promise<Json> {
       } catch (e) {
         // The key needs no PDF, so onboarding still works while the PDF maker is missing.
         if (!(e instanceof GatewayError) || e.status < 500) throw e;
-        const r = await engine('/profiles/key', { ...person, plan: 'free' });
-        const c = await engine('/profiles/chart', { ...person, plan: 'free' });
+        const r = await engine('/profiles/key', { ...person, plan: 'free', language: lang(body.language) });
+        const c = await engine('/profiles/chart', { ...person, plan: 'free', language: lang(body.language) });
         return { poruthamKey: r.porutham_key, pdfPath: null, pdfNote: PDF_HELP, chart: c.chart ?? null };
       }
     }
     case 'chart': {
       // Another family's chart, worked out when they tap "View chart". The engine stores nothing and the answer
       // has no birth date, time or place (engine v4.1+).
-      const r = await engine('/profiles/chart', { ...(body.person as Json), plan: 'free' });
+      const r = await engine('/profiles/chart', { ...(body.person as Json), plan: 'free', language: lang(body.language) });
       return { chart: r.chart };
     }
     case 'score': {
       const r = await engine('/porutham/score', {
         plan: 'free',
+        language: lang(body.language),
         viewer_key: body.viewerKey,
         viewer_role: body.viewerRole,
         candidates: body.candidates,

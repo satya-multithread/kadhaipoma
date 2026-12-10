@@ -38,8 +38,15 @@ const FULL: Record<Lang, Record<ChartBody, string>> = {
 };
 
 const RETRO: Record<Lang, string> = { ta: '(வ)', en: '(R)' };
+/** Combust (asthangam), as the engine's printed chart marks it (v5.1+). */
+const COMBUST: Record<Lang, string> = { ta: '(அ)', en: '(C)' };
 /** Rahu and Ketu always move backwards, so a printed jathagam never marks them (வ). */
 const isRetro = (p: ChartPlacement) => !!p.retro && p.body !== 'Rahu' && p.body !== 'Ketu';
+
+/** The small marks after a body's name, for screen readers too: retrograde, then combust. */
+function marks(p: ChartPlacement, lang: Lang): string[] {
+  return [isRetro(p) ? RETRO[lang] : null, p.combust ? COMBUST[lang] : null].filter((m): m is string => m !== null);
+}
 
 interface BirthChartProps {
   chart: ChartPlacement[];
@@ -75,7 +82,7 @@ function ChartSquare({ chart, kind, title }: ChartSquareProps) {
     const here = chart.filter((p) => signOf(p) === i).sort((a, b) => Number(b.body === 'Lagna') - Number(a.body === 'Lagna'));
     const [row, col] = CELL[i];
     const label = `${lang === 'ta' ? sign.tamil : sign.name}: ${
-      here.length ? here.map((p) => FULL[lang][p.body] + (isRetro(p) ? ` ${RETRO[lang]}` : '')).join(', ') : '—'
+      here.length ? here.map((p) => FULL[lang][p.body] + marks(p, lang).map((m) => ` ${m}`).join('')).join(', ') : '—'
     }`;
     return (
       <View
@@ -87,12 +94,13 @@ function ChartSquare({ chart, kind, title }: ChartSquareProps) {
         {here.map((p) => (
           <Text
             key={p.body}
-            style={[s.body, p.body === 'Lagna' && s.lagnaText, lang === 'ta' && s.bodyTa]}
+            style={[s.body, p.body === 'Lagna' && s.lagnaText, lang === 'ta' && s.bodyTa, p.minor && s.minor]}
             numberOfLines={1}
             adjustsFontSizeToFit
           >
             {SHORT[lang][p.body]}
             {isRetro(p) ? <Text style={s.retro}>{RETRO[lang]}</Text> : null}
+            {p.combust ? <Text style={s.combust}>{COMBUST[lang]}</Text> : null}
           </Text>
         ))}
       </View>
@@ -134,6 +142,9 @@ const s = StyleSheet.create({
   bodyTa: { fontSize: 12, lineHeight: 16 },
   lagnaText: { color: colors.primary, fontWeight: '800' },
   retro: { fontSize: 10, color: colors.accentInk },
+  /** Maandi: smaller and light grey, as on the printed chart. */
+  minor: { fontSize: 10, lineHeight: 13, color: colors.chartMinor },
+  combust: { fontSize: 10, color: colors.chartMinor },
   centre: {
     position: 'absolute',
     top: '25%',

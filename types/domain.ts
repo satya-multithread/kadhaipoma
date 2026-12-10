@@ -326,6 +326,10 @@ export interface ChartPlacement {
   navamsa: number;
   /** Retrograde (vakram). */
   retro?: boolean;
+  /** Combust: too close to the Sun (engine v5.1+). Marked (அ) / (C) in light grey. */
+  combust?: boolean;
+  /** A minor body (Maandi, engine v5.1+). Drawn smaller, in light grey. */
+  minor?: boolean;
 }
 
 /**
@@ -337,8 +341,6 @@ export interface PoruthamKey {
   rasi: number;
   pada?: number;
   lagna?: number;
-  chevvai?: boolean;
-  papa?: number;
   dasa_changes?: string[];
   nakshatra?: string;
   rasi_name?: string;
