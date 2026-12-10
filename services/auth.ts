@@ -1,6 +1,7 @@
 import type { Session, SignInMethod } from '@/types/domain';
 import { USE_MOCKS, delay } from './config';
 import * as sb from './sb/auth';
+import { endChat } from './chat';
 import { MOCK_OTP, db, newId } from './mocks/db';
 
 /** Normalises what the user typed into the identifier we store: "+91XXXXXXXXXX" or a lower-case email. */
@@ -37,8 +38,9 @@ export async function verifyOtp(method: SignInMethod, value: string, code: strin
   return { userId, identifier };
 }
 
-/** Phase 5: supabase.auth.signOut(). */
+/** Phase 5: supabase.auth.signOut(). Chat signs out first, so the next person on the phone can't read it. */
 export async function signOut(): Promise<void> {
+  await endChat();
   if (!USE_MOCKS) return sb.signOut();
   await delay(100);
 }
