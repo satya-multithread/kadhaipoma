@@ -42,6 +42,9 @@ async function engine(path, body) {
   return res.json();
 }
 
+/** Key order doesn't matter (Postgres jsonb reorders keys). */
+const canon = (o) => JSON.stringify(o, Object.keys(o).sort());
+
 const health = await (await fetch(`${ENGINE}/health`)).json();
 console.log(`Engine ${health.version} at ${ENGINE}${WRITE ? '' : ' (dry run: add --write to save)'}`);
 
@@ -71,7 +74,7 @@ for (const r of rows) {
     const old = r.porutham_key ?? {};
     const moved = ['nak', 'rasi', 'pada', 'lagna'].filter((k) => old[k] !== undefined && old[k] !== key[k]);
     if (moved.length) console.log(`  ${r.profile_id}: ${moved.join(', ')} changed`);
-    if (JSON.stringify(old) === JSON.stringify(key)) same++;
+    if (canon(old) === canon(key)) same++;
     else changed++;
     if (WRITE) {
       await sb(`horoscopes?profile_id=eq.${r.profile_id}`, {
