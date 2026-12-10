@@ -18,7 +18,7 @@ import { onboardingStartSchema } from '@/types/schemas';
  */
 export default function AddChildChat() {
   const router = useRouter();
-  const { session, account, refresh, setActiveProfileId } = useSession();
+  const { session, account, profiles, refresh, setActiveProfileId } = useSession();
   const { lang, t } = useLanguage();
   const [links, setLinks] = useState<FamilyLink[] | null>(null);
 
@@ -31,7 +31,9 @@ export default function AddChildChat() {
 
   // We already know the parent's name, and whether they're the father or mother from the profile they run.
   const parent = links.find((l) => l.relationship === 'father' || l.relationship === 'mother');
-  const initial: OnboardingAnswers = { guardianName: account?.fullName, relationship: parent?.relationship };
+  // The new son or daughter shares the family's religion (services/community.ts), so it isn't asked again.
+  const religion = profiles.find((p) => p.religion)?.religion;
+  const initial: OnboardingAnswers = { guardianName: account?.fullName, relationship: parent?.relationship, religion };
 
   return (
     <StepFlow

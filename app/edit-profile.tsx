@@ -16,7 +16,6 @@ import {
   YEARLY_INCOME,
   LANGUAGES,
   MARITAL,
-  RELIGIONS,
   describeSiblings,
   formatHeight,
   parseHeight,
@@ -24,6 +23,7 @@ import {
   partnerReligionLabels,
   splitCastes,
 } from '@/services/onboardingScript';
+import { SERVED_RELIGIONS } from '@/services/community';
 import { updateProfile } from '@/services/profiles';
 import { useSession } from '@/state/session';
 import type { Diet, EmploymentType, MaritalStatus, PartnerCaste, PartnerReligion, Profile, Siblings } from '@/types/domain';
@@ -153,7 +153,8 @@ export default function EditProfileScreen() {
         <Text style={[styles.h2, { marginBottom: space(3) }]}>Background</Text>
         <ChoiceChips
           label="Religion"
-          options={fromList(RELIGIONS)}
+          // Only the religions we serve (services/community.ts); the server refuses any other.
+          options={fromList(SERVED_RELIGIONS)}
           selected={[d.religion]}
           onToggle={(v) => set('religion', v)}
         />

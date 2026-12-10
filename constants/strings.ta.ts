@@ -845,4 +845,36 @@ export const TA: Record<string, string> = {
   'Please type an answer to carry on.': 'தொடர ஒரு பதிலைத் தட்டச்சு செய்யவும்.',
   'Your answers': 'உங்கள் பதில்கள்',
   '{segment} done. {k} of {n} sections.': '{segment} முடிந்தது. {n} பகுதிகளில் {k}.',
+
+  // Who Kadhaipoma serves for now (services/community.ts, app/community.tsx, welcome screen), 2026-12-10.
+  'For Hindu, Jain, Sikh and Buddhist families of every caste, including those who prefer caste no bar.':
+    'எல்லா சாதிகளையும் சேர்ந்த இந்து, ஜைன, சீக்கிய, பௌத்தக் குடும்பங்களுக்காக, சாதி தடையில்லை என்பவர்களுக்கும் சேர்த்து.',
+  'Why these communities for now?': 'இப்போதைக்கு ஏன் இந்தச் சமூகங்கள் மட்டும்?',
+  'This is about focus, not about opposing anyone. We respect every faith, and every family’s choices, including marriages across religions. Other communities have their own customs around marriage, and we want to serve each one properly rather than all at once.':
+    'இது யாரையும் எதிர்ப்பதற்காக அல்ல; எங்கள் கவனத்தை ஒருமுகப்படுத்துவதற்காக. எல்லா மதங்களையும், மதம் கடந்த திருமணங்கள் உட்பட ஒவ்வொரு குடும்பத்தின் விருப்பங்களையும் நாங்கள் மதிக்கிறோம். மற்ற சமூகங்களுக்குத் திருமணம் சார்ந்த தனி மரபுகள் உண்டு; ஒவ்வொன்றுக்கும் முறையாகச் சேவை செய்யவே விரும்புகிறோம், எல்லாவற்றுக்கும் ஒரே நேரத்தில் அல்ல.',
+  'We hope to welcome families of other communities in the coming years.':
+    'வரும் ஆண்டுகளில் மற்ற சமூகக் குடும்பங்களையும் வரவேற்க நம்புகிறோம்.',
+  'One quick question': 'ஒரு சிறிய கேள்வி',
+  'Kadhaipoma currently serves Hindu, Jain, Sikh and Buddhist families of every caste. Which religion does the family follow?':
+    'கதைபோமா தற்போது எல்லா சாதிகளையும் சேர்ந்த இந்து, ஜைன, சீக்கிய, பௌத்தக் குடும்பங்களுக்குச் சேவை செய்கிறது. குடும்பம் எந்த மதத்தைப் பின்பற்றுகிறது?',
+  'Which religion does the family follow?': 'குடும்பம் எந்த மதத்தைப் பின்பற்றுகிறது?',
+  'We haven’t launched for your community yet': 'உங்கள் சமூகத்துக்கு இன்னும் தொடங்கவில்லை',
+  'Kadhaipoma is now for Hindu, Jain, Sikh and Buddhist families': 'கதைபோமா இனி இந்து, ஜைன, சீக்கிய, பௌத்தக் குடும்பங்களுக்கு',
+  'Thank you for your interest in Kadhaipoma. For now we serve Hindu, Jain, Sikh and Buddhist families only, so we can’t create this profile yet.':
+    'கதைபோமாவில் ஆர்வம் காட்டியதற்கு நன்றி. இப்போதைக்கு நாங்கள் இந்து, ஜைன, சீக்கிய, பௌத்தக் குடும்பங்களுக்கு மட்டுமே சேவை செய்கிறோம், அதனால் இந்தச் சுயவிவரத்தை இப்போது உருவாக்க இயலாது.',
+  'Thank you for testing Kadhaipoma with us. We’ve decided to focus on Hindu, Jain, Sikh and Buddhist families for now, so we’ve paused your profile. It’s hidden from everyone, and nothing more will be shared.':
+    'எங்களுடன் கதைபோமாவை சோதித்ததற்கு நன்றி. இப்போதைக்கு இந்து, ஜைன, சீக்கிய, பௌத்தக் குடும்பங்களில் கவனம் செலுத்த முடிவு செய்துள்ளோம், அதனால் உங்கள் சுயவிவரத்தை நிறுத்தி வைத்துள்ளோம். அது யாருக்கும் தெரியாது; இனி எதுவும் பகிரப்படாது.',
+  'This isn’t a judgement on any faith. We simply want to serve these families well before we grow. We plan to welcome more communities in the coming years, and we’d be glad to tell you when we do.':
+    'இது எந்த மதத்தைப் பற்றிய மதிப்பீடும் அல்ல. விரிவடைவதற்கு முன் இந்தக் குடும்பங்களுக்கு நன்றாகச் சேவை செய்ய விரும்புகிறோம். வரும் ஆண்டுகளில் மற்ற சமூகங்களையும் வரவேற்கத் திட்டமிட்டுள்ளோம்; அப்போது உங்களுக்கு மகிழ்ச்சியுடன் தெரிவிப்போம்.',
+  'This isn’t a judgement on any faith. We hope to welcome more communities in the coming years, and we’d be glad to tell you when we do.':
+    'இது எந்த மதத்தைப் பற்றிய மதிப்பீடும் அல்ல. வரும் ஆண்டுகளில் மற்ற சமூகங்களையும் வரவேற்க நம்புகிறோம்; அப்போது உங்களுக்கு மகிழ்ச்சியுடன் தெரிவிப்போம்.',
+  'Keep me updated': 'எனக்குத் தெரிவியுங்கள்',
+  'Thank you. We’ll let you know when Kadhaipoma opens for your community.':
+    'நன்றி. உங்கள் சமூகத்துக்குக் கதைபோமா தொடங்கும்போது உங்களுக்குத் தெரிவிப்போம்.',
+  'I picked the wrong religion': 'தவறான மதத்தைத் தேர்ந்தெடுத்தேன்',
+  'Delete my account': 'என் கணக்கை நீக்கு',
+  'My religion is listed wrongly': 'என் மதம் தவறாகக் குறிக்கப்பட்டுள்ளது',
+  'Any of Hindu, Jain, Sikh, Buddhist': 'இந்து, ஜைன, சீக்கிய, பௌத்தம்: எதுவும் சரி',
+  'Kadhaipoma is open to Hindu, Jain, Sikh and Buddhist families for now. We haven’t launched for your community yet, and we’ll let you know when we do.':
+    'இப்போதைக்கு கதைபோமா இந்து, ஜைன, சீக்கிய, பௌத்தக் குடும்பங்களுக்கு மட்டும். உங்கள் சமூகத்துக்கு இன்னும் தொடங்கவில்லை; தொடங்கும்போது தெரிவிப்போம்.',
 };

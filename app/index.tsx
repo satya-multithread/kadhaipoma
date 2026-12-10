@@ -1,11 +1,14 @@
 import { Redirect } from 'expo-router';
 import React from 'react';
+import { communityState } from '@/services/community';
 import { useSession } from '@/state/session';
 import type { Account } from '@/types/domain';
 
 /** Sends the user to the right place for their sign-in and onboarding state. */
 export default function Index() {
-  const { status, account, pendingInvite } = useSession();
+  const { status, account, activeProfile, pendingInvite } = useSession();
+  // A profile whose religion we don't serve yet, or haven't asked (services/community.ts), sees only that screen.
+  if (status === 'signedIn' && communityState(activeProfile) !== 'open') return <Redirect href="/community" />;
   return <Redirect href={homeFor(status === 'signedIn', account, pendingInvite != null)} />;
 }
 

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LanguageToggle } from '@/components/LanguageToggle';
@@ -39,6 +39,7 @@ const TRUST: { icon: IconName; text: string }[] = [
 export default function Welcome() {
   const router = useRouter();
   const t = useT();
+  const [why, setWhy] = useState(false);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
       <ScrollView contentContainerStyle={s.page}>
@@ -52,6 +53,33 @@ export default function Welcome() {
           </Text>
           <Text style={s.tamil}>கதைப்போமா?</Text>
           <Text style={s.promise}>{t('Where two families begin a conversation.')}</Text>
+        </View>
+
+        {/* Who we serve for now (services/community.ts): said up front, kindly, before anyone signs up. */}
+        <View style={s.scope}>
+          <Text style={s.scopeText}>
+            {t('For Hindu, Jain, Sikh and Buddhist families of every caste, including those who prefer caste no bar.')}
+          </Text>
+          <Pressable
+            onPress={() => setWhy((w) => !w)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: why }}
+            hitSlop={6}
+            style={({ pressed }) => [s.scopeLink, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={s.scopeLinkText}>{t('Why these communities for now?')}</Text>
+            <Ionicons name={why ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
+          </Pressable>
+          {why ? (
+            <View style={{ gap: space(2) }}>
+              <Text style={s.stepText}>
+                {t(
+                  'This is about focus, not about opposing anyone. We respect every faith, and every family’s choices, including marriages across religions. Other communities have their own customs around marriage, and we want to serve each one properly rather than all at once.',
+                )}
+              </Text>
+              <Text style={s.stepText}>{t('We hope to welcome families of other communities in the coming years.')}</Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={s.divider}>
@@ -120,6 +148,17 @@ const s = StyleSheet.create({
   wordmark: { fontFamily: fonts.brand, fontSize: 48, lineHeight: 56, color: colors.primary },
   tamil: { fontSize: 16, color: colors.accentInk },
   promise: { fontSize: 17, lineHeight: 25, color: colors.text, textAlign: 'center', marginTop: space(3) },
+  scope: {
+    gap: space(1),
+    padding: space(4),
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(176,138,62,0.35)',
+    backgroundColor: colors.accentSoft,
+  },
+  scopeText: { fontSize: 15, lineHeight: 22, color: colors.accentInk },
+  scopeLink: { flexDirection: 'row', alignItems: 'center', gap: space(1), minHeight: 44 },
+  scopeLinkText: { fontSize: 15, fontWeight: '600', color: colors.primary },
   divider: { flexDirection: 'row', alignItems: 'center', gap: space(3) },
   line: { flex: 1, height: 1, backgroundColor: colors.border },
   dividerText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },

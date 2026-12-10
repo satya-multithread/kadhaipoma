@@ -25,6 +25,8 @@ export default function FinishProfileScreen() {
     profileFor: activeProfile.candidateUserId === session.userId ? 'self' : 'relative',
     fullName: activeProfile.fullName,
     gender: activeProfile.gender,
+    // Asked at sign-up now (or on app/community.tsx for older profiles), so it isn't asked again here.
+    religion: activeProfile.religion,
   };
 
   return (

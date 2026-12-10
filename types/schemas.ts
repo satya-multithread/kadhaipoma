@@ -18,6 +18,8 @@ export const onboardingStartSchema = z
     relationship: z.enum(['father', 'mother', 'sibling', 'relative', 'other']).optional(),
     fullName: z.string().trim().min(2),
     gender: z.enum(['female', 'male']),
+    /** Asked at sign-up (services/community.ts); a new son or daughter takes the family's religion. */
+    religion: z.string().trim().min(1).optional(),
   })
   .refine((a) => a.profileFor === 'self' || (a.guardianName && a.relationship), {
     message: 'A guardian needs their own name and relationship',

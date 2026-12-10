@@ -9,6 +9,7 @@ import {
   profileDetailsSchema,
   profileEditSchema,
 } from '@/types/schemas';
+import { isServedReligion } from './community';
 import { USE_MOCKS, delay } from './config';
 import * as sb from './sb/profiles';
 import { db, newId } from './mocks/db';
@@ -77,7 +78,10 @@ export function hasFullDetails(p: Profile): boolean {
  * Phase 5: one `create_profile` RPC so it all happens in a single transaction.
  */
 export async function createAccountAndProfile(userId: string, a: OnboardingStart): Promise<Profile> {
-  if (!USE_MOCKS) return sb.createAccountAndProfile(a);
+  if (!USE_MOCKS) {
+    const p = await sb.createAccountAndProfile(a);
+    return a.religion ? sb.updateFields(p.id, { religion: a.religion }) : p;
+  }
   await delay(400);
   const isSelf = a.profileFor === 'self';
   const account: Account = {
@@ -96,6 +100,7 @@ export async function createAccountAndProfile(userId: string, a: OnboardingStart
     status: 'draft',
     fullName: a.fullName,
     gender: a.gender,
+    religion: a.religion,
     dateOfBirth: null,
     languagesKnown: [],
     blurPhotos: true,
@@ -130,7 +135,8 @@ export async function myFamilyLinks(userId: string): Promise<FamilyLink[]> {
 export async function addChildProfile(userId: string, a: OnboardingStart): Promise<Profile> {
   if (!USE_MOCKS) {
     if (a.profileFor !== 'son' && a.profileFor !== 'daughter') throw new Error('Please choose son or daughter.');
-    return sb.addChildProfile(a);
+    const p = await sb.addChildProfile(a);
+    return a.religion ? sb.updateFields(p.id, { religion: a.religion }) : p;
   }
   await delay(400);
   const account = db.accounts.get(userId);
@@ -144,6 +150,7 @@ export async function addChildProfile(userId: string, a: OnboardingStart): Promi
     status: 'draft',
     fullName: a.fullName,
     gender: a.gender,
+    religion: a.religion,
     dateOfBirth: null,
     languagesKnown: [],
     blurPhotos: true,
@@ -207,6 +214,22 @@ export async function completeProfileDetails(userId: string, profileId: string, 
     workCity: working ? v.workCity || undefined : undefined,
     income: working ? v.income : undefined,
   };
+  return persist(p, updated);
+}
+
+/**
+ * Sets the family's religion (the one question on app/community.tsx, for profiles made before it was asked at
+ * sign-up). A religion we don't serve yet pauses the profile: the server hides it (status 'hidden',
+ * paused_by 'community') and the app shows only the "not yet launched" screen. Mock mode does the same here.
+ */
+export async function setReligion(userId: string, profileId: string, religion: string): Promise<Profile> {
+  await delay(200);
+  const p = await editableProfile(userId, profileId, 'Only the family can change this.');
+  if (!USE_MOCKS) return sb.updateFields(profileId, { religion });
+  const served = isServedReligion(religion);
+  const updated: Profile = served
+    ? { ...p, religion, ...(p.pausedBy === 'community' ? { pausedBy: undefined, status: p.dateOfBirth ? 'active' : 'draft' } : {}) }
+    : { ...p, religion, pausedBy: 'community', status: p.dateOfBirth ? 'hidden' : 'draft' };
   return persist(p, updated);
 }
 

@@ -25,6 +25,11 @@ interface StepFlowProps {
   /** The button on the last screen. */
   doneTitle: string;
   onDone: () => void;
+  /**
+   * An answer whose step says `stop` (a religion we don't serve yet, services/community.ts): the flow goes no
+   * further and the screen shows what comes instead. The answer isn't kept, so Back from there asks it again.
+   */
+  onStop?: (answers: OnboardingAnswers) => void;
 }
 
 /** More single-choice options than this show as wrapping chips instead of one row each (mother tongue). */
@@ -50,6 +55,7 @@ export function StepFlow({
   onComplete,
   doneTitle,
   onDone,
+  onStop,
 }: StepFlowProps) {
   const { lang, t } = useLanguage();
   const [resumed] = useState(() => (draftKey ? loadChatDraft(draftKey) : null));
@@ -108,7 +114,11 @@ export function StepFlow({
   function advance(from: BotStep, a: OnboardingAnswers, ans: Record<string, ChatAnswer>) {
     const list = steps.filter((st) => applies(st, a));
     const firstOpen = list.find((st) => !ans[st.id]);
-    const next = reviewing ? firstOpen : (list[list.findIndex((st) => st.id === from.id) + 1] ?? firstOpen);
+    // The next applicable step after this one in the script's order. (Counting in `list` broke when answering a step
+    // made it stop applying, like gender with `when: !a.gender`: it went back to the first question.)
+    const at = steps.findIndex((st) => st.id === from.id);
+    const following = steps.slice(at + 1).find((st) => applies(st, a));
+    const next = reviewing ? firstOpen : (following ?? firstOpen);
     const sections = sectionsOf(list);
     const finished = from.segment && list.filter((st) => st.segment === from.segment).every((st) => ans[st.id]);
     setMilestone(
@@ -132,6 +142,11 @@ export function StepFlow({
       if (result.answers) setAnswers(result.answers);
       setReaction(null);
       setNotice(t(result.error));
+      return;
+    }
+    if (step.stop?.(result.answers)) {
+      setNotice(null);
+      onStop?.(result.answers);
       return;
     }
     const shown = result.shown ?? label ?? (Array.isArray(value) ? value.join(', ') : value);

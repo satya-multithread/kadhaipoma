@@ -123,7 +123,8 @@ export interface Profile {
   lastCheckAt?: string;
   checkAnswer?: CheckAnswer;
   /** Why it's paused: the family chose to, or nobody answered the check within 30 days. */
-  pausedBy?: 'family' | 'no_answer';
+  /** 'community': hidden because its religion is one we don't serve yet (services/community.ts). */
+  pausedBy?: 'family' | 'no_answer' | 'community';
   /** Answer to "Was it through Kadhaipoma?" after marking married. Missing = not answered. */
   marriedThroughUs?: boolean;
   // optional sections (Phase 2: "Complete your profile", services/completeness.ts)

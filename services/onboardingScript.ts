@@ -1,3 +1,4 @@
+import { isServedReligion } from '@/services/community';
 import type { Lang } from '@/state/language';
 import type {
   FamilyDetails,
@@ -96,6 +97,11 @@ export interface BotStep {
   ack?: (a: OnboardingAnswers, lang: Lang) => string | undefined;
   /** The section it belongs to, shown above the question and as one dash of the progress bar (SEGMENTS). */
   segment?: SegmentId;
+  /**
+   * An answer that ends the flow here: StepFlow hands the answers to its `onStop` instead of moving on. Used for a
+   * religion we don't serve yet (services/community.ts), so no profile is made.
+   */
+  stop?: (a: OnboardingAnswers) => boolean;
 }
 
 // ───────────── Sections ─────────────
@@ -122,7 +128,9 @@ const SEGMENT_OF: Record<string, SegmentId> = {
   maritalStatus: 'about',
   height: 'about',
   diet: 'about',
-  religion: 'roots',
+  // Asked at sign-up, before any profile exists: we serve Hindu, Jain, Sikh and Buddhist families for now
+  // (services/community.ts), so a family of another religion is told kindly before they fill anything else in.
+  religion: 'start',
   community: 'roots',
   subCaste: 'roots',
   brothers: 'roots',
@@ -278,13 +286,16 @@ export const DIET: Record<Diet, string> = {
   vegan: 'Vegan',
 };
 
-/** "Hindu only" / "Any religion", worded around their own religion. */
+/**
+ * "Hindu only" / "Any of Hindu, Jain, Sikh, Buddhist", worded around their own religion. "Any" now means any of
+ * the religions we serve (services/community.ts).
+ */
 export function partnerReligionLabels(religion?: string, lang: Lang = 'en'): Record<PartnerReligion, string> {
   const named = religion && religion !== 'Other';
   if (lang === 'ta') {
-    return { same: named ? `${TA_RELIGION[religion] ?? religion} மட்டும்` : 'அதே மதம் மட்டும்', any: 'எந்த மதமும் சரி' };
+    return { same: named ? `${TA_RELIGION[religion] ?? religion} மட்டும்` : 'அதே மதம் மட்டும்', any: 'இந்து, ஜைன, சீக்கிய, பௌத்தம்: எதுவும் சரி' };
   }
-  return { same: named ? `${religion} only` : 'Same religion only', any: 'Any religion' };
+  return { same: named ? `${religion} only` : 'Same religion only', any: 'Any of Hindu, Jain, Sikh, Buddhist' };
 }
 
 const TA_RELIGION: Record<string, string> = {
@@ -359,10 +370,12 @@ export const BOT_INTRO = (lang: Lang) =>
     ? [
         'வணக்கம்! 🙏 சுயவிவரத்தை அமைக்க நான் உதவுகிறேன்.',
         'தொடங்க சில கேள்விகள் மட்டும். சுமார் இரண்டு நிமிடங்களில் வரன்களைப் பார்க்கலாம்; மற்றவை பிறகு.',
+        'கதைபோமா தற்போது எல்லா சாதிகளையும் சேர்ந்த இந்து, ஜைன, சீக்கிய, பௌத்தக் குடும்பங்களுக்குச் சேவை செய்கிறது. எல்லா மதங்களையும் மதிக்கிறோம்; வரும் ஆண்டுகளில் மற்ற சமூகங்களையும் வரவேற்க நம்புகிறோம்.',
       ]
     : [
         'Vanakkam! 🙏 I’ll help set up the profile.',
         'Just a few quick questions to start. You’ll see matches in about two minutes, and the rest can wait.',
+        'Kadhaipoma currently serves Hindu, Jain, Sikh and Buddhist families of every caste. We respect every faith, and we hope to welcome other communities in the coming years.',
       ];
 
 export const BOT_OUTRO = (lang: Lang) =>
@@ -585,6 +598,7 @@ const ALL_STEPS: BotStep[] = [
     ask: (_a, lang) => say(lang, 'Which religion does the family follow?', 'குடும்பம் எந்த மதத்தைப் பின்பற்றுகிறது?'),
     options: () => opts(...RELIGIONS),
     apply: (a, v) => ({ answers: { ...a, religion: text(v) } }),
+    stop: (a) => !isServedReligion(a.religion),
   },
   {
     id: 'community',
@@ -878,8 +892,8 @@ const ALL_STEPS: BotStep[] = [
 ];
 
 /**
- * Sign-up asks only who the profile is for, the name and bride/groom, then birth details, then shows matches
- * (founder, 2026-12-06). The rest of the essentials are asked by "Finish the profile" the first time someone
+ * Sign-up asks only who the profile is for, the name, bride/groom and religion, then birth details, then shows
+ * matches (founder, 2026-12-06; religion added 2026-12-10, see services/community.ts). The rest of the essentials are asked by "Finish the profile" the first time someone
  * sends an interest or scans a wedding invitation.
  */
 export const BOT_STEPS: BotStep[] = ALL_STEPS.map((st) => ({ ...st, segment: SEGMENT_OF[st.id] }));

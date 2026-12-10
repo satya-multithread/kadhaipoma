@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { FormScroll } from '@/components/FormScroll';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Image, Platform, ScrollView, Text, View } from 'react-native';
+import { Alert, Image, ScrollView, Text, View } from 'react-native';
 import { DateTimeField } from '@/components/DateTimeField';
 import { Button, Card, Field, Pill, styles } from '@/components/ui';
 import { USE_MOCKS } from '@/services/config';
@@ -145,7 +145,7 @@ export default function ScanScreen() {
         <Button
           title="📷  Scan printed card"
           onPress={() => pick('camera')}
-          disabled={phase === 'reading' || Platform.OS === 'web'}
+          disabled={phase === 'reading'}
         />
         <Button
           title="🖼️  Choose digital invite"

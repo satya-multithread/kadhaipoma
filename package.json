@@ -1,7 +1,7 @@
 {
   "name": "kadhaipoma",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+  "main": "./index.ts",
   "dependencies": {
     "@expo-google-fonts/cormorant-garamond": "^0.4.1",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
@@ -45,7 +45,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "build:web": "KP_WEB_EXPORT=1 expo export -p web --output-dir web-build"
   },
   "private": true
 }
