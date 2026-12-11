@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FormScroll } from '@/components/FormScroll';
@@ -30,6 +30,21 @@ interface StepFlowProps {
    * further and the screen shows what comes instead. The answer isn't kept, so Back from there asks it again.
    */
   onStop?: (answers: OnboardingAnswers) => void;
+  /**
+   * Saves as soon as the last question is answered, with the outro as a short thank-you while it saves, instead
+   * of the answers list and a done button (founder, 2026-12-11: the mid-way review confused people).
+   */
+  autoFinish?: boolean;
+}
+
+/** Thrown by onComplete when one answer is missing or wrong: the flow opens that question again. */
+export class MissingAnswer extends Error {
+  constructor(
+    readonly stepId: string,
+    message = 'Please answer this question again.',
+  ) {
+    super(message);
+  }
 }
 
 /** More single-choice options than this show as wrapping chips instead of one row each (mother tongue). */
@@ -58,6 +73,7 @@ export function StepFlow({
   doneTitle,
   onDone,
   onStop,
+  autoFinish = false,
 }: StepFlowProps) {
   const { lang, t } = useLanguage();
   const [resumed] = useState(() => (draftKey ? loadChatDraft(draftKey) : null));
@@ -73,7 +89,12 @@ export function StepFlow({
   const [history, setHistory] = useState<string[]>([]);
   /** Opened from the answers list: once it's answered, go back to the list. */
   const [reviewing, setReviewing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => {
+    // An edit of one typed answer opens with it filled in.
+    const first = steps.find((x) => x.id === cursor);
+    const known = first ? (initialAnswers as Record<string, unknown>)[first.id] : undefined;
+    return first?.input === 'text' && typeof known === 'string' ? known : '';
+  });
   /** 'list' steps: the search text, and whether "Other" (type your own) is open. */
   const [query, setQuery] = useState('');
   const [otherOpen, setOtherOpen] = useState(false);
@@ -238,13 +259,30 @@ export function StepFlow({
       setSaved(true);
       onDone();
     } catch (e) {
+      if (e instanceof MissingAnswer && steps.some((st) => st.id === e.stepId)) {
+        // Ask just that question again, instead of "start again".
+        const nextAnswered = { ...answered };
+        delete nextAnswered[e.stepId];
+        setAnswered(nextAnswered);
+        setReviewing(true);
+        open(e.stepId, answers, nextAnswered);
+        setNotice(t(e.message));
+        return;
+      }
       setSaveError(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
   }
 
-  const canGoBack = history.length > 0 || !step;
+  // The last question answered: save straight away (autoFinish).
+  const finishing = autoFinish && !step;
+  useEffect(() => {
+    if (finishing && !saving && !saved && !saveError) void save();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishing]);
+
+  const canGoBack = (history.length > 0 || !step) && !finishing;
   const firstScreen = history.length === 0 && Object.keys(answered).length === 0;
   const options = step?.options?.(answers, lang) ?? [];
 
@@ -266,10 +304,14 @@ export function StepFlow({
         <Button title={t('Continue')} onPress={onContinue} style={{ flex: 2 }} />
       </View>
     </View>
-  ) : (
+  ) : finishing && !saveError ? null : (
     <View style={{ gap: space(2) }}>
       {saveError ? <Text style={s.error}>{t(saveError)}</Text> : null}
-      <Button title={doneTitle} onPress={() => (saved ? onDone() : save())} loading={saving} />
+      <Button
+        title={finishing ? t('Try again') : doneTitle}
+        onPress={() => (saved ? onDone() : save())}
+        loading={saving}
+      />
     </View>
   );
 
@@ -401,6 +443,10 @@ export function StepFlow({
                 {line}
               </Text>
             ))}
+            {finishing ? (
+              saveError ? null : <ActivityIndicator color={colors.primary} style={{ marginTop: space(4) }} />
+            ) : (
+            <>
             <Text style={s.overline}>{lang === 'en' ? t('Your answers').toUpperCase() : t('Your answers')}</Text>
             <View style={s.answers}>
               {applicable
@@ -421,6 +467,8 @@ export function StepFlow({
                   </Pressable>
                 ))}
             </View>
+            </>
+            )}
           </View>
         )}
       </FormScroll>

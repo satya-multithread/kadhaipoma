@@ -253,6 +253,33 @@ export async function setReligion(userId: string, profileId: string, religion: s
   return persist(p, updated);
 }
 
+/**
+ * The sign-up review (app/(onboarding)/birth.tsx): a changed name, religion or mother tongue from the first
+ * questions, on the profile they already made. Gender and who it's for are fixed once the profile exists.
+ */
+export async function updateStartAnswers(
+  userId: string,
+  profileId: string,
+  edit: { fullName?: string; religion?: string; motherTongue?: string },
+): Promise<Profile> {
+  await delay(200);
+  const p = await editableProfile(userId, profileId, 'Only the family can change this.');
+  const fullName = blank(edit.fullName);
+  const updated: Profile = {
+    ...p,
+    ...(fullName ? { fullName } : {}),
+    ...(blank(edit.religion) ? { religion: blank(edit.religion) } : {}),
+    ...(blank(edit.motherTongue) ? { motherTongue: blank(edit.motherTongue) } : {}),
+  };
+  const saved = await persist(p, updated);
+  // The bride/groom's own account carries their name too (Supabase: the RPC does it).
+  if (USE_MOCKS && fullName && p.candidateUserId) {
+    const own = db.accounts.get(p.candidateUserId);
+    if (own) db.accounts.set(own.id, { ...own, fullName });
+  }
+  return saved;
+}
+
 // ───────────── Optional sections ("Complete your profile") ─────────────
 
 /** The profile, if this user may edit it (the bride/groom or linked family, never well-wishers). */

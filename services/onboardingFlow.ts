@@ -1,3 +1,5 @@
+import type { ProfileFor } from '@/types/domain';
+
 /**
  * Sign-up runs straight through (founder, 2026-12-11): basics → birth details/horoscope → Finish the profile →
  * photo → interests → recommended partner preferences → Matches. The account's onboarding step turns 'done' after
@@ -15,4 +17,15 @@ export function takeContinueSignUp(): boolean {
   const was = continuing;
   continuing = false;
   return was;
+}
+
+/** Who the new profile is for ("Myself", "My daughter"…), kept from the first questions for the sign-up review. */
+let startedFor: ProfileFor | undefined;
+
+export function rememberProfileFor(pf: ProfileFor | undefined): void {
+  startedFor = pf;
+}
+
+export function profileForAtSignUp(): ProfileFor | undefined {
+  return startedFor;
 }

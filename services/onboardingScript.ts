@@ -457,6 +457,9 @@ const PROFILE_FOR: Record<ProfileFor, { label: string; gender?: Gender; relation
   relative: { label: 'A relative', relationship: 'relative' },
 };
 
+/** "Myself", "My daughter"… for who a profile is for. */
+export const profileForLabel = (pf: ProfileFor): string => PROFILE_FOR[pf].label;
+
 export const MARITAL: Record<MaritalStatus, string> = {
   never_married: 'Never married',
   divorced: 'Divorced',
@@ -715,8 +718,25 @@ const ALL_STEPS: BotStep[] = [
     apply: (a, v) => {
       const pf = v as ProfileFor;
       const meta = PROFILE_FOR[pf];
-      return { answers: { ...a, profileFor: pf, gender: meta.gender, relationship: meta.relationship }, shown: meta.label };
+      const before = a.profileFor ? PROFILE_FOR[a.profileFor] : undefined;
+      // Picking the same answer again keeps what was given after it. "Myself" carries no gender, so it used to wipe
+      // the gender already chosen while that question stayed marked as answered: sign-up then failed with
+      // "Something was missed" (founder's test, 2026-12-11).
+      if (pf === a.profileFor) return { answers: a, shown: meta.label };
+      return {
+        answers: {
+          ...a,
+          profileFor: pf,
+          // Gender comes from son/daughter/brother/sister; otherwise keep one they chose themselves.
+          gender: meta.gender ?? (before?.gender ? undefined : a.gender),
+          relationship: meta.relationship,
+          guardianName: pf === 'self' ? undefined : a.guardianName,
+        },
+        shown: meta.label,
+      };
     },
+    // A different answer asks these again (the flow only re-asks a question that's no longer marked answered).
+    resets: ['gender', 'relationship', 'guardianName'],
     ack: (a, lang) =>
       isSelf(a)
         ? say(lang, 'Lovely — let’s set up your profile.', 'நல்லது, உங்கள் சுயவிவரத்தை அமைப்போம்.')

@@ -24,16 +24,30 @@ interface BirthDetailsFormProps {
   duringOnboarding: boolean;
   /** Called after saving. */
   onSaved: () => void;
+  /**
+   * Sign-up: the details are only collected here and handed on for the review (app/(onboarding)/birth.tsx), which
+   * saves them and generates the horoscope. Nothing is saved by the form itself.
+   */
+  onReview?: (details: EnteredBirth) => void;
+  /** What they entered before, when they come back from the review to change it. */
+  initial?: EnteredBirth;
+}
+
+/** Birth details as entered, before they're saved. */
+export interface EnteredBirth {
+  birthDate: string;
+  birthTime: string;
+  place: Place | null;
 }
 
 /** Structured entry for the fields that must be exact (never free chat). */
-export function BirthDetailsForm({ mode, duringOnboarding, onSaved }: BirthDetailsFormProps) {
+export function BirthDetailsForm({ mode, duringOnboarding, onSaved, onReview, initial }: BirthDetailsFormProps) {
   const { session, account, activeProfile, refresh } = useSession();
   const { t, lang } = useLanguage();
   // Someone who skipped the horoscope at sign-up already gave the date of birth.
-  const [birthDate, setBirthDate] = useState(activeProfile?.dateOfBirth ?? '');
-  const [birthTime, setBirthTime] = useState('');
-  const [place, setPlace] = useState<Place | null>(null);
+  const [birthDate, setBirthDate] = useState(initial?.birthDate || activeProfile?.dateOfBirth || '');
+  const [birthTime, setBirthTime] = useState(initial?.birthTime ?? '');
+  const [place, setPlace] = useState<Place | null>(initial?.place ?? null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -45,6 +59,7 @@ export function BirthDetailsForm({ mode, duringOnboarding, onSaved }: BirthDetai
     if (!session || !activeProfile) return;
     if (dateOnly) {
       if (!birthDate) return setError(t('Please add the date of birth'));
+      if (onReview) return onReview({ birthDate, birthTime: '', place: null });
       setError(null);
       setLoading(true);
       try {
@@ -69,6 +84,7 @@ export function BirthDetailsForm({ mode, duringOnboarding, onSaved }: BirthDetai
     });
     if (!parsed.success) return setError(t(parsed.error.issues[0]?.message ?? 'Please complete all three fields'));
     setError(null);
+    if (onReview) return onReview({ birthDate, birthTime, place });
     setLoading(true);
     try {
       const horoscope = await generateHoroscope(parsed.data, {
@@ -92,7 +108,7 @@ export function BirthDetailsForm({ mode, duringOnboarding, onSaved }: BirthDetai
       contentContainerStyle={{ padding: space(5) }}
       footer={
         <Button
-          title={dateOnly ? t('Continue') : t('Generate horoscope')}
+          title={dateOnly || onReview ? t('Continue') : t('Generate horoscope')}
           onPress={submit}
           loading={loading}
           disabled={dateOnly ? !birthDate : !birthDate || !birthTime || !place}
