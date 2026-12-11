@@ -1,4 +1,4 @@
-import type { Account, BirthDetails, FamilyDetails, FamilyLink, Horoscope, MatchFilters, OnboardingStep, PartnerPrefs, Profile } from '@/types/domain';
+import type { Account, BirthDetails, FamilyDetails, FamilyLink, Gender, Horoscope, MatchFilters, OnboardingStep, PartnerPrefs, Profile } from '@/types/domain';
 import {
   type OnboardingStart,
   type ProfileDetails,
@@ -260,10 +260,15 @@ export async function setReligion(userId: string, profileId: string, religion: s
 export async function updateStartAnswers(
   userId: string,
   profileId: string,
-  edit: { fullName?: string; religion?: string; motherTongue?: string },
+  edit: { fullName?: string; religion?: string; motherTongue?: string; gender?: Gender },
 ): Promise<Profile> {
   await delay(200);
-  const p = await editableProfile(userId, profileId, 'Only the family can change this.');
+  let p = await editableProfile(userId, profileId, 'Only the family can change this.');
+  // Gender only during sign-up, before the horoscope (the server checks both).
+  if (edit.gender && edit.gender !== p.gender) {
+    p = USE_MOCKS ? { ...p, gender: edit.gender } : await sb.setSignUpGender(profileId, edit.gender);
+    if (USE_MOCKS) db.profiles.set(p.id, p);
+  }
   const fullName = blank(edit.fullName);
   const updated: Profile = {
     ...p,

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text } from 'react-native';
+import { BirthChart } from '@/components/BirthChart';
 import { HoroscopeCard } from '@/components/HoroscopeCard';
 import { Button, formatDate, formatTime, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
@@ -34,7 +35,9 @@ export default function HoroscopeScreen() {
       <Text style={[styles.muted, { fontSize: 13 }]}>
         {formatCoordinates(birth.birthLatitude, birth.birthLongitude)} · {formatTimezone(birth.birthTimezone)}
       </Text>
-      <HoroscopeCard horoscope={horoscope} motherTongue={activeProfile?.motherTongue} />
+      <HoroscopeCard horoscope={horoscope} motherTongue={activeProfile?.motherTongue} profileId={activeProfile?.id} />
+      {/* The rasi chart on its own, in the horoscope language the switch above shows (founder, 2026-12-11). */}
+      {horoscope.chart && horoscope.chart.length > 0 && <BirthChart chart={horoscope.chart} rasiOnly />}
       <Text style={styles.muted}>
         {t('Next, a few more details so other families know the basics. It takes about three minutes.')}
       </Text>

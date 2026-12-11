@@ -4,13 +4,20 @@ import { AstroIcon } from './AstroIcon';
 import { Alert, Text, View } from 'react-native';
 import { space } from '@/constants/theme';
 import type { Horoscope } from '@/types/domain';
-import { openReport } from '@/services/horoscope';
+import { openBirthChartPdf } from '@/services/horoscope';
 import { useHoroscopeLanguage } from '@/state/language';
 import { HoroscopeLanguageSwitch } from './HoroscopeLanguageSwitch';
 import { Button, Card, styles } from './ui';
 
 /** Horoscope summary, in the horoscope language (Tamil by default, with an English switch on top). */
-export function HoroscopeCard({ horoscope: h, motherTongue }: { horoscope: Horoscope; motherTongue?: string }) {
+interface HoroscopeCardProps {
+  horoscope: Horoscope;
+  motherTongue?: string;
+  /** The profile, so its PDF can be opened in the language the switch shows. */
+  profileId?: string;
+}
+
+export function HoroscopeCard({ horoscope: h, motherTongue, profileId }: HoroscopeCardProps) {
   const { t, lang } = useHoroscopeLanguage();
   const name = (kind: AstroKind, n: string) => (lang === 'ta' ? (findSign(kind, n)?.tamil ?? n) : n);
   const chart = h.birthChartPath;
@@ -26,12 +33,16 @@ export function HoroscopeCard({ horoscope: h, motherTongue }: { horoscope: Horos
         />
         <Row label={t('Lagnam')} value={name('rasi', h.lagna)} sign={{ kind: 'rasi', name: h.lagna }} />
       </Card>
-      {chart && (
+      {(chart || profileId) && (
         <Button
           title={t('Birth chart (jathagam) PDF')}
           icon="document-text-outline"
           variant="ghost"
-          onPress={() => openReport(chart).catch((e: unknown) => Alert.alert(e instanceof Error ? e.message : String(e)))}
+          onPress={() =>
+            openBirthChartPdf(profileId ?? '', lang, chart).catch(
+              (e: unknown) => Alert.alert(e instanceof Error ? e.message : String(e)),
+            )
+          }
         />
       )}
       {h.source === 'mock' && (

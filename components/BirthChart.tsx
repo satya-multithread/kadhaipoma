@@ -50,17 +50,19 @@ function marks(p: ChartPlacement, lang: Lang): string[] {
 
 interface BirthChartProps {
   chart: ChartPlacement[];
+  /** Only the rasi chart, e.g. right after the horoscope is made at sign-up. */
+  rasiOnly?: boolean;
 }
 
 /** Both charts, side by side on wide screens and one above the other on phones. */
-export function BirthChart({ chart }: BirthChartProps) {
+export function BirthChart({ chart, rasiOnly }: BirthChartProps) {
   const { width } = useWindowDimensions();
   const { t } = useHoroscopeLanguage();
   const sideBySide = width >= 640;
   return (
     <View style={{ flexDirection: sideBySide ? 'row' : 'column', gap: space(4) }}>
       <ChartSquare chart={chart} kind="rasi" title={t('Rasi')} />
-      <ChartSquare chart={chart} kind="navamsa" title={t('Navamsam')} />
+      {!rasiOnly && <ChartSquare chart={chart} kind="navamsa" title={t('Navamsam')} />}
     </View>
   );
 }

@@ -13,7 +13,7 @@ import { useSession } from '@/state/session';
 import { onboardingStartSchema } from '@/types/schemas';
 
 /** The questions the sign-up review can open on their own (app/(onboarding)/birth.tsx). */
-const EDITABLE = ['fullName', 'religion', 'motherTongue'];
+const EDITABLE = ['fullName', 'gender', 'religion', 'motherTongue'];
 
 /**
  * Before checking: drops empty answers and ones that don't apply ("Myself" has no guardian name or relationship),
@@ -64,7 +64,8 @@ export default function BasicsChat() {
     };
     return (
       <StepFlow
-        steps={START_STEPS.filter((st) => st.id === edit)}
+        // Asked even though it has an answer (the gender question normally shows only while it has none).
+        steps={START_STEPS.filter((st) => st.id === edit).map((st) => ({ ...st, when: undefined }))}
         initialAnswers={known}
         intro={[]}
         outro={[t('Saving…')]}
@@ -73,6 +74,7 @@ export default function BasicsChat() {
           if (!session) throw new Error(t('Please sign in again.'));
           await updateStartAnswers(session.userId, activeProfile.id, {
             fullName: a.fullName,
+            gender: a.gender,
             religion: a.religion,
             motherTongue: a.motherTongue,
           });

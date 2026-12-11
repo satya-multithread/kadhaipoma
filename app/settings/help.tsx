@@ -98,7 +98,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Who can see my photos?',
-    a: 'You choose: everyone, or only families whose invite you accept. Screenshots are blocked in the app.',
+    a: 'You choose: everyone, or only families whose invite you accept. Screenshots are blocked in the Kadhaipoma phone app.',
   },
   {
     q: 'When can a family call us?',

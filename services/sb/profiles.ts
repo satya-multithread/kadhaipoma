@@ -1,4 +1,4 @@
-import type { Account, BirthDetails, FamilyLink, Horoscope, OnboardingStep, Profile } from '@/types/domain';
+import type { Account, BirthDetails, FamilyLink, Gender, Horoscope, OnboardingStep, Profile } from '@/types/domain';
 import type { OnboardingStart } from '@/types/schemas';
 import { check, rpc, supabase } from '../supabase';
 import { PHOTO_BUCKET, patchOf, withSignedPhotos } from './common';
@@ -101,6 +101,13 @@ export async function addChildProfile(a: OnboardingStart): Promise<Profile> {
 /** Saves these Profile fields (undefined clears a field). The server allows only its own list of fields. */
 export async function updateFields(profileId: string, fields: Partial<Profile>): Promise<Profile> {
   const p = await rpc<Profile>('update_profile_fields', { p_id: profileId, patch: patchOf(fields) });
+  const [signed] = await withSignedPhotos([p]);
+  return signed;
+}
+
+/** Sign-up review only: the server allows it before the horoscope is made (migration 16). */
+export async function setSignUpGender(profileId: string, gender: Gender): Promise<Profile> {
+  const p = await rpc<Profile>('set_signup_gender', { p_id: profileId, p_gender: gender });
   const [signed] = await withSignedPhotos([p]);
   return signed;
 }

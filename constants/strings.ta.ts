@@ -972,6 +972,13 @@ export const TA: Record<string, string> = {
   'Around {name}’s height': '{name} உயரத்தை ஒட்டி',
   'Around your height': 'உங்கள் உயரத்தை ஒட்டி',
   'Skipped': 'தவிர்க்கப்பட்டது',
+  'For the horoscope, add both the time and the place of birth. Or leave both blank.':
+    'ஜாதகத்துக்குப் பிறந்த நேரம், இடம் இரண்டையும் சேர்க்கவும். அல்லது இரண்டையும் காலியாக விடவும்.',
+  'Time and place are needed only for the horoscope (jathagam). If your family doesn’t follow astrology, leave them blank.':
+    'பிறந்த நேரமும் இடமும் ஜாதகத்துக்கு மட்டுமே தேவை. உங்கள் குடும்பம் ஜோதிடம் பின்பற்றவில்லை என்றால் அவற்றைக் காலியாக விடவும்.',
+  'No screenshots in the phone app': 'போன் செயலியில் ஸ்கிரீன்ஷாட் இல்லை',
+  'Screenshots are blocked in the Kadhaipoma phone app. A web browser can’t block them.':
+    'கதைபோமா போன் செயலியில் ஸ்கிரீன்ஷாட் தடுக்கப்பட்டுள்ளது. இணைய உலாவியில் அதைத் தடுக்க முடியாது.',
   Gender: 'பாலினம்',
   Name: 'பெயர்',
   'Saving…': 'சேமிக்கிறோம்…',

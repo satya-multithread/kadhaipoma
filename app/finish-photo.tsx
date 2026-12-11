@@ -109,8 +109,13 @@ export default function FinishPhotoScreen() {
           />
           <PrivacyPoint
             icon="phone-portrait-outline"
-            title={t('No screenshots')}
-            text={t('Kadhaipoma blocks screenshots and screen recording in the app, so photos can’t be copied from it.')}
+            title={Platform.OS === 'web' ? t('No screenshots in the phone app') : t('No screenshots')}
+            text={
+              // A browser can't block screenshots, so the web version doesn't claim it does.
+              Platform.OS === 'web'
+                ? t('Screenshots are blocked in the Kadhaipoma phone app. A web browser can’t block them.')
+                : t('Kadhaipoma blocks screenshots and screen recording in the app, so photos can’t be copied from it.')
+            }
           />
         </View>
 

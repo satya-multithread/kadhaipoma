@@ -266,7 +266,7 @@ export default function ProfileScreen() {
       {astrology && horoscope && (
         <View style={{ gap: space(2) }}>
           <SectionHeader title={t('Horoscope')} />
-          <HoroscopeCard horoscope={horoscope} motherTongue={p.motherTongue} />
+          <HoroscopeCard horoscope={horoscope} motherTongue={p.motherTongue} profileId={p.id} />
           {horoscope.chart && (
             <Card style={{ gap: space(3) }}>
               <Text style={styles.h2}>{t('Birth chart (jathagam)')}</Text>

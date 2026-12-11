@@ -74,6 +74,16 @@ export function BirthDetailsForm({ mode, duringOnboarding, onSaved, onReview, in
       }
       return;
     }
+    // Sign-up: time and place only matter for the horoscope, so a family that doesn't follow astrology leaves them
+    // blank and carries on with the date (founder, 2026-12-11). Half of the pair can't make a horoscope.
+    if (onReview && !birthTime && !place) {
+      if (!birthDate) return setError(t('Please add the date of birth'));
+      setError(null);
+      return onReview({ birthDate, birthTime: '', place: null });
+    }
+    if (onReview && (!birthTime || !place)) {
+      return setError(t('For the horoscope, add both the time and the place of birth. Or leave both blank.'));
+    }
     const parsed = birthDetailsSchema.safeParse({
       birthDate,
       birthTime,
@@ -111,7 +121,7 @@ export function BirthDetailsForm({ mode, duringOnboarding, onSaved, onReview, in
           title={dateOnly || onReview ? t('Continue') : t('Generate horoscope')}
           onPress={submit}
           loading={loading}
-          disabled={dateOnly ? !birthDate : !birthDate || !birthTime || !place}
+          disabled={dateOnly || onReview ? !birthDate : !birthDate || !birthTime || !place}
         />
       }
     >
@@ -127,7 +137,9 @@ export function BirthDetailsForm({ mode, duringOnboarding, onSaved, onReview, in
       <Text style={[styles.muted, { marginTop: space(1), marginBottom: space(5) }]}>
         {dateOnly
           ? t('Families see the age, not the date.')
-          : t('We use these to generate the horoscope (jathagam). No need to upload a scanned copy.')}
+          : onReview
+            ? t('Time and place are needed only for the horoscope (jathagam). If your family doesn’t follow astrology, leave them blank.')
+            : t('We use these to generate the horoscope (jathagam). No need to upload a scanned copy.')}
       </Text>
 
       <Card>

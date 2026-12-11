@@ -12,6 +12,7 @@
  * The engine never labels a match good or bad; only scores and reports are returned.
  *
  *   birth-chart     { profileId, language, person }            free, own profile (at sign-up)
+ *   birth-chart-pdf { profileId, language }                    free, own profile: the PDF in that language
  *   chart           { profileId }                               free, another profile's positions; nothing kept
  *   score           { viewerId, candidateIds }                  free, x/10 for profiles the viewer may see
  *   porutham-report { viewerId, matchId, language, receipt }    paid
@@ -189,6 +190,8 @@ async function handle(action: string, body: Json, user: SupabaseClient, admin: S
         let pdfPath: string | null = null;
         try {
           pdfPath = await keepPdf(admin, r.pdf_url, `${profileId}/birth_chart_${language}.pdf`);
+          // New birth details: the other language's PDF is out of date; it's made again when someone asks.
+          await admin.storage.from(BUCKET).remove([`${profileId}/birth_chart_${language === 'ta' ? 'en' : 'ta'}.pdf`]);
         } catch (e) {
           console.warn('[horoscope] birth chart PDF not kept:', e instanceof Error ? e.message : e);
         }
@@ -200,6 +203,20 @@ async function handle(action: string, body: Json, user: SupabaseClient, admin: S
         const c = await engine('/profiles/chart', { ...person, plan: 'free', language });
         return { poruthamKey: k.porutham_key, pdfPath: null, pdfNote: PDF_HELP, chart: c.chart ?? null };
       }
+    }
+
+    case 'birth-chart-pdf': {
+      // The free jathagam PDF in Tamil or English, whichever the family's switch shows (founder, 2026-12-11).
+      // Made once per language from the saved birth details, then kept.
+      const profileId = uuid(body.profileId);
+      await requireMember(user, profileId);
+      const language = lang(body.language);
+      const file = `birth_chart_${language}.pdf`;
+      const { data: found } = await admin.storage.from(BUCKET).list(profileId, { search: file });
+      if ((found ?? []).some((f) => f.name === file)) return { pdfPath: `${BUCKET}/${profileId}/${file}` };
+      const person = await personOf(admin, await profileOf(admin, profileId));
+      const r = await engine(`/profiles/${profileId}/birth-chart`, { ...person, plan: 'free', language, force: true });
+      return { pdfPath: await keepPdf(admin, r.pdf_url, `${profileId}/${file}`) };
     }
 
     case 'chart': {

@@ -111,6 +111,33 @@ export async function openReport(path: string): Promise<void> {
   await Linking.openURL(await reportLink(path));
 }
 
+/**
+ * Opens the free jathagam PDF in the language the horoscope switch shows (Tamil unless they picked English).
+ * The server makes it once per language from the saved birth details. Demo mode has one PDF only.
+ */
+export async function openBirthChartPdf(profileId: string, language: ReportLanguage, knownPath?: string): Promise<void> {
+  const pathFor = async (): Promise<string> => {
+    if (knownPath && (USE_MOCKS || knownPath.endsWith(`_${language}.pdf`))) return knownPath;
+    if (USE_MOCKS) throw new Error('The birth chart PDF isn’t ready yet.');
+    const r = await callGateway<{ pdfPath: string }>('birth-chart-pdf', { profileId, language });
+    return r.pdfPath;
+  };
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    // As openReport: the tab opens during the tap, then goes to the PDF once it's ready.
+    const tab = window.open('', '_blank');
+    try {
+      const url = await reportLink(await pathFor());
+      if (tab) tab.location.href = url;
+      else window.location.assign(url);
+    } catch (e) {
+      tab?.close();
+      throw e;
+    }
+    return;
+  }
+  await Linking.openURL(await reportLink(await pathFor()));
+}
+
 /** A link to open a PDF report with. Kept reports (`reports/…`) get a signed link that expires in 10 minutes. */
 export async function reportLink(path: string): Promise<string> {
   if (!path.startsWith(REPORT_BUCKET)) return reportUrl(path);
