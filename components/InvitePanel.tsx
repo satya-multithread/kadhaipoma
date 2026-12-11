@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius, space } from '@/constants/theme';
+import { chatAvailable } from '@/services/chat';
 import { canTalk, listMessages } from '@/services/conversations';
 import { timeAgo } from '@/services/notifications';
 import { useFinishFirst } from '@/state/finishFirst';
@@ -149,7 +150,8 @@ function ConversationPreview({ m }: { m: MatchProfile }) {
       canTalk(userId, mine, m.id).then(async (ok) => {
         if (!live) return;
         setAllowed(ok);
-        if (ok) {
+        // With CometChat the conversation lives there; the old Supabase messages would only mislead.
+        if (ok && !chatAvailable) {
           const all = await listMessages(userId, mine, m.id);
           if (live) setLatest(all.slice(-2));
         }

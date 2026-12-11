@@ -7,6 +7,7 @@ import {
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NoScreenCapture } from '@/components/NoScreenCapture';
@@ -27,22 +28,25 @@ export default function RootLayout() {
   });
   if (!fontsLoaded && !fontError) return null;
 
+  // GestureHandlerRootView is outermost so the chat's swipe and long-press work (CometChat UI Kit).
   return (
-    <SafeAreaProvider>
-      <LanguageProvider>
-        <KeyboardProvider>
-          <SessionProvider>
-            <StoreProvider>
-              <ShortlistProvider>
-                <StatusBar style="dark" />
-                <NoScreenCapture />
-                <Gate />
-              </ShortlistProvider>
-            </StoreProvider>
-          </SessionProvider>
-        </KeyboardProvider>
-      </LanguageProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <LanguageProvider>
+          <KeyboardProvider>
+            <SessionProvider>
+              <StoreProvider>
+                <ShortlistProvider>
+                  <StatusBar style="dark" />
+                  <NoScreenCapture />
+                  <Gate />
+                </ShortlistProvider>
+              </StoreProvider>
+            </SessionProvider>
+          </KeyboardProvider>
+        </LanguageProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

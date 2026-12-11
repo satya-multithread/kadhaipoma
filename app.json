@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.kadhaipoma.app"
+      "bundleIdentifier": "com.kadhaipoma.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Kadhaipoma uses the microphone only when you record a voice message for a family."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -37,12 +40,19 @@
         }
       ],
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-dev-client",
+      "react-native-video",
+      "react-native-localize"
     ],
     "scheme": "kadhaipoma",
     "extra": {
       "eas": {
         "projectId": "168daeb5-4262-4f21-9d98-1d686a3d5f5b"
+      },
+      "cometchat": {
+        "appId": "168800411b0df3be3",
+        "region": "in"
       }
     },
     "runtimeVersion": {
