@@ -111,6 +111,6 @@ const s = StyleSheet.create({
     paddingVertical: space(2.5),
   },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  label: { fontSize: 16, fontWeight: '600', color: colors.text },
+  label: { fontSize: 15, fontWeight: '600', color: colors.text },
   detail: { fontSize: 13, color: colors.muted, marginTop: 2 },
 });

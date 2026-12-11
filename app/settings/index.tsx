@@ -6,7 +6,13 @@ import { SettingsGroup, SettingsRow } from '@/components/SettingsList';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { Button, Card, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
-import { canAddChildProfile, canChangeSettings, canDeleteAccount, isWellWisher, usesAstrology } from '@/services/permissions';
+import {
+  canAddChildProfile,
+  canChangeSettings,
+  canDeleteAccount,
+  isWellWisher,
+  usesAstrology,
+} from '@/services/permissions';
 import {
   deleteAccount,
   getFamilyLinks,
@@ -168,7 +174,7 @@ export default function SettingsScreen() {
                   hitSlop={8}
                   style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: space(2) }}
                 >
-                  <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 16 }}>{t('Undo')}</Text>
+                  <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 15 }}>{t('Undo')}</Text>
                 </Pressable>
               }
               last
@@ -255,8 +261,14 @@ export default function SettingsScreen() {
         />
         <SettingsRow
           icon="document-text-outline"
-          label={t('Terms')}
+          label={t('Terms & conditions')}
           onPress={() => router.push({ pathname: '/settings/legal', params: { page: 'terms' } })}
+        />
+        <SettingsRow icon="shield-half-outline" label={t('Safety centre')} onPress={() => router.push('/safety')} />
+        <SettingsRow
+          icon="megaphone-outline"
+          label={t('Grievance & escalation')}
+          onPress={() => router.push({ pathname: '/settings/legal', params: { page: 'grievance' } })}
         />
         <SettingsRow icon="log-out-outline" label={t('Sign out')} onPress={signOut} last={!canDelete} />
         {canDelete && (

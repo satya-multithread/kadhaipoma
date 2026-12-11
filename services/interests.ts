@@ -8,12 +8,12 @@ export const MAX_PICKS_PER_CATEGORY = 5;
 
 /** The categories asked during onboarding, in screen order. The rest are added later from the profile. */
 export const ONBOARDING_CATEGORIES: { category: InterestCategory; title: string; hint: string }[] = [
-  { category: 'music_director', title: 'Favourite music directors', hint: 'Whose songs do you never skip?' },
-  { category: 'music_type', title: 'Music you enjoy', hint: 'Pick a few' },
-  { category: 'movie_type', title: 'Movies you like', hint: 'What do you pick on a movie night?' },
-  { category: 'hobby', title: 'Hobbies', hint: 'How you like to spend free time' },
+  // Everyday interests anyone can pick quickly (founder, 2026-12-11), instead of naming music directors.
+  { category: 'creative', title: 'Creative', hint: 'Things you like to make or do' },
+  { category: 'fun', title: 'Fun', hint: 'How you like to spend free time' },
+  { category: 'sport_fitness', title: 'Fitness', hint: 'How you stay active' },
+  { category: 'lifestyle', title: 'Other interests', hint: 'Anything else that’s you' },
 ];
-
 /**
  * Approved catalogue tags, plus this user's own "Other" entries. Music directors are sorted so the ones from
  * the profile's languages come first.

@@ -44,7 +44,7 @@ export function CountStepper({ label, value, onChange, max = 9 }: CountStepperPr
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space(2), minHeight: 48 },
-  label: { flex: 1, fontSize: 16, color: colors.text },
+  label: { flex: 1, fontSize: 15, color: colors.text },
   btn: {
     width: 44,
     height: 44,
@@ -55,5 +55,5 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.surface,
   },
-  value: { minWidth: 28, textAlign: 'center', fontSize: 17, fontWeight: '700', color: colors.text },
+  value: { minWidth: 28, textAlign: 'center', fontSize: 15, fontWeight: '700', color: colors.text },
 });

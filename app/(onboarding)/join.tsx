@@ -230,7 +230,7 @@ function CodeEntry() {
           maxLength={9}
           returnKeyType="done"
           onSubmitEditing={check}
-          style={[styles.input, { fontSize: 22, letterSpacing: 4, fontWeight: '700', textAlign: 'center' }]}
+          style={[styles.input, { fontSize: 19, letterSpacing: 4, fontWeight: '700', textAlign: 'center' }]}
         />
         {error && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5) }} accessibilityRole="alert">

@@ -72,7 +72,7 @@ export default function SignIn() {
         <View style={{ flexDirection: 'row', gap: space(2) }}>
           {method === 'phone' && (
             <View style={[ui.input, { justifyContent: 'center' }]}>
-              <Text style={{ fontSize: 16, color: colors.text }}>+91</Text>
+              <Text style={{ fontSize: 15, color: colors.text }}>+91</Text>
             </View>
           )}
           <TextInput

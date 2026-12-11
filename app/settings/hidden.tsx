@@ -72,7 +72,7 @@ export default function HiddenProfilesScreen() {
                 borderTopColor: colors.border,
               }}
             >
-              <Text style={{ flex: 1, fontSize: 16, fontFamily: fonts.medium, color: colors.text }} numberOfLines={1}>
+              <Text style={{ flex: 1, fontSize: 15, fontFamily: fonts.medium, color: colors.text }} numberOfLines={1}>
                 {h.name}
               </Text>
               <Pressable
@@ -85,7 +85,7 @@ export default function HiddenProfilesScreen() {
                 {busy === h.id ? (
                   <ActivityIndicator color={colors.primary} />
                 ) : (
-                  <Text style={{ color: colors.primary, fontFamily: fonts.semibold, fontSize: 15 }}>{t('Show again')}</Text>
+                  <Text style={{ color: colors.primary, fontFamily: fonts.semibold, fontSize: 14 }}>{t('Show again')}</Text>
                 )}
               </Pressable>
             </View>

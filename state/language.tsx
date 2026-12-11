@@ -27,16 +27,23 @@ interface LanguageContextValue {
   lang: Lang;
   setLang: (lang: Lang) => void;
   t: Translate;
+  /**
+   * The language of horoscope charts, porutham and reports, apart from the app's (founder, 2026-12-11): Tamil by
+   * default, because families are more at ease reading a jathagam in Tamil; English is a switch away.
+   */
+  horoscopeLang: Lang;
+  setHoroscopeLang: (lang: Lang) => void;
 }
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLang] = useState<Lang>('en');
-  // Every horoscope engine call carries the family's language (services/horoscope.ts).
-  useEffect(() => setEngineLanguage(lang), [lang]);
+  const [horoscopeLang, setHoroscopeLang] = useState<Lang>('ta');
+  // Every horoscope engine call carries the horoscope language (services/horoscope.ts).
+  useEffect(() => setEngineLanguage(horoscopeLang), [horoscopeLang]);
   const t = useCallback<Translate>((en, vars) => translate(lang, en, vars), [lang]);
-  const value = useMemo(() => ({ lang, setLang, t }), [lang, t]);
+  const value = useMemo(() => ({ lang, setLang, t, horoscopeLang, setHoroscopeLang }), [lang, t, horoscopeLang]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
@@ -49,4 +56,11 @@ export function useLanguage() {
 /** Shorthand for screens that only need `t`. */
 export function useT(): Translate {
   return useLanguage().t;
+}
+
+/** For horoscope screens: their language (Tamil by default) and a `t` in that language. */
+export function useHoroscopeLanguage() {
+  const { horoscopeLang, setHoroscopeLang } = useLanguage();
+  const t = useCallback<Translate>((en, vars) => translate(horoscopeLang, en, vars), [horoscopeLang]);
+  return { lang: horoscopeLang, setLang: setHoroscopeLang, t };
 }

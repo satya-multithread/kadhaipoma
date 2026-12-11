@@ -158,7 +158,7 @@ function Row({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['name
 
 const s = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: space(2), paddingVertical: 0, minHeight: 52 },
-  searchInput: { flex: 1, fontSize: 16, color: colors.text, paddingVertical: space(3) },
+  searchInput: { flex: 1, fontSize: 15, color: colors.text, paddingVertical: space(3) },
   list: {
     marginTop: space(2),
     borderWidth: 1,

@@ -81,7 +81,7 @@ export function CompletenessCard({ profile, self }: Props) {
 }
 
 const s = StyleSheet.create({
-  percent: { fontSize: 15, fontWeight: '700', color: colors.accentInk },
+  percent: { fontSize: 14, fontWeight: '700', color: colors.accentInk },
   track: { height: 6, borderRadius: radius.pill, backgroundColor: colors.primarySoft, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.primary },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: 48 },

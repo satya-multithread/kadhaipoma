@@ -25,6 +25,12 @@ export default function FinishProfileScreen() {
     profileFor: activeProfile.candidateUserId === session.userId ? 'self' : 'relative',
     fullName: activeProfile.fullName,
     gender: activeProfile.gender,
+    // Asked at sign-up now (or on app/community.tsx for older profiles), so it isn't asked again here.
+    religion: activeProfile.religion,
+    // Asked at sign-up since 2026-12-11; older profiles are asked in the Community section.
+    motherTongue: activeProfile.motherTongue,
+    // Not asked while only one religion is served.
+    partnerReligion: activeProfile.partnerReligion ?? 'same',
   };
 
   return (
@@ -40,8 +46,8 @@ export default function FinishProfileScreen() {
         await completeProfileDetails(session.userId, activeProfile.id, parsed.data);
         await refresh();
       }}
-      doneTitle={t('Last step: interests →')}
-      onDone={() => router.replace({ pathname: '/finish-interests', params: then ? { then } : {} })}
+      doneTitle={t('Next: add a photo →')}
+      onDone={() => router.replace({ pathname: '/finish-photo', params: then ? { then } : {} })}
     />
   );
 }

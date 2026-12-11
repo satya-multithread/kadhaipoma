@@ -473,8 +473,8 @@ const s = StyleSheet.create({
   chipText: { fontSize: 12, fontFamily: fonts.semibold, color: colors.text },
   heartSpot: { position: 'absolute', top: space(2.5), right: space(2.5) },
   info: { gap: space(1.5), padding: space(4), paddingBottom: space(3) },
-  name: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.text },
-  facts: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  name: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21, color: colors.text },
+  facts: { color: colors.muted, fontSize: 14, lineHeight: 19 },
   small: { color: colors.muted, fontSize: 13 },
   quiet: {
     flexDirection: 'row',
@@ -515,7 +515,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.successSoft,
     borderColor: colors.successSoft,
   },
-  actionText: { fontSize: 15, fontFamily: fonts.semibold, color: colors.text },
+  actionText: { fontSize: 14, fontFamily: fonts.semibold, color: colors.text },
   whoSends: {
     fontSize: 13,
     color: colors.muted,

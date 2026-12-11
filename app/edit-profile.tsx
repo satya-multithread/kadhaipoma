@@ -13,10 +13,11 @@ import {
   EMPLOYMENT,
   INCOME_LATER,
   MONTHLY_INCOME,
+  ANNUAL_INCOME,
+  SECTORS,
   YEARLY_INCOME,
   LANGUAGES,
   MARITAL,
-  RELIGIONS,
   describeSiblings,
   formatHeight,
   parseHeight,
@@ -24,6 +25,7 @@ import {
   partnerReligionLabels,
   splitCastes,
 } from '@/services/onboardingScript';
+import { SERVED_RELIGIONS } from '@/services/community';
 import { updateProfile } from '@/services/profiles';
 import { useSession } from '@/state/session';
 import type { Diet, EmploymentType, MaritalStatus, PartnerCaste, PartnerReligion, Profile, Siblings } from '@/types/domain';
@@ -78,9 +80,13 @@ const SIBLING_ROWS: { key: keyof Siblings; label: string }[] = [
   { key: 'youngerSisters', label: 'Younger sisters' },
 ];
 
-/** Salary bands for jobs, yearly bands for business and self-employed. */
-function incomeBands(type: EmploymentType): string[] {
-  return type === 'business' || type === 'self_employed' ? YEARLY_INCOME : MONTHLY_INCOME;
+/**
+ * Yearly bands for everyone (founder, 2026-12-11). A band saved from the older monthly/yearly lists stays on offer
+ * so editing other fields doesn't drop it.
+ */
+function incomeBands(saved?: string): string[] {
+  const legacy = saved && (MONTHLY_INCOME.includes(saved) || YEARLY_INCOME.includes(saved)) ? [saved] : [];
+  return [...legacy, ...ANNUAL_INCOME];
 }
 
 /** "Edit details": change what was entered during sign-up. Open to the bride/groom and their linked family. */
@@ -96,16 +102,16 @@ export default function EditProfileScreen() {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...d, [k]: v });
   const self = activeProfile.candidateUserId === session.userId;
   const first = activeProfile.fullName.split(' ')[0];
-  const working = d.employmentType !== 'not_working';
+  const working = d.employmentType !== 'not_working' && d.employmentType !== 'student';
   const caste = (d.community ?? '').trim();
 
   async function save() {
     const { height, partnerCastesText, incomeRange, ...rest } = d;
-    const bands = incomeBands(d.employmentType);
+    const bands = incomeBands(activeProfile?.income?.range);
     const parsed = profileEditSchema.safeParse({
       ...rest,
       income: bands.includes(incomeRange)
-        ? { period: bands === YEARLY_INCOME ? 'yearly' : 'monthly', range: incomeRange }
+        ? { period: MONTHLY_INCOME.includes(incomeRange) ? 'monthly' : 'yearly', range: incomeRange }
         : undefined,
       heightCm: parseHeight(height) ?? 0,
       partnerCastes: splitCastes(partnerCastesText).filter((c) => c.toLowerCase() !== caste.toLowerCase()),
@@ -153,7 +159,8 @@ export default function EditProfileScreen() {
         <Text style={[styles.h2, { marginBottom: space(3) }]}>Background</Text>
         <ChoiceChips
           label="Religion"
-          options={fromList(RELIGIONS)}
+          // Only the religions we serve (services/community.ts); the server refuses any other.
+          options={fromList(SERVED_RELIGIONS)}
           selected={[d.religion]}
           onToggle={(v) => set('religion', v)}
         />
@@ -206,12 +213,14 @@ export default function EditProfileScreen() {
         <Text style={[styles.muted, { marginBottom: space(3) }]}>
           Matches are shown only from the religion and castes chosen here.
         </Text>
-        <ChoiceChips
-          label="Religion"
-          options={fromRecord(partnerReligionLabels(d.religion))}
-          selected={[d.partnerReligion]}
-          onToggle={(v) => set('partnerReligion', v as PartnerReligion)}
-        />
+        {SERVED_RELIGIONS.length > 1 ? (
+          <ChoiceChips
+            label="Religion"
+            options={fromRecord(partnerReligionLabels(d.religion))}
+            selected={[d.partnerReligion]}
+            onToggle={(v) => set('partnerReligion', v as PartnerReligion)}
+          />
+        ) : null}
         {caste ? (
           <>
             <ChoiceChips
@@ -243,7 +252,10 @@ export default function EditProfileScreen() {
         <Field label="Degree or course" value={d.education} onChangeText={(v) => set('education', v)} />
         <ChoiceChips
           label="Works in"
-          options={fromRecord(EMPLOYMENT)}
+          options={[...SECTORS, ...(d.employmentType === 'self_employed' ? (['self_employed'] as const) : [])].map((k) => ({
+            value: k,
+            label: t(EMPLOYMENT[k]),
+          }))}
           selected={[d.employmentType]}
           onToggle={(v) => set('employmentType', v as EmploymentType)}
         />
@@ -257,13 +269,9 @@ export default function EditProfileScreen() {
             <Field label="Role" value={d.profession} onChangeText={(v) => set('profession', v)} />
             <Field label="Work city" value={d.workCity} onChangeText={(v) => set('workCity', v)} />
             <ChoiceChips
-              label={
-                incomeBands(d.employmentType) === YEARLY_INCOME
-                  ? 'Yearly income (private: only a family whose invite is accepted sees it)'
-                  : 'Monthly salary (private: only a family whose invite is accepted sees it)'
-              }
-              options={fromList([...incomeBands(d.employmentType), INCOME_LATER])}
-              selected={[incomeBands(d.employmentType).includes(d.incomeRange) ? d.incomeRange : INCOME_LATER]}
+              label="Annual income (private: only a family whose invite is accepted sees it)"
+              options={fromList([...incomeBands(activeProfile.income?.range), INCOME_LATER])}
+              selected={[incomeBands(activeProfile.income?.range).includes(d.incomeRange) ? d.incomeRange : INCOME_LATER]}
               onToggle={(v) => set('incomeRange', v)}
             />
           </>

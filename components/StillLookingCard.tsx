@@ -108,7 +108,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  title: { fontFamily: fonts.display, fontSize: 19, lineHeight: 25, color: colors.text },
+  title: { fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: colors.text },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',

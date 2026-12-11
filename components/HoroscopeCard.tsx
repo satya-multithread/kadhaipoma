@@ -1,22 +1,30 @@
 import React from 'react';
-import type { AstroKind } from '@/constants/astro';
+import { type AstroKind, findSign } from '@/constants/astro';
 import { AstroIcon } from './AstroIcon';
 import { Alert, Text, View } from 'react-native';
 import { space } from '@/constants/theme';
 import type { Horoscope } from '@/types/domain';
 import { openReport } from '@/services/horoscope';
-import { useT } from '@/state/language';
+import { useHoroscopeLanguage } from '@/state/language';
+import { HoroscopeLanguageSwitch } from './HoroscopeLanguageSwitch';
 import { Button, Card, styles } from './ui';
 
-export function HoroscopeCard({ horoscope: h }: { horoscope: Horoscope }) {
-  const t = useT();
+/** Horoscope summary, in the horoscope language (Tamil by default, with an English switch on top). */
+export function HoroscopeCard({ horoscope: h, motherTongue }: { horoscope: Horoscope; motherTongue?: string }) {
+  const { t, lang } = useHoroscopeLanguage();
+  const name = (kind: AstroKind, n: string) => (lang === 'ta' ? (findSign(kind, n)?.tamil ?? n) : n);
   const chart = h.birthChartPath;
   return (
     <View style={{ gap: space(2) }}>
+      <HoroscopeLanguageSwitch motherTongue={motherTongue} />
       <Card style={{ gap: space(3) }}>
-        <Row label={t('Rasi (moon sign)')} value={h.rasi} sign={{ kind: 'rasi', name: h.rasi }} />
-        <Row label={t('Nakshatram')} value={`${h.nakshatra}, ${t('pada')} ${h.pada}`} sign={{ kind: 'nakshatra', name: h.nakshatra }} />
-        <Row label={t('Lagnam')} value={h.lagna} sign={{ kind: 'rasi', name: h.lagna }} />
+        <Row label={t('Rasi (moon sign)')} value={name('rasi', h.rasi)} sign={{ kind: 'rasi', name: h.rasi }} />
+        <Row
+          label={t('Nakshatram')}
+          value={`${name('nakshatra', h.nakshatra)}, ${t('pada')} ${h.pada}`}
+          sign={{ kind: 'nakshatra', name: h.nakshatra }}
+        />
+        <Row label={t('Lagnam')} value={name('rasi', h.lagna)} sign={{ kind: 'rasi', name: h.lagna }} />
       </Card>
       {chart && (
         <Button

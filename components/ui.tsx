@@ -105,7 +105,7 @@ export function Pill({ text, tone = 'muted', icon }: { text: string; tone?: Pill
   return (
     <View style={[styles.pill, { backgroundColor: t.bg }]}>
       {icon && <Ionicons name={icon} size={13} color={t.fg} />}
-      <Text style={{ color: t.fg, fontSize: 13, fontFamily: fonts.medium }}>{text}</Text>
+      <Text style={{ color: t.fg, fontSize: 12, fontFamily: fonts.medium }}>{text}</Text>
     </View>
   );
 }
@@ -195,8 +195,8 @@ export function EmptyState({
 
 export const styles = StyleSheet.create({
   btn: {
-    minHeight: 52,
-    paddingVertical: space(3),
+    minHeight: 46,
+    paddingVertical: space(2.5),
     paddingHorizontal: space(5),
     borderRadius: radius.sm,
     alignItems: 'center',
@@ -214,23 +214,23 @@ export const styles = StyleSheet.create({
   },
   btnPrimary: { backgroundColor: colors.primary },
   btnSecondary: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.primary },
-  btnText: { color: '#fff', fontSize: 16, fontFamily: fonts.semibold },
-  label: { fontSize: 14, fontWeight: '600', color: colors.muted, marginBottom: space(1.5) },
-  hint: { fontSize: 13, color: colors.muted, marginTop: space(1) },
+  btnText: { color: '#fff', fontSize: 14, fontFamily: fonts.semibold },
+  label: { fontSize: 13, fontWeight: '600', color: colors.muted, marginBottom: space(1.5) },
+  hint: { fontSize: 12.5, color: colors.muted, marginTop: space(1) },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.sm,
     paddingHorizontal: space(3.5),
-    paddingVertical: space(3),
-    fontSize: 16,
+    paddingVertical: space(2.5),
+    fontSize: 14,
     color: colors.text,
   },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    padding: space(4),
+    padding: space(3.5),
     borderWidth: 1,
     borderColor: colors.border,
     ...shadow.card,
@@ -252,13 +252,13 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  display: { fontFamily: fonts.displayBold, fontSize: 26, lineHeight: 32, color: colors.text },
-  h1: { fontFamily: fonts.displayBold, fontSize: 24, lineHeight: 30, color: colors.text },
-  h2: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.text },
-  title: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.text },
-  body: { fontSize: 16, color: colors.text, lineHeight: 24 },
-  muted: { fontSize: 15, color: colors.muted, lineHeight: 22 },
-  caption: { fontSize: 13, fontFamily: fonts.medium, color: colors.muted },
+  display: { fontFamily: fonts.displayBold, fontSize: 21, lineHeight: 26, color: colors.text },
+  h1: { fontFamily: fonts.displayBold, fontSize: 18, lineHeight: 25, color: colors.text },
+  h2: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21, color: colors.text },
+  title: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21, color: colors.text },
+  body: { fontSize: 14.5, color: colors.text, lineHeight: 21 },
+  muted: { fontSize: 13.5, color: colors.muted, lineHeight: 19 },
+  caption: { fontSize: 12, fontFamily: fonts.medium, color: colors.muted },
   rule: { width: 36, height: 2, borderRadius: 1, backgroundColor: colors.accent, marginVertical: space(1) },
   overline: {
     fontSize: 12,

@@ -57,7 +57,7 @@ export default function FavouritesScreen() {
   return (
     <TabScreen
       footer={<HiddenToast />}
-      header={<ScreenHeader title={t('Favourites')} subtitle={t('Everyone in the family on this profile sees the same list.')} />}
+      header={<ScreenHeader title={t('Shortlisted')} subtitle={t('Everyone in the family on this profile sees the same list.')} />}
     >
       {decide && !decide.allowed && (
         <Card style={{ backgroundColor: colors.primaryTint, borderColor: 'transparent', boxShadow: 'none' }}>

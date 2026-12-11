@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, Text } from 'react-native';
 import { HoroscopeCard } from '@/components/HoroscopeCard';
 import { Button, formatDate, formatTime, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
+import { continueSignUp } from '@/services/onboardingFlow';
 import { getBirthDetails, getHoroscope, setOnboardingStep } from '@/services/profiles';
 import { formatCoordinates, formatTimezone } from '@/services/places';
 import { useSession } from '@/state/session';
@@ -33,16 +34,17 @@ export default function HoroscopeScreen() {
       <Text style={[styles.muted, { fontSize: 13 }]}>
         {formatCoordinates(birth.birthLatitude, birth.birthLongitude)} · {formatTimezone(birth.birthTimezone)}
       </Text>
-      <HoroscopeCard horoscope={horoscope} />
+      <HoroscopeCard horoscope={horoscope} motherTongue={activeProfile?.motherTongue} />
       <Text style={styles.muted}>
-        {t('That’s all you need to start. Look through matches now; we’ll ask the rest of the details when you’re ready to send an invite.')}
+        {t('Next, a few more details so other families know the basics. It takes about three minutes.')}
       </Text>
       <Button
-        title={t('See matches')}
+        title={t('Continue')}
         loading={opening}
         onPress={async () => {
           if (!session) return;
           setOpening(true);
+          continueSignUp();
           await setOnboardingStep(session.userId, 'done');
           await refresh(); // the root gate now moves to the main app
         }}

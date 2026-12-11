@@ -177,7 +177,7 @@ const s = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     maxHeight: 140,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
     backgroundColor: colors.surface,
     borderWidth: 1,

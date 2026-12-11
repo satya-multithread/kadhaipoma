@@ -164,7 +164,7 @@ const s = StyleSheet.create({
     paddingHorizontal: space(3),
   },
   divider: { width: 1, height: 28, backgroundColor: colors.border },
-  halfTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
+  halfTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
   halfDetail: { fontSize: 13, color: colors.muted },
   backdrop: { flex: 1, backgroundColor: 'rgba(37,22,26,0.35)' },
   sheet: {
@@ -183,7 +183,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.border,
     marginBottom: space(2),
   },
-  sheetTitle: { fontFamily: fonts.semibold, fontSize: 18, color: colors.text, marginBottom: space(1) },
+  sheetTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text, marginBottom: space(1) },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -193,6 +193,6 @@ const s = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  rowTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
+  rowTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
   rowHint: { fontSize: 14, color: colors.muted },
 });

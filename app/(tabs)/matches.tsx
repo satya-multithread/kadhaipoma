@@ -5,8 +5,7 @@ import { ActivityIndicator, Pressable, Text } from 'react-native';
 import { HiddenToast } from '@/components/HiddenToast';
 import { KalyanaVirunthu } from '@/components/KalyanaVirunthu';
 import { LiveMatchCard } from '@/components/MatchCard';
-import { MatchFilterBar, activeCount } from '@/components/MatchFilterBar';
-import { SortFilterBar } from '@/components/SortFilterBar';
+import { MatchFilterBar, MatchSearchBar, activeCount } from '@/components/MatchFilterBar';
 import { StillLookingCard } from '@/components/StillLookingCard';
 import { TabScreen } from '@/components/TabScreen';
 import { Button, Card, EmptyState, ScreenHeader, SectionHeader, styles } from '@/components/ui';
@@ -36,13 +35,14 @@ export default function MatchesScreen() {
   const finishFirst = useFinishFirst();
   const { waiting, hidden } = useShortlist();
   const { lang, t } = useLanguage();
-  // The caste filter starts from the saved preference; changing it only narrows this view (Settings saves it).
-  const startFilters = (): MatchFilters => ({
-    ...NO_FILTERS,
-    community: viewer?.community && viewer.partnerCaste === 'same' ? viewer.community : null,
-  });
+  // Opens with the filters confirmed after onboarding (app/match-preferences.tsx). Before that, the caste filter
+  // starts from the saved preference. Changing them here only narrows this visit.
+  const startFilters = (): MatchFilters =>
+    viewer?.partnerPrefs?.feedFilters
+      ? { ...NO_FILTERS, ...viewer.partnerPrefs.feedFilters }
+      : { ...NO_FILTERS, community: viewer?.community && viewer.partnerCaste === 'same' ? viewer.community : null };
   const [filters, setFilters] = useState<MatchFilters>(startFilters);
-  const prefKey = `${viewer?.id}|${viewer?.partnerCaste}|${viewer?.usesAstrology}`;
+  const prefKey = `${viewer?.id}|${viewer?.partnerCaste}|${viewer?.usesAstrology}|${JSON.stringify(viewer?.partnerPrefs?.feedFilters ?? null)}`;
   const [filtersFor, setFiltersFor] = useState(prefKey);
   if (filtersFor !== prefKey) {
     setFiltersFor(prefKey);
@@ -117,18 +117,9 @@ export default function MatchesScreen() {
           }
         />
       }
-      footer={
-        <>
-          <HiddenToast />
-          <SortFilterBar
-          sort={sort}
-          onSort={setSort}
-          astrology={astrology}
-          filtersOn={activeCount(filters)}
-          onOpenFilters={() => setAllFiltersOpen(true)}
-          />
-        </>
-      }
+      // Search bar → every filter on one page (founder, 2026-12-11), full width under the title.
+      below={<MatchSearchBar filtersOn={activeCount(filters)} onPress={() => setAllFiltersOpen(true)} />}
+      footer={<HiddenToast />}
     >
       <StillLookingCard />
       {waiting.length > 0 && (
@@ -176,6 +167,8 @@ export default function MatchesScreen() {
         savedCaste={savedCaste}
         allOpen={allFiltersOpen}
         onAllOpenChange={setAllFiltersOpen}
+        sort={sort}
+        onSort={setSort}
       />
       {narrowed && (
         <Pressable

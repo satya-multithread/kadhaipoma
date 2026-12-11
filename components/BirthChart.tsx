@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { RASI_SIGNS } from '@/constants/astro';
 import { colors, fonts, radius, space } from '@/constants/theme';
-import { useLanguage, type Lang } from '@/state/language';
+import { useHoroscopeLanguage, type Lang } from '@/state/language';
 import type { ChartBody, ChartPlacement } from '@/types/domain';
 
 /**
@@ -55,7 +55,7 @@ interface BirthChartProps {
 /** Both charts, side by side on wide screens and one above the other on phones. */
 export function BirthChart({ chart }: BirthChartProps) {
   const { width } = useWindowDimensions();
-  const { t } = useLanguage();
+  const { t } = useHoroscopeLanguage();
   const sideBySide = width >= 640;
   return (
     <View style={{ flexDirection: sideBySide ? 'row' : 'column', gap: space(4) }}>
@@ -72,7 +72,7 @@ interface ChartSquareProps {
 }
 
 function ChartSquare({ chart, kind, title }: ChartSquareProps) {
-  const { lang } = useLanguage();
+  const { lang } = useHoroscopeLanguage();
   const signOf = (p: ChartPlacement) => (kind === 'rasi' ? p.sign : p.navamsa);
   const lagnaSign = chart.find((p) => p.body === 'Lagna');
   const lagna = lagnaSign ? signOf(lagnaSign) : -1;
@@ -138,8 +138,8 @@ const s = StyleSheet.create({
     padding: 2,
   },
   lagnaCell: { backgroundColor: colors.accentSoft },
-  body: { fontSize: 13, lineHeight: 16, color: colors.text, textAlign: 'center' },
-  bodyTa: { fontSize: 12, lineHeight: 16 },
+  body: { fontSize: 13, lineHeight: 15, color: colors.text, textAlign: 'center' },
+  bodyTa: { fontSize: 12, lineHeight: 15 },
   lagnaText: { color: colors.primary, fontWeight: '800' },
   retro: { fontSize: 10, color: colors.accentInk },
   /** Maandi: smaller and light grey, as on the printed chart. */
@@ -157,5 +157,5 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.primary,
   },
-  title: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.primary },
+  title: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.primary },
 });

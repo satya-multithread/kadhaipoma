@@ -67,7 +67,7 @@ const s = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.text,
   },
-  text: { flex: 1, color: '#fff', fontSize: 14, lineHeight: 19 },
+  text: { flex: 1, color: '#fff', fontSize: 14, lineHeight: 18 },
   undo: { minHeight: 44, minWidth: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space(2) },
-  undoText: { color: '#F3C9D3', fontSize: 15, fontFamily: fonts.semibold },
+  undoText: { color: '#F3C9D3', fontSize: 14, fontFamily: fonts.semibold },
 });

@@ -52,20 +52,21 @@ keep their jewel-tone gradients with a gold Cormorant initial. Never violet, neo
 
 | Style | Face | Size | Use |
 |---|---|---|---|
-| `display` | Plus Jakarta Sans Bold | 26 / 32 | tab screen titles (in the white header) |
-| `h1` | Plus Jakarta Sans Bold | 24 / 30 | detail-screen titles, names on the profile |
-| `h2` | Plus Jakarta Sans SemiBold | 18 / 24 | section headings, card headings |
-| `title` | Plus Jakarta Sans SemiBold | 18 / 24 | names on cards (18 on the match card) |
-| `body` | system | 16 / 24 | reading text |
-| `muted` | system | 15 / 22 | secondary lines |
-| `caption` | Plus Jakarta Sans Medium | 13 | chips, meta; `overline` is uppercase, tracked |
+| `display` | Plus Jakarta Sans Bold | 21 / 26 | tab screen titles (in the white header) |
+| `h1` | Plus Jakarta Sans Bold | 20 / 25 | detail-screen titles, names on the profile |
+| `h2` | Plus Jakarta Sans SemiBold | 16 / 21 | section headings, card headings |
+| `title` | Plus Jakarta Sans SemiBold | 16 / 21 | names on cards |
+| `body` | system | 14.5 / 21 | reading text |
+| `muted` | system | 13.5 / 19 | secondary lines |
+| `caption` | Plus Jakarta Sans Medium | 12 | chips, meta; `overline` is uppercase, tracked |
 
 Font families carry their weight (`fonts.display`, `fonts.semibold`, `fonts.medium`): never add `fontWeight` to them,
 Android then picks the wrong face. Tamil text in a heading falls back to the phone's Tamil font, which is what we
 want (Plus Jakarta Sans has no Tamil).
 
-**Readable for parents and grandparents** (2026-12-06): nothing people must read is smaller than 13; body text is
-16. Every tappable thing is at least 44 tall (chips included). Text always scales with the phone's text-size
+**Compact, like the apps families already use** (founder, 2026-12-11: the app looked bulky next to other
+matrimony apps; large-text "senior" sizing is set aside for now and will be revisited). Body text is 14.5, secondary
+13.5, buttons 46 tall; the phone's own text-size setting still enlarges everything for anyone who needs it. Every tappable thing is at least 44 tall (chips included). Text always scales with the phone's text-size
 setting: never set `allowFontScaling={false}`, and lay rows out so they wrap. Label/value rows use `InfoRow` from
 `components/ui.tsx`, which stacks the label above the value when large text is on. Icon-only buttons need an
 `accessibilityLabel`; anything tappable needs an `accessibilityRole`.

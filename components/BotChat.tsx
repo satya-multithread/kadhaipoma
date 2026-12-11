@@ -377,7 +377,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.userBubble,
     borderBottomRightRadius: 6,
   },
-  text: { fontSize: 16, lineHeight: 23, color: colors.text },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
   composer: {
     padding: space(3),
     borderTopWidth: 1,
@@ -396,14 +396,14 @@ const s = StyleSheet.create({
   },
   chipSmall: { paddingVertical: space(1.5), paddingHorizontal: space(3) },
   chipSelected: { backgroundColor: colors.primary },
-  chipText: { color: colors.primary, fontWeight: '600', fontSize: 15 },
+  chipText: { color: colors.primary, fontWeight: '600', fontSize: 14 },
   input: {
     flex: 1,
     backgroundColor: colors.bg,
     borderRadius: 999,
     paddingHorizontal: space(4),
     paddingVertical: space(3),
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
   },
   sendBtn: {
@@ -418,5 +418,5 @@ const s = StyleSheet.create({
   userEditing: { borderWidth: 2, borderColor: colors.gold },
   tip: { fontSize: 13, color: colors.muted, marginBottom: space(2) },
   cancelEdit: { minHeight: 44, justifyContent: 'center', marginBottom: space(1) },
-  cancelEditText: { color: colors.primary, fontWeight: '700', fontSize: 15 },
+  cancelEditText: { color: colors.primary, fontWeight: '700', fontSize: 14 },
 });

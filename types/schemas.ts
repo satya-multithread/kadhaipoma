@@ -10,6 +10,8 @@ export const emailSchema = z
 
 export const otpSchema = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code');
 
+export const employmentEnum = z.enum(['private', 'government', 'defence', 'business', 'self_employed', 'not_working', 'student']);
+
 /** What the sign-up chat collects before the profile is created: who it's for, the name(s), bride or groom. */
 export const onboardingStartSchema = z
   .object({
@@ -18,6 +20,10 @@ export const onboardingStartSchema = z
     relationship: z.enum(['father', 'mother', 'sibling', 'relative', 'other']).optional(),
     fullName: z.string().trim().min(2),
     gender: z.enum(['female', 'male']),
+    /** Asked at sign-up (services/community.ts); a new son or daughter takes the family's religion. */
+    religion: z.string().trim().min(1).optional(),
+    /** Asked right after religion (founder, 2026-12-11). Horoscope screens default to Tamil either way. */
+    motherTongue: z.string().trim().min(1).optional(),
   })
   .refine((a) => a.profileFor === 'self' || (a.guardianName && a.relationship), {
     message: 'A guardian needs their own name and relationship',
@@ -37,6 +43,8 @@ export const siblingsSchema = z.object({
   youngerSisters: count,
 });
 
+const familyStatusEnum = z.enum(['affluent', 'upper_middle', 'middle', 'modest']);
+
 export const profileDetailsSchema = z.object({
   maritalStatus: z.enum(['never_married', 'divorced', 'widowed', 'awaiting_divorce']),
   religion: z.string().min(1),
@@ -50,7 +58,7 @@ export const profileDetailsSchema = z.object({
   city: z.string().trim().min(2),
   educationLevel: z.string().min(1),
   education: z.string().trim().min(2),
-  employmentType: z.enum(['private', 'government', 'business', 'self_employed', 'not_working']),
+  employmentType: employmentEnum,
   profession: z.string().trim().optional(),
   employer: z.string().trim().optional(),
   workCity: z.string().trim().optional(),
@@ -58,6 +66,14 @@ export const profileDetailsSchema = z.object({
   diet: z.enum(['vegetarian', 'eggetarian', 'non_vegetarian', 'vegan']),
   income: z.object({ period: z.enum(['monthly', 'yearly']), range: z.string().min(1) }).optional(),
   siblings: siblingsSchema.optional(),
+  country: z.string().trim().min(2).optional(),
+  state: z.string().trim().min(2).optional(),
+  about: z.string().trim().max(1000).optional(),
+  fatherOccupation: z.string().trim().max(60).optional(),
+  motherOccupation: z.string().trim().max(60).optional(),
+  livesWithFamily: z.boolean().optional(),
+  familyCity: z.string().trim().max(60).optional(),
+  familyStatus: familyStatusEnum.optional(),
 });
 
 export type ProfileDetails = z.infer<typeof profileDetailsSchema>;
@@ -90,7 +106,7 @@ export const profileEditSchema = z.object({
   languagesKnown: z.array(z.string()).min(1, 'Pick at least one language'),
   educationLevel: z.string().optional(),
   education: z.string().trim().min(2, 'Enter the highest education'),
-  employmentType: z.enum(['private', 'government', 'business', 'self_employed', 'not_working']),
+  employmentType: employmentEnum,
   profession: z.string().trim().optional(),
   employer: z.string().trim().optional(),
   workCity: z.string().trim().optional(),
@@ -123,13 +139,14 @@ export type JoinFamily = z.infer<typeof joinFamilySchema>;
 
 // ───────────── Optional sections ("Complete your profile") ─────────────
 
-export const ABOUT_MAX = 300;
+/** A paragraph in their own words (founder, 2026-12-11; was 300). */
+export const ABOUT_MAX = 1000;
 
 export const aboutSchema = z
   .string()
   .trim()
   .min(20, 'Write a few lines (at least 20 characters)')
-  .max(ABOUT_MAX, 'Keep it under 300 characters');
+  .max(ABOUT_MAX, 'Keep it under 1000 characters');
 
 const shortText = z.string().trim().max(60).optional();
 
@@ -139,6 +156,9 @@ export const familyDetailsSchema = z.object({
   familyType: z.enum(['nuclear', 'joint']).optional(),
   familyValues: z.enum(['traditional', 'moderate', 'liberal']).optional(),
   nativePlace: shortText,
+  livesWithFamily: z.boolean().optional(),
+  familyCity: shortText,
+  familyStatus: z.enum(['affluent', 'upper_middle', 'middle', 'modest']).optional(),
 });
 
 export const partnerPrefsSchema = z

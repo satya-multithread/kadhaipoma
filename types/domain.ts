@@ -37,7 +37,11 @@ export type SignInMethod = 'phone' | 'email';
 export type Gender = 'female' | 'male';
 export type MaritalStatus = 'never_married' | 'divorced' | 'widowed' | 'awaiting_divorce';
 export type Diet = 'vegetarian' | 'eggetarian' | 'non_vegetarian' | 'vegan';
-export type EmploymentType = 'private' | 'government' | 'business' | 'self_employed' | 'not_working';
+/**
+ * Work sector (founder, 2026-12-11). 'business' covers business and self-employed now; 'self_employed' stays for
+ * profiles saved before that.
+ */
+export type EmploymentType = 'private' | 'government' | 'defence' | 'business' | 'self_employed' | 'not_working' | 'student';
 /**
  * draft: not published yet. active: in the feed. paused: hidden for now (their choice, or no answer to the
  * quarterly "still looking?" check). married: hidden for good unless they undo it. hidden: taken down.
@@ -72,6 +76,10 @@ export interface Profile {
   /** YYYY-MM-DD. Set at the birth-details step; required before publishing. */
   dateOfBirth: string | null;
   heightCm?: number;
+  /** Where the bride/groom lives now (founder, 2026-12-11): the family may be in India while they work abroad. */
+  country?: string;
+  /** Indian state, when the country is India. */
+  state?: string;
   city?: string;
   // background & languages
   religion?: string;
@@ -123,7 +131,8 @@ export interface Profile {
   lastCheckAt?: string;
   checkAnswer?: CheckAnswer;
   /** Why it's paused: the family chose to, or nobody answered the check within 30 days. */
-  pausedBy?: 'family' | 'no_answer';
+  /** 'community': hidden because its religion is one we don't serve yet (services/community.ts). */
+  pausedBy?: 'family' | 'no_answer' | 'community';
   /** Answer to "Was it through Kadhaipoma?" after marking married. Missing = not answered. */
   marriedThroughUs?: boolean;
   // optional sections (Phase 2: "Complete your profile", services/completeness.ts)
@@ -147,6 +156,8 @@ export interface Profile {
 }
 
 export type FamilyType = 'nuclear' | 'joint';
+/** The family's financial standing, each explained in plain words when picked (FAMILY_STATUS in onboardingScript). */
+export type FamilyStatus = 'affluent' | 'upper_middle' | 'middle' | 'modest';
 export type FamilyValues = 'traditional' | 'moderate' | 'liberal';
 
 /** The optional "Family details" section. Siblings live on the profile itself. */
@@ -157,6 +168,11 @@ export interface FamilyDetails {
   familyValues?: FamilyValues;
   /** Their native place (sondha ooru), e.g. "Kumbakonam". */
   nativePlace?: string;
+  /** Does the bride/groom live with the family? */
+  livesWithFamily?: boolean;
+  /** Where the family lives (the parents' town), which can differ from where the bride/groom works. */
+  familyCity?: string;
+  familyStatus?: FamilyStatus;
 }
 
 /** One preference that can be marked a must-have. */
@@ -178,6 +194,11 @@ export interface PartnerPrefs {
   locations?: string[];
   diet?: Diet[];
   mustHave: PrefKey[];
+  /**
+   * The Matches filters recommended after onboarding and confirmed by the family (app/match-preferences.tsx).
+   * Matches opens with these; absent = the recommendation hasn't been shown yet.
+   */
+  feedFilters?: Partial<MatchFilters>;
 }
 
 /** Who can see a profile's photos: everyone who sees the profile, or only after an invite is accepted (default). */
@@ -377,7 +398,11 @@ export type InterestCategory =
   | 'hobby'
   | 'sport_fitness'
   | 'food'
-  | 'travel';
+  | 'travel'
+  // The chip groups from the competitor study (2026-12-11): Creative, Fun, Other interests (Fitness = sport_fitness).
+  | 'creative'
+  | 'fun'
+  | 'lifestyle';
 
 export interface InterestTag {
   id: number;
@@ -444,6 +469,8 @@ export interface MatchProfile {
   gender: Gender;
   heightCm: number;
   city: string;
+  country?: string;
+  state?: string;
   religion: string;
   community?: string;
   motherTongue: string;
@@ -495,10 +522,14 @@ export type AgeBand = '21-25' | '26-30' | '31-35' | '36+';
 
 /** The filters shown up front on the matches feed. null = any. */
 export type HeightBand = 'under-5ft' | '5ft-5ft5' | '5ft6-5ft11' | '6ft+';
+/** A height range in cm, "155-178": the recommended filter set around the profile's own height. */
+export type HeightRange = `${number}-${number}`;
+/** An age range in years, "24-30", set with the slider on the search page. */
+export type AgeRange = `${number}-${number}`;
 
 export interface MatchFilters {
-  age: AgeBand | null;
-  height: HeightBand | null;
+  age: AgeBand | AgeRange | null;
+  height: HeightBand | HeightRange | null;
   maritalStatus: MaritalStatus | null;
   religion: string | null;
   community: string | null;
@@ -510,6 +541,8 @@ export interface MatchFilters {
   rasi: string | null;
   /** Minimum porutham out of 10. */
   minPorutham: number | null;
+  /** Family's financial status; profiles that haven't said still show. */
+  familyStatus: FamilyStatus | null;
 }
 
 export const NO_FILTERS: MatchFilters = {
@@ -524,6 +557,7 @@ export const NO_FILTERS: MatchFilters = {
   diet: null,
   rasi: null,
   minPorutham: null,
+  familyStatus: null,
 };
 
 /** A match who is attending one of the viewer's upcoming weddings (the "Kalyana Virunthu" section). */

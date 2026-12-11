@@ -12,7 +12,9 @@ import { useSession } from '@/state/session';
 import { onboardingStartSchema } from '@/types/schemas';
 
 /**
- * Sign-up questions, one per screen: only who the profile is for, the name(s) and bride/groom. Birth details and matches come next;
+ * Sign-up questions, one per screen: only who the profile is for, the name(s), bride/groom and religion. A religion
+ * we don't serve yet stops here, before any profile is made, and opens app/community.tsx (services/community.ts).
+ * Birth details and matches come next;
  * the other essentials wait for "Finish the profile" (app/finish).
  */
 export default function BasicsChat() {
@@ -58,6 +60,7 @@ export default function BasicsChat() {
         }}
         doneTitle={t('Add birth details →')}
         onDone={() => router.replace('/birth')}
+        onStop={(a) => router.push({ pathname: '/community', params: { religion: a.religion ?? '' } })}
       />
     </View>
   );

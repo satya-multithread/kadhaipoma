@@ -55,6 +55,13 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
 - **Still looking?** (`services/statusCheck.ts`): inactive profiles are asked every quarter; paused and married
   profiles never appear in Matches, attendee lists or others' Favourites ("No longer available" where already saved).
   Only the candidate and family answer it, never well-wishers.
+- **Who we serve (founder, 2026-12-10):** Hindu, Jain, Sikh and Buddhist families of every caste, with caste no bar
+  kept. Religion is asked at sign-up, before any profile is made; any other religion stops there on the "not yet
+  launched for your community" screen (`app/community.tsx`), with "Keep me updated". Existing profiles with another
+  religion are hidden (not deleted) and see only that screen; profiles with no religion yet are asked once. One list:
+  `SERVED_RELIGIONS` in `services/community.ts`, mirrored by `religion_served()` in
+  `supabase/migrations/20261210000011_community_scope.sql`, which also enforces it on the server. Change both
+  together. Wording stays warm: focus, not opposition to any faith or to marriages across religions.
 - **Religion & caste preference:** each profile says whether matches must share its religion (`same`/`any`) and,
   when a caste is given, caste (`same`, `any` = caste no bar, or `chosen` castes). The feed applies it **both ways**
   (`accepts()` in `services/discovery.ts`; the feed RPC/RLS must do the same in Supabase). Sub-caste is optional.

@@ -94,6 +94,20 @@ const REPORT_LINK_SECONDS = 10 * 60;
 
 /** Opens a PDF report: a short-lived signed link for kept reports (Supabase), the dev gateway in demo mode. */
 export async function openReport(path: string): Promise<void> {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    // Open the new tab during the tap (phone browsers block tabs opened later), then point it at the signed link.
+    // The app stays as it was in its own tab.
+    const tab = window.open('', '_blank');
+    try {
+      const url = await reportLink(path);
+      if (tab) tab.location.href = url;
+      else window.location.assign(url);
+    } catch (e) {
+      tab?.close();
+      throw e;
+    }
+    return;
+  }
   await Linking.openURL(await reportLink(path));
 }
 

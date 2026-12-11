@@ -1,3 +1,4 @@
+import { SERVED_RELIGIONS, isServedReligion } from '@/services/community';
 import type { Lang } from '@/state/language';
 import type {
   FamilyDetails,
@@ -5,6 +6,7 @@ import type {
   FamilyValues,
   Diet,
   EmploymentType,
+  FamilyStatus,
   Income,
   Gender,
   MaritalStatus,
@@ -57,11 +59,29 @@ export interface OnboardingAnswers {
   siblings?: Siblings;
   /** A typed answer that looked wrong once. Sending the same text again accepts it (see `softCheck`). */
   doubted?: string;
+  /** Where the bride/groom lives now: country from a short list, and the state when it's India. */
+  country?: string;
+  state?: string;
+  /** The "Not particular about my partner's community (Caste no bar)" tick under the community question. */
+  casteNoBar?: boolean;
+  /** A paragraph in their own words. */
+  about?: string;
+  fatherOccupation?: string;
+  motherOccupation?: string;
+  livesWithFamily?: boolean;
+  familyCity?: string;
+  familyStatus?: FamilyStatus;
 }
 
 export interface BotOption {
   label: string;
   value: string;
+  /** A line under the option, e.g. what "Middle class" means. Shown when it's picked (or always, for disabled ones). */
+  description?: string;
+  /** Shown but can't be picked, e.g. "Coming soon". */
+  disabled?: boolean;
+  /** Heading the option sits under in a long list ('list' steps), e.g. "Engineering". */
+  group?: string;
 }
 
 /** An error asks again; it may carry updated answers (e.g. remembering a doubted text for `softCheck`). */
@@ -74,8 +94,28 @@ type ApplyResult = { answers: OnboardingAnswers; shown?: string } | { error: str
  */
 export interface BotStep {
   id: string;
-  /** single = tap one chip; multi = tap several then "Done"; text = type (chips are quick-fill suggestions). */
-  input: 'single' | 'multi' | 'text';
+  /**
+   * single = tap one chip; multi = tap several then "Done"; text = type (chips are quick-fill suggestions);
+   * list = pick one row from a long list, with search and headings, and "Other" to type one that isn't there.
+   */
+  input: 'single' | 'multi' | 'text' | 'list';
+  /** 'list' steps: show a search box on top. */
+  searchable?: boolean;
+  /** 'list' steps: the last row, which opens a box to type an answer not in the list (saved as typed). */
+  other?: { label: string; placeholder: string };
+  /** A tick box under the options, e.g. "Not particular about my partner's community (Caste no bar)". */
+  check?: {
+    label: (a: OnboardingAnswers, lang: Lang) => string;
+    get: (a: OnboardingAnswers) => boolean;
+    set: (a: OnboardingAnswers, on: boolean) => OnboardingAnswers;
+  };
+  /** A short line under the question, e.g. why we ask about income. */
+  hint?: (a: OnboardingAnswers, lang: Lang) => string | undefined;
+  /** 'text' steps: a paragraph box instead of one line. */
+  multiline?: boolean;
+  maxLength?: number;
+  /** 'single' steps: a tap picks (showing the option's description) and Continue moves on. */
+  confirm?: boolean;
   ask: (a: OnboardingAnswers, lang: Lang) => string;
   options?: (a: OnboardingAnswers, lang: Lang) => BotOption[];
   /** For multi steps: chips selected when the step opens. */
@@ -96,23 +136,34 @@ export interface BotStep {
   ack?: (a: OnboardingAnswers, lang: Lang) => string | undefined;
   /** The section it belongs to, shown above the question and as one dash of the progress bar (SEGMENTS). */
   segment?: SegmentId;
+  /**
+   * An answer that ends the flow here: StepFlow hands the answers to its `onStop` instead of moving on. Used for a
+   * religion we don't serve yet (services/community.ts), so no profile is made.
+   */
+  stop?: (a: OnboardingAnswers) => boolean;
 }
 
 // ───────────── Sections ─────────────
 
 /** Onboarding is grouped into short sections, one question per screen (components/StepFlow.tsx). */
-export type SegmentId = 'start' | 'about' | 'roots' | 'work' | 'looking';
+export type SegmentId = 'start' | 'place' | 'about' | 'roots' | 'work' | 'profile' | 'family' | 'looking';
 
 export const SEGMENTS: Record<SegmentId, { en: string; ta: string }> = {
   start: { en: 'Getting started', ta: 'தொடக்கம்' },
+  place: { en: 'Where they live', ta: 'வசிக்கும் இடம்' },
+  roots: { en: 'Community', ta: 'சமூகம்' },
   about: { en: 'Personal details', ta: 'தனிப்பட்ட விவரங்கள்' },
-  roots: { en: 'Family roots', ta: 'குடும்ப வேர்கள்' },
   work: { en: 'Studies and work', ta: 'படிப்பும் பணியும்' },
+  profile: { en: 'About and verification', ta: 'அறிமுகமும் சரிபார்ப்பும்' },
+  family: { en: 'Family', ta: 'குடும்பம்' },
   looking: { en: 'Looking for', ta: 'எதிர்பார்ப்பு' },
 };
 
-/** Which section each question sits in. "Finish the profile" asks them section by section, in this order. */
-const SEGMENT_ORDER: SegmentId[] = ['start', 'about', 'roots', 'work', 'looking'];
+/**
+ * Which section each question sits in. "Finish the profile" asks them section by section, in this order
+ * (founder, 2026-12-11, after the competitor study: place, community, personal, work, about + verify, family).
+ */
+const SEGMENT_ORDER: SegmentId[] = ['start', 'place', 'roots', 'about', 'work', 'profile', 'family', 'looking'];
 const SEGMENT_OF: Record<string, SegmentId> = {
   profileFor: 'start',
   guardianName: 'start',
@@ -122,17 +173,31 @@ const SEGMENT_OF: Record<string, SegmentId> = {
   maritalStatus: 'about',
   height: 'about',
   diet: 'about',
-  religion: 'roots',
+  // Asked at sign-up, before any profile exists: we serve Hindu families for now
+  // (services/community.ts), so a family of another religion is told kindly before they fill anything else in.
+  religion: 'start',
+  // Right after religion at sign-up (founder, 2026-12-11). Finish asks it only for older profiles without one.
+  motherTongue: 'start',
+  motherTongueLate: 'roots',
+  country: 'place',
+  state: 'place',
+  city: 'place',
   community: 'roots',
   subCaste: 'roots',
-  brothers: 'roots',
-  brothersElder: 'roots',
-  sisters: 'roots',
-  sistersElder: 'roots',
-  motherTongue: 'roots',
+  partnerCaste: 'roots',
+  partnerCastes: 'roots',
   languagesKnown: 'roots',
-  city: 'roots',
-  educationLevel: 'work',
+  brothers: 'family',
+  brothersElder: 'family',
+  sisters: 'family',
+  sistersElder: 'family',
+  fatherOccupation: 'family',
+  motherOccupation: 'family',
+  livesWithFamily: 'family',
+  familyCity: 'family',
+  familyStatus: 'family',
+  about: 'profile',
+  verify: 'profile',
   education: 'work',
   employmentType: 'work',
   employer: 'work',
@@ -141,8 +206,6 @@ const SEGMENT_OF: Record<string, SegmentId> = {
   workCity: 'work',
   income: 'work',
   partnerReligion: 'looking',
-  partnerCaste: 'looking',
-  partnerCastes: 'looking',
 };
 
 // ───────────── Wording helpers ─────────────
@@ -177,6 +240,8 @@ const TA_PROFILE_FOR_OF: Record<ProfileFor, string> = {
 const whoTa = (a: OnboardingAnswers) => first(a.fullName) ?? TA_PROFILE_FOR[a.profileFor ?? 'relative'];
 /** Tamil "your" / "Meena's". A hyphenated -இன் works after any name. */
 const whoseTa = (a: OnboardingAnswers) => (isSelf(a) ? 'உங்கள்' : `${whoTa(a)}-இன்`);
+/** "meena’s" → "Meena’s" at the start of a sentence. */
+const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 /** Pick the English or Tamil sentence. */
 const say = (lang: Lang, en: string, ta: string) => (lang === 'ta' ? ta : en);
 
@@ -241,6 +306,142 @@ export const YEARLY_INCOME = [
 
 export const INCOME_LATER = 'Prefer not to say now';
 
+/**
+ * Yearly income bands (founder, 2026-12-11): one list for everyone, whatever the work, in the bands families use.
+ * The older monthly/yearly lists above stay so profiles saved with them still read correctly.
+ */
+export const ANNUAL_INCOME = [
+  'Up to ₹1 lakh a year',
+  '₹1 – 2 lakh a year',
+  '₹2 – 4 lakh a year',
+  '₹4 – 7 lakh a year',
+  '₹7 – 10 lakh a year',
+  '₹10 – 15 lakh a year',
+  '₹15 – 20 lakh a year',
+  '₹20 – 30 lakh a year',
+  '₹30 – 50 lakh a year',
+  '₹50 – 75 lakh a year',
+  '₹75 lakh – 1 crore a year',
+  'Above ₹1 crore a year',
+];
+
+// ───────────── Pick lists (founder, 2026-12-11: pick, don't type; "Other" lets them type what's missing) ─────────────
+
+/** Countries the bride/groom may live in: a short list, India first, then where Tamil families most often live. */
+export const COUNTRIES = [
+  'India', 'USA', 'UK', 'Canada', 'Australia', 'New Zealand', 'Singapore', 'Malaysia', 'UAE', 'Saudi Arabia',
+  'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'Sri Lanka', 'Germany',
+];
+
+/** Indian states and union territories, the southern ones first. */
+export const INDIAN_STATES = [
+  'Tamil Nadu', 'Karnataka', 'Kerala', 'Andhra Pradesh', 'Telangana', 'Puducherry', 'Maharashtra', 'Delhi',
+  'Gujarat', 'West Bengal', 'Uttar Pradesh', 'Rajasthan', 'Madhya Pradesh', 'Punjab', 'Haryana', 'Odisha',
+  'Bihar', 'Jharkhand', 'Chhattisgarh', 'Assam', 'Goa', 'Uttarakhand', 'Himachal Pradesh', 'Jammu and Kashmir',
+  'Andaman and Nicobar Islands', 'Chandigarh', 'Other North-East state',
+];
+
+const CITIES_BY_STATE: Record<string, string[]> = {
+  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem', 'Tirunelveli', 'Erode', 'Vellore'],
+  Karnataka: ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi'],
+  Kerala: ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Thrissur'],
+  'Andhra Pradesh': ['Visakhapatnam', 'Vijayawada', 'Tirupati', 'Guntur'],
+  Telangana: ['Hyderabad', 'Warangal'],
+  Puducherry: ['Puducherry', 'Karaikal'],
+  Maharashtra: ['Mumbai', 'Pune', 'Nagpur'],
+  Delhi: ['New Delhi'],
+};
+
+/**
+ * Communities to pick from, Tamil ones first (from the most-used lists in matrimony apps), then other large
+ * communities in India. Sub-community is typed. Anything missing goes in "Other", and we add it to the list later.
+ */
+const TAMIL_COMMUNITIES = [
+  'Adi Dravida', 'Agamudayar', 'Arunthathiyar', 'Brahmin - Iyer', 'Brahmin - Iyengar', 'Chettiar',
+  'Devar / Thevar / Mukkulathor', 'Devendra Kula Vellalar', 'Gounder', 'Kongu Vellala Gounder', 'Kulalar',
+  'Mudaliar', 'Mudaliar - Sengunthar', 'Muthuraja', 'Nadar', 'Naicker', 'Naidu', 'Parkavakulam', 'Pillai',
+  'Reddiar', 'Saurashtra', 'Udayar', 'Vanniyar / Vanniyakula Kshatriya', 'Vellalar', 'Vishwakarma / Viswabrahmin',
+  'Yadav', 'Scheduled Caste (SC)', 'Scheduled Tribe (ST)',
+];
+const OTHER_COMMUNITIES = [
+  'Agarwal', 'Arora', 'Baniya', 'Brahmin - Other', 'Bunt', 'Ezhava', 'Jat', 'Kamma', 'Kapu', 'Kayastha', 'Khatri',
+  'Lingayat', 'Maratha', 'Nair', 'Rajput', 'Reddy', 'Vokkaliga',
+];
+export const COMMUNITIES = [...TAMIL_COMMUNITIES, ...OTHER_COMMUNITIES];
+
+const COMMUNITY_SKIP = 'Rather not say';
+
+/**
+ * Highest education, grouped (from the competitor study, adapted). Each degree carries the level used by partner
+ * preferences (EDUCATION_LEVELS), so they're asked one thing instead of two.
+ */
+const EDU: [group: string, level: string, degrees: string[]][] = [
+  ['Engineering', 'Bachelor’s degree', ['B.E / B.Tech', 'B.Arch', 'B.Plan']],
+  ['Engineering', 'Master’s degree', ['M.E / M.Tech', 'M.S (Engineering)', 'M.Arch', 'M.Plan']],
+  ['Engineering', 'Diploma / ITI', ['Engineering diploma']],
+  ['Computers', 'Bachelor’s degree', ['BCA', 'B.Sc (Computer Science / IT)']],
+  ['Computers', 'Master’s degree', ['MCA', 'M.Sc (Computer Science / IT)']],
+  ['Medicine and health', 'Professional degree (MBBS, CA, Law)', ['MBBS', 'MD / MS (Medicine)', 'BDS', 'MDS', 'BAMS', 'BHMS', 'BSMS (Siddha)', 'BVSc', 'Pharm.D']],
+  ['Medicine and health', 'Bachelor’s degree', ['BPT (Physiotherapy)', 'B.Pharm', 'B.Sc Nursing']],
+  ['Medicine and health', 'Master’s degree', ['M.Pharm', 'M.Sc Nursing', 'MPT']],
+  ['Finance and management', 'Bachelor’s degree', ['B.Com', 'BBA']],
+  ['Finance and management', 'Master’s degree', ['M.Com', 'MBA / PGDM']],
+  ['Finance and management', 'Professional degree (MBBS, CA, Law)', ['CA', 'CS', 'ICWA / CMA', 'CFA']],
+  ['Law', 'Professional degree (MBBS, CA, Law)', ['BL / LLB', 'B.A LLB', 'ML / LLM']],
+  ['Arts and science', 'Bachelor’s degree', ['B.A', 'B.Sc', 'B.Ed', 'BFA', 'B.Des', 'BJMC', 'BSW', 'BHM (Hotel management)']],
+  ['Arts and science', 'Master’s degree', ['M.A', 'M.Sc', 'M.Ed', 'MFA', 'M.Des', 'MJMC', 'MSW']],
+  ['Doctorate', 'Doctorate (PhD)', ['Ph.D', 'M.Phil', 'D.Litt']],
+  ['Diploma and school', 'Diploma / ITI', ['Diploma', 'ITI']],
+  ['Diploma and school', '12th', ['12th / Higher secondary']],
+  ['Diploma and school', '10th or below', ['10th or below']],
+];
+export const EDUCATION_OPTIONS: BotOption[] = (() => {
+  const groups = [...new Set(EDU.map(([g]) => g))];
+  return groups.flatMap((g) => EDU.filter(([x]) => x === g).flatMap(([, , ds]) => ds.map((d) => ({ label: d, value: d, group: g }))));
+})();
+/** The level for a degree from the list; typed ones ("Other") count as a bachelor's degree until we sort them. */
+export function educationLevelOf(degree: string): string {
+  return EDU.find(([, , ds]) => ds.includes(degree))?.[1] ?? 'Bachelor’s degree';
+}
+
+/** Heights from 4′5″ to 7′0″, one per inch, to pick instead of typing. */
+export const HEIGHT_OPTIONS: BotOption[] = Array.from({ length: 31 }, (_, i) => {
+  const inches = 53 + i;
+  const cm = Math.round(inches * 2.54);
+  return { label: `${Math.floor(inches / 12)} ft ${inches % 12} in · ${cm} cm`, value: String(cm) };
+});
+
+export const FATHER_OPTIONS = ['Employed', 'Business', 'Professional (doctor, lawyer…)', 'Retired', 'Not working', 'Passed away'];
+export const MOTHER_OPTIONS = ['Homemaker', 'Employed', 'Business', 'Professional (doctor, lawyer…)', 'Retired', 'Passed away'];
+
+/** Family's financial status, each with a plain description shown when picked. */
+export const FAMILY_STATUS: Record<FamilyStatus, { en: string; ta: string; descEn: string; descTa: string }> = {
+  affluent: {
+    en: 'Affluent',
+    ta: 'வசதியான குடும்பம்',
+    descEn: 'Family runs a large business or has senior professionals, owns significant property, family income above ₹50 lakh a year.',
+    descTa: 'பெரிய தொழில் அல்லது உயர் பதவியில் உள்ளவர்கள், கணிசமான சொத்துகள், ஆண்டு குடும்ப வருமானம் ₹50 லட்சத்துக்கு மேல்.',
+  },
+  upper_middle: {
+    en: 'Upper middle class',
+    ta: 'உயர் நடுத்தரக் குடும்பம்',
+    descEn: 'Own house and other assets, comfortable savings, family income about ₹20 – 50 lakh a year.',
+    descTa: 'சொந்த வீடு மற்றும் பிற சொத்துகள், நல்ல சேமிப்பு, ஆண்டு குடும்ப வருமானம் சுமார் ₹20 – 50 லட்சம்.',
+  },
+  middle: {
+    en: 'Middle class',
+    ta: 'நடுத்தரக் குடும்பம்',
+    descEn: 'Steady jobs or business, own or rented house, family income about ₹7 – 20 lakh a year.',
+    descTa: 'நிலையான வேலை அல்லது தொழில், சொந்த அல்லது வாடகை வீடு, ஆண்டு குடும்ப வருமானம் சுமார் ₹7 – 20 லட்சம்.',
+  },
+  modest: {
+    en: 'Simple and modest',
+    ta: 'எளிய குடும்பம்',
+    descEn: 'A simple, hard-working family, family income below ₹7 lakh a year.',
+    descTa: 'எளிமையான, உழைக்கும் குடும்பம், ஆண்டு குடும்ப வருமானம் ₹7 லட்சத்துக்குக் கீழ்.',
+  },
+};
+
 export const LANGUAGES = [
   'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Hindi', 'English', 'Marathi', 'Bengali', 'Gujarati', 'Urdu', 'Punjabi', 'Odia',
 ];
@@ -265,11 +466,16 @@ export const MARITAL: Record<MaritalStatus, string> = {
 
 export const EMPLOYMENT: Record<EmploymentType, string> = {
   private: 'Private company',
-  government: 'Government',
-  business: 'Own business',
+  government: 'Government / Public sector',
+  defence: 'Defence / Civil services',
+  business: 'Business / Self-employed',
   self_employed: 'Self-employed',
-  not_working: 'Not working at the moment',
+  not_working: 'Not working',
+  student: 'Student',
 };
+/** The sectors offered now ('self_employed' is folded into 'business'). */
+export const SECTORS: EmploymentType[] = ['private', 'government', 'defence', 'business', 'not_working', 'student'];
+const isWorking = (a: OnboardingAnswers) => !!a.employmentType && a.employmentType !== 'not_working' && a.employmentType !== 'student';
 
 export const DIET: Record<Diet, string> = {
   vegetarian: 'Vegetarian',
@@ -278,13 +484,16 @@ export const DIET: Record<Diet, string> = {
   vegan: 'Vegan',
 };
 
-/** "Hindu only" / "Any religion", worded around their own religion. */
+/**
+ * "Hindu only" / "Any of Hindu, Jain, Sikh, Buddhist", worded around their own religion. "Any" now means any of
+ * the religions we serve (services/community.ts).
+ */
 export function partnerReligionLabels(religion?: string, lang: Lang = 'en'): Record<PartnerReligion, string> {
   const named = religion && religion !== 'Other';
   if (lang === 'ta') {
-    return { same: named ? `${TA_RELIGION[religion] ?? religion} மட்டும்` : 'அதே மதம் மட்டும்', any: 'எந்த மதமும் சரி' };
+    return { same: named ? `${TA_RELIGION[religion] ?? religion} மட்டும்` : 'அதே மதம் மட்டும்', any: 'இந்து, ஜைன, சீக்கிய, பௌத்தம்: எதுவும் சரி' };
   }
-  return { same: named ? `${religion} only` : 'Same religion only', any: 'Any religion' };
+  return { same: named ? `${religion} only` : 'Same religion only', any: 'Any of Hindu, Jain, Sikh, Buddhist' };
 }
 
 const TA_RELIGION: Record<string, string> = {
@@ -367,10 +576,10 @@ export const BOT_INTRO = (lang: Lang) =>
 
 export const BOT_OUTRO = (lang: Lang) =>
   lang === 'ta'
-    ? ['நன்றி! 🎉', 'அடுத்து, ஜாதகத்துக்கான துல்லியமான பிறப்பு விவரங்கள். அதன் பிறகு உடனே வரன்களைப் பார்க்கலாம்.']
+    ? ['நன்றி! 🎉', 'அடுத்து, ஜாதகத்துக்கான துல்லியமான பிறப்பு விவரங்கள்.']
     : [
         'Thank you! 🎉',
-        'Next come the exact birth details for the horoscope. Then you can look at matches straight away.',
+        'Next come the exact birth details for the horoscope.',
       ];
 
 /** Opening lines for "Finish the profile", asked before the first interest or wedding scan. */
@@ -582,22 +791,50 @@ const ALL_STEPS: BotStep[] = [
   {
     id: 'religion',
     input: 'single',
-    ask: (_a, lang) => say(lang, 'Which religion does the family follow?', 'குடும்பம் எந்த மதத்தைப் பின்பற்றுகிறது?'),
-    options: () => opts(...RELIGIONS),
+    ask: (a, lang) => say(lang, `${isSelf(a) ? 'Your' : capital(whose(a))} religion`, `${whoseTa(a)} மதம்`),
+    // Only the religions we serve are offered (Hindu for now), so nobody can pick their way to a dead end.
+    options: () => opts(...SERVED_RELIGIONS),
     apply: (a, v) => ({ answers: { ...a, religion: text(v) } }),
+    stop: (a) => !isServedReligion(a.religion),
+  },
+  {
+    id: 'motherTongue',
+    input: 'single',
+    ask: (a, lang) =>
+      isSelf(a)
+        ? say(lang, 'What’s your mother tongue?', 'உங்கள் தாய்மொழி என்ன?')
+        : say(lang, `What’s ${whose(a)} mother tongue?`, `${whoseTa(a)} தாய்மொழி என்ன?`),
+    options: () => opts(...LANGUAGES.filter((l) => l !== 'English'), 'Other'),
+    apply: (a, v) => ({ answers: { ...a, motherTongue: text(v) } }),
+    // Horoscope screens are in Tamil by default (founder, 2026-12-11); other languages are coming.
+    ack: (a, lang) =>
+      a.motherTongue && a.motherTongue !== 'Tamil'
+        ? say(
+            lang,
+            'Horoscope charts and details are shown in Tamil by default. We’re launching soon in your language; for now, switch the horoscope to English any time if Tamil is hard to read.',
+            'ஜாதகக் கட்டங்களும் விவரங்களும் இயல்பாகத் தமிழில் காட்டப்படும். விரைவில் உங்கள் மொழியிலும் வருகிறோம்; அதுவரை தமிழ் படிக்கச் சிரமமாக இருந்தால் ஜாதகத்தை எப்போது வேண்டுமானாலும் ஆங்கிலத்துக்கு மாற்றலாம்.',
+          )
+        : undefined,
   },
   {
     id: 'community',
-    input: 'text',
-    optional: true,
-    ask: (_a, lang) =>
-      say(
-        lang,
-        'Community or caste? You can skip this if it doesn’t matter to your family.',
-        'சமூகம் அல்லது சாதி? உங்கள் குடும்பத்துக்கு இது முக்கியமில்லை என்றால் தவிர்க்கலாம்.',
-      ),
-    placeholder: 'e.g. Mudaliar, Iyer, Nadar, Reddy…',
-    apply: (a, v) => ({ answers: { ...a, community: text(v) || undefined } }),
+    input: 'list',
+    searchable: true,
+    ask: (a, lang) => say(lang, `${isSelf(a) ? 'Your' : capital(whose(a))} community`, `${whoseTa(a)} சமூகம்`),
+    options: () => [...opts(...COMMUNITIES), { label: COMMUNITY_SKIP, value: COMMUNITY_SKIP }],
+    other: { label: 'Other community', placeholder: 'Community name' },
+    check: {
+      label: (_a, lang) =>
+        say(lang, 'Not particular about my partner’s community (Caste no bar)', 'வரனின் சமூகம் முக்கியமில்லை (சாதி தடையில்லை)'),
+      get: (a) => !!a.casteNoBar,
+      set: (a, on) => ({ ...a, casteNoBar: on, partnerCaste: on ? 'any' : a.partnerCaste === 'any' ? undefined : a.partnerCaste }),
+    },
+    apply: (a, v) => {
+      const c = text(v);
+      if (c === COMMUNITY_SKIP) return { answers: { ...a, community: undefined, subCaste: undefined, partnerCaste: 'any' }, shown: c };
+      if (c.length < 2 || EMPTYISH.test(c)) return { error: 'Please type the community name, or pick one from the list.' };
+      return { answers: { ...a, community: c, partnerCaste: a.casteNoBar ? 'any' : a.partnerCaste } };
+    },
   },
   {
     id: 'subCaste',
@@ -605,13 +842,15 @@ const ALL_STEPS: BotStep[] = [
     optional: true,
     when: (a) => !!a.community,
     ask: (_a, lang) =>
-      say(lang, 'Sub-caste, if your family goes by one? This is optional.', 'உட்பிரிவு ஏதேனும் உண்டா? இது விருப்பத்துக்குரியது.'),
+      say(lang, 'Sub-community, if your family goes by one? Type it, or skip.', 'உட்பிரிவு ஏதேனும் உண்டா? தட்டச்சு செய்யவும், அல்லது தவிர்க்கவும்.'),
     placeholder: 'e.g. Thondaimandala, Vadama…',
     apply: (a, v) => ({ answers: { ...a, subCaste: text(v) || undefined } }),
   },
   {
     id: 'partnerReligion',
     input: 'single',
+    // With one religion served there's nothing to choose (finish-profile starts it at 'same').
+    when: () => SERVED_RELIGIONS.length > 1,
     ask: (a, lang) =>
       say(
         lang,
@@ -627,14 +866,17 @@ const ALL_STEPS: BotStep[] = [
   {
     id: 'partnerCaste',
     input: 'single',
-    when: (a) => !!a.community,
+    when: (a) => !!a.community && !a.casteNoBar,
     ask: (a, lang) =>
       say(
         lang,
-        `And caste? Only ${a.community}, caste no bar, or a few castes you’re open to?`,
-        `சாதி? ${a.community} மட்டுமா, சாதி தடையில்லையா, அல்லது சில சாதிகளா?`,
+        `For matches: only ${a.community}, or a few communities you’re open to?`,
+        `வரன்களுக்கு: ${a.community} மட்டுமா, அல்லது சில சமூகங்களுமா?`,
       ),
-    options: (a, lang) => fromRecord(partnerCasteLabels(a.community, lang)),
+    options: (a, lang) => {
+      const l = partnerCasteLabels(a.community, lang);
+      return [{ label: l.same, value: 'same' }, { label: l.chosen, value: 'chosen' }];
+    },
     apply: (a, v, lang) => ({
       answers: { ...a, partnerCaste: v as PartnerCaste, partnerCastes: v === 'chosen' ? a.partnerCastes : undefined },
       shown: partnerCasteLabels(a.community, lang)[v as PartnerCaste],
@@ -662,15 +904,6 @@ const ALL_STEPS: BotStep[] = [
         : { answers: { ...a, partnerCastes: list }, shown: list.join(', ') };
     },
   },
-  ...siblingSteps('brothers'),
-  ...siblingSteps('sisters'),
-  {
-    id: 'motherTongue',
-    input: 'single',
-    ask: (_a, lang) => say(lang, 'Mother tongue?', 'தாய்மொழி?'),
-    options: () => opts(...LANGUAGES.filter((l) => l !== 'English'), 'Other'),
-    apply: (a, v) => ({ answers: { ...a, motherTongue: text(v) } }),
-  },
   {
     id: 'languagesKnown',
     input: 'multi',
@@ -695,6 +928,35 @@ const ALL_STEPS: BotStep[] = [
     },
   },
   {
+    id: 'country',
+    input: 'list',
+    ask: (a, lang) =>
+      isSelf(a)
+        ? say(lang, 'Which country do you live in now?', 'நீங்கள் இப்போது எந்த நாட்டில் வசிக்கிறீர்கள்?')
+        : say(lang, `Which country ${doesWho(a)} live in now?`, `${whoTa(a)} இப்போது எந்த நாட்டில் வசிக்கிறார்?`),
+    hint: (a, lang) =>
+      isSelf(a)
+        ? undefined
+        : say(lang, 'Where the bride or groom lives, even if the family is in India.', 'குடும்பம் இந்தியாவில் இருந்தாலும், மணமகன் அல்லது மணமகள் வசிக்கும் இடம்.'),
+    options: () => opts(...COUNTRIES),
+    other: { label: 'Another country', placeholder: 'Country' },
+    resets: ['state', 'city'],
+    apply: (a, v) =>
+      looksLikePlace(text(v))
+        ? { answers: { ...a, country: text(v), state: text(v) === 'India' ? a.state : undefined } }
+        : { error: 'Please type the name of a country.' },
+  },
+  {
+    id: 'state',
+    input: 'list',
+    searchable: true,
+    when: (a) => a.country === 'India',
+    ask: (_a, lang) => say(lang, 'Which state?', 'எந்த மாநிலம்?'),
+    options: () => opts(...INDIAN_STATES),
+    resets: ['city'],
+    apply: (a, v) => ({ answers: { ...a, state: text(v) } }),
+  },
+  {
     id: 'city',
     input: 'text',
     ask: (a, lang) =>
@@ -702,7 +964,7 @@ const ALL_STEPS: BotStep[] = [
         ? say(lang, 'Which city do you live in?', 'நீங்கள் எந்த ஊரில் வசிக்கிறீர்கள்?')
         : say(lang, `Which city ${doesWho(a)} live in?`, `${whoTa(a)} எந்த ஊரில் வசிக்கிறார்?`),
     placeholder: 'City',
-    options: () => opts('Chennai', 'Bengaluru', 'Hyderabad', 'Coimbatore', 'Madurai'),
+    options: (a) => opts(...(a.country === 'India' ? (CITIES_BY_STATE[a.state ?? ''] ?? []) : [])),
     apply: (a, v) =>
       looksLikePlace(text(v)) ? { answers: { ...a, city: text(v) } } : { error: 'Please type the name of a town or city.' },
     ack: (a, lang) =>
@@ -715,15 +977,24 @@ const ALL_STEPS: BotStep[] = [
         : undefined,
   },
   {
-    id: 'educationLevel',
-    input: 'single',
+    id: 'education',
+    input: 'list',
+    searchable: true,
     ask: (a, lang) => say(lang, `What’s ${whose(a)} highest education?`, `${whoseTa(a)} உயர் கல்வித் தகுதி என்ன?`),
-    options: () => opts(...EDUCATION_LEVELS),
+    options: () => EDUCATION_OPTIONS,
+    other: { label: 'Other degree or course', placeholder: 'e.g. B.Sc Agriculture' },
     apply: (a, v) => {
-      const level = text(v);
-      const noDegree = level === '10th or below' || level === '12th';
-      // Keep a degree they already typed, unless the new level has none.
-      return { answers: { ...a, educationLevel: level, education: noDegree || !a.education ? level : a.education } };
+      const typed = text(v);
+      if (typed.length < 2 || EMPTYISH.test(typed) || /^\d+$/.test(typed)) {
+        return { error: 'Please pick the degree from the list, or type it under Other.' };
+      }
+      const doubt = softCheck(
+        a,
+        typed,
+        WORK_WORDS.test(typed),
+        'That sounds like work rather than a degree. We ask about work next. Which course did they study? If this really is the course, send it again.',
+      );
+      return doubt ?? { answers: { ...a, education: typed, educationLevel: educationLevelOf(typed), doubted: undefined } };
     },
     ack: (_a, lang) =>
       say(
@@ -733,48 +1004,21 @@ const ALL_STEPS: BotStep[] = [
       ),
   },
   {
-    id: 'education',
-    input: 'text',
-    optional: true,
-    when: (a) => a.educationLevel !== '10th or below' && a.educationLevel !== '12th',
-    ask: (_a, lang) =>
-      say(
-        lang,
-        'Which degree or course, and the subject? You can skip this.',
-        'எந்தப் பட்டம் அல்லது படிப்பு, எந்தப் பாடம்? தவிர்க்கலாம்.',
-      ),
-    placeholder: 'e.g. B.E. Computer Science, MBBS, MBA',
-    apply: (a, v) => {
-      const typed = text(v);
-      if (!typed) return { answers: { ...a, education: a.educationLevel }, shown: '' };
-      if (EMPTYISH.test(typed) || /^\d+$/.test(typed)) {
-        return { error: 'Please type the degree or course, like B.Com or B.E. Civil, or tap Skip.' };
-      }
-      const doubt = softCheck(
-        a,
-        typed,
-        WORK_WORDS.test(typed),
-        'That sounds like work rather than a degree. We ask about work next. Which course did they study? If this really is the course, send it again.',
-      );
-      return doubt ?? { answers: { ...a, education: typed, doubted: undefined } };
-    },
-  },
-  {
     id: 'employmentType',
     input: 'single',
     ask: (a, lang) =>
       isSelf(a)
-        ? say(lang, 'Where do you work?', 'நீங்கள் எங்கே வேலை செய்கிறீர்கள்?')
-        : say(lang, `Where ${doesWho(a)} work?`, `${whoTa(a)} எங்கே வேலை செய்கிறார்?`),
-    options: () => fromRecord(EMPLOYMENT),
+        ? say(lang, 'Which sector do you work in?', 'நீங்கள் எந்தத் துறையில் பணிபுரிகிறீர்கள்?')
+        : say(lang, `Which sector ${doesWho(a)} work in?`, `${whoTa(a)} எந்தத் துறையில் பணிபுரிகிறார்?`),
+    options: () => SECTORS.map((k) => ({ label: EMPLOYMENT[k], value: k })),
     apply: (a, v) => ({ answers: { ...a, employmentType: v as EmploymentType }, shown: EMPLOYMENT[v as EmploymentType] }),
   },
   {
     id: 'employer',
     input: 'text',
-    when: (a) => a.employmentType === 'private' || a.employmentType === 'government',
+    when: (a) => a.employmentType === 'private' || a.employmentType === 'government' || a.employmentType === 'defence',
     ask: (a, lang) =>
-      a.employmentType === 'government'
+      a.employmentType === 'government' || a.employmentType === 'defence'
         ? say(lang, 'Which department or organisation?', 'எந்தத் துறை அல்லது நிறுவனம்?')
         : say(lang, 'Which company?', 'எந்த நிறுவனம்?'),
     placeholder: 'Company / organisation name',
@@ -795,7 +1039,7 @@ const ALL_STEPS: BotStep[] = [
   {
     id: 'profession',
     input: 'text',
-    when: (a) => a.employmentType !== 'not_working',
+    when: isWorking,
     ask: (a, lang) => say(lang, `And what’s ${whose(a)} role?`, `${whoseTa(a)} பணி என்ன?`),
     placeholder: 'e.g. Software engineer, Doctor, Teacher',
     apply: (a, v) =>
@@ -806,7 +1050,7 @@ const ALL_STEPS: BotStep[] = [
   {
     id: 'workCity',
     input: 'text',
-    when: (a) => a.employmentType !== 'not_working',
+    when: isWorking,
     ask: (_a, lang) => say(lang, 'Which city is the work in?', 'வேலை எந்த ஊரில்?'),
     placeholder: 'City',
     options: (a, lang) =>
@@ -821,50 +1065,33 @@ const ALL_STEPS: BotStep[] = [
   },
   {
     id: 'income',
-    input: 'single',
-    when: (a) => !!a.employmentType && a.employmentType !== 'not_working',
-    ask: (a, lang) => {
-      const yearly = a.employmentType === 'business' || a.employmentType === 'self_employed';
-      return yearly
-        ? say(
-            lang,
-            `Roughly what is ${whose(a)} yearly income? This stays private: only a family whose invite is accepted sees it.`,
-            `${whoseTa(a)} ஆண்டு வருமானம் தோராயமாக எவ்வளவு? இது தனிப்பட்டது: விருப்பம் ஏற்கப்பட்ட குடும்பம் மட்டுமே பார்க்கும்.`,
-          )
-        : say(
-            lang,
-            `Roughly what is ${whose(a)} monthly salary? This stays private: only a family whose invite is accepted sees it.`,
-            `${whoseTa(a)} மாதச் சம்பளம் தோராயமாக எவ்வளவு? இது தனிப்பட்டது: விருப்பம் ஏற்கப்பட்ட குடும்பம் மட்டுமே பார்க்கும்.`,
-          );
-    },
-    options: (a) =>
-      opts(...(a.employmentType === 'business' || a.employmentType === 'self_employed' ? YEARLY_INCOME : MONTHLY_INCOME), INCOME_LATER),
+    input: 'list',
+    when: isWorking,
+    ask: (a, lang) => say(lang, `${isSelf(a) ? 'Your' : capital(whose(a))} annual income`, `${whoseTa(a)} ஆண்டு வருமானம்`),
+    hint: (_a, lang) =>
+      say(
+        lang,
+        'Why we ask: families look for a similar lifestyle. This stays private: only a family whose invite is accepted sees it.',
+        'ஏன் கேட்கிறோம்: குடும்பங்கள் ஒத்த வாழ்க்கை முறையை எதிர்பார்க்கின்றன. இது தனிப்பட்டது: விருப்பம் ஏற்கப்பட்ட குடும்பம் மட்டுமே பார்க்கும்.',
+      ),
+    options: () => opts(...ANNUAL_INCOME, INCOME_LATER),
     apply: (a, v) => {
       const range = text(v);
       if (range === INCOME_LATER) return { answers: { ...a, income: undefined } };
-      const period = YEARLY_INCOME.includes(range) ? 'yearly' : 'monthly';
-      return { answers: { ...a, income: { period, range } } };
+      return { answers: { ...a, income: { period: 'yearly', range } } };
     },
-    ack: (a, lang) =>
-      a.income
-        ? say(
-            lang,
-            'Thank you. This stays private until you accept a family’s invite.',
-            'நன்றி. நீங்கள் ஒரு குடும்பத்தின் அழைப்பை ஏற்கும் வரை இது தனிப்பட்டதாகவே இருக்கும்.',
-          )
-        : undefined,
   },
   {
     id: 'height',
-    input: 'text',
+    input: 'list',
     ask: (a, lang) =>
       isSelf(a)
         ? say(lang, 'How tall are you?', 'உங்கள் உயரம் என்ன?')
         : say(lang, `How tall is ${who(a)}?`, `${whoTa(a)}-இன் உயரம் என்ன?`),
-    placeholder: 'e.g. 5\'6" or 168 cm',
+    options: () => HEIGHT_OPTIONS,
     apply: (a, v) => {
-      const cm = parseHeight(text(v));
-      if (cm == null || cm < 120 || cm > 230) return { error: 'Sorry, I didn’t get that. Try something like 5\'6" or 168 cm.' };
+      const cm = Number(text(v));
+      if (!cm || cm < 120 || cm > 230) return { error: 'Please pick a height from the list.' };
       return { answers: { ...a, heightCm: cm }, shown: formatHeight(cm) };
     },
   },
@@ -875,11 +1102,126 @@ const ALL_STEPS: BotStep[] = [
     options: () => fromRecord(DIET),
     apply: (a, v) => ({ answers: { ...a, diet: v as Diet }, shown: DIET[v as Diet] }),
   },
+  {
+    id: 'motherTongueLate',
+    input: 'single',
+    // Older profiles were made before mother tongue moved to sign-up.
+    when: (a) => !a.motherTongue,
+    ask: (_a, lang) => say(lang, 'Mother tongue?', 'தாய்மொழி?'),
+    options: () => opts(...LANGUAGES.filter((l) => l !== 'English'), 'Other'),
+    apply: (a, v) => ({ answers: { ...a, motherTongue: text(v) } }),
+  },
+  {
+    id: 'about',
+    input: 'text',
+    multiline: true,
+    maxLength: 1000,
+    optional: true,
+    ask: (a, lang) =>
+      isSelf(a)
+        ? say(lang, 'Tell families a little about yourself', 'உங்களைப் பற்றி குடும்பங்களுக்குச் சில வரிகள்')
+        : say(lang, `Tell families a little about ${who(a)}`, `${whoTa(a)} பற்றி குடும்பங்களுக்குச் சில வரிகள்`),
+    hint: (_a, lang) =>
+      say(
+        lang,
+        'A short paragraph: studies, work, nature, family, what they hope for in a partner. You can change it later.',
+        'ஒரு சிறிய பத்தி: படிப்பு, வேலை, குணம், குடும்பம், வாழ்க்கைத் துணையிடம் எதிர்பார்ப்பது. பிறகு மாற்றலாம்.',
+      ),
+    placeholder: 'Write a few lines…',
+    apply: (a, v) => {
+      const t = text(v);
+      if (!t) return { answers: { ...a, about: undefined }, shown: '' };
+      if (t.length < 20) return { error: 'Please write a little more (at least 20 characters), or tap Skip.' };
+      return { answers: { ...a, about: t }, shown: t.length > 80 ? `${t.slice(0, 80)}…` : t };
+    },
+  },
+  {
+    id: 'verify',
+    input: 'single',
+    ask: (a, lang) =>
+      isSelf(a) ? say(lang, 'Verify your profile', 'உங்கள் சுயவிவரத்தைச் சரிபார்க்கவும்') : say(lang, `Verify ${whose(a)} profile`, `${whoseTa(a)} சுயவிவரத்தைச் சரிபார்க்கவும்`),
+    hint: (_a, lang) =>
+      say(
+        lang,
+        'Verified profiles get more replies. The selfie is only for checking and is never shown to anyone. Verification is coming soon, so skip it for now.',
+        'சரிபார்க்கப்பட்ட சுயவிவரங்களுக்கு அதிக பதில்கள் வரும். செல்ஃபி சரிபார்ப்புக்கு மட்டுமே, யாருக்கும் காட்டப்படாது. சரிபார்ப்பு விரைவில் வருகிறது; இப்போதைக்குத் தவிர்க்கவும்.',
+      ),
+    options: (a) => [
+      {
+        label: isSelf(a) ? 'Take a selfie now' : 'Send a link on WhatsApp, they take the selfie',
+        value: 'link',
+        description: 'Coming soon',
+        disabled: true,
+      },
+      ...(isSelf(a) ? [] : [{ label: 'Take the selfie now, if they’re with you', value: 'selfie', description: 'Coming soon', disabled: true }]),
+      { label: 'Skip for now', value: 'skip' },
+    ],
+    apply: (a) => ({ answers: a, shown: 'Skip for now' }),
+  },
+  {
+    id: 'fatherOccupation',
+    input: 'single',
+    ask: (a, lang) => say(lang, `${isSelf(a) ? 'Your' : capital(whose(a))} father`, `${whoseTa(a)} தந்தை`),
+    options: () => opts(...FATHER_OPTIONS),
+    apply: (a, v) => ({ answers: { ...a, fatherOccupation: text(v) } }),
+  },
+  {
+    id: 'motherOccupation',
+    input: 'single',
+    ask: (a, lang) => say(lang, `${isSelf(a) ? 'Your' : capital(whose(a))} mother`, `${whoseTa(a)} தாய்`),
+    options: () => opts(...MOTHER_OPTIONS),
+    apply: (a, v) => ({ answers: { ...a, motherOccupation: text(v) } }),
+  },
+  ...siblingSteps('brothers'),
+  ...siblingSteps('sisters'),
+  {
+    id: 'livesWithFamily',
+    input: 'single',
+    ask: (a, lang) =>
+      isSelf(a)
+        ? say(lang, 'Do you live with your family?', 'நீங்கள் குடும்பத்துடன் வசிக்கிறீர்களா?')
+        : say(lang, `${capital(doesWho(a))} live with the family?`, `${whoTa(a)} குடும்பத்துடன் வசிக்கிறாரா?`),
+    options: () => [
+      { label: 'Yes', value: 'yes' },
+      { label: 'No', value: 'no' },
+    ],
+    apply: (a, v) => ({
+      answers: { ...a, livesWithFamily: v === 'yes', familyCity: v === 'yes' ? (a.familyCity ?? a.city) : a.familyCity },
+      shown: v === 'yes' ? 'Yes' : 'No',
+    }),
+  },
+  {
+    id: 'familyCity',
+    input: 'text',
+    // Living with the family means the family's town is the city already given.
+    when: (a) => !a.livesWithFamily || !a.city,
+    ask: (_a, lang) => say(lang, 'Where does the family live?', 'குடும்பம் எந்த ஊரில் வசிக்கிறது?'),
+    placeholder: 'Town or city',
+    options: (a, lang) =>
+      a.city ? [{ label: say(lang, `Same — ${a.city}`, `அதே ஊர்: ${a.city}`), value: a.city }] : [],
+    apply: (a, v) =>
+      looksLikePlace(text(v)) ? { answers: { ...a, familyCity: text(v) } } : { error: 'Please type the name of a town or city.' },
+  },
+  {
+    id: 'familyStatus',
+    input: 'single',
+    confirm: true,
+    ask: (_a, lang) => say(lang, 'Family’s financial status', 'குடும்பத்தின் பொருளாதார நிலை'),
+    hint: (_a, lang) =>
+      say(lang, 'Pick the one that fits best. Tap an option to see what it means.', 'பொருத்தமானதைத் தேர்ந்தெடுக்கவும். ஒவ்வொன்றின் பொருளையும் பார்க்கத் தட்டவும்.'),
+    options: (_a, lang) =>
+      (Object.keys(FAMILY_STATUS) as FamilyStatus[]).map((k) => ({
+        label: FAMILY_STATUS[k][lang],
+        value: k,
+        description: lang === 'ta' ? FAMILY_STATUS[k].descTa : FAMILY_STATUS[k].descEn,
+      })),
+    apply: (a, v, lang) => ({ answers: { ...a, familyStatus: v as FamilyStatus }, shown: FAMILY_STATUS[v as FamilyStatus][lang] }),
+  },
 ];
 
 /**
- * Sign-up asks only who the profile is for, the name and bride/groom, then birth details, then shows matches
- * (founder, 2026-12-06). The rest of the essentials are asked by "Finish the profile" the first time someone
+ * Sign-up asks only who the profile is for, the name, bride/groom and religion, then birth details, then shows
+ * matches (founder, 2026-12-06; religion added 2026-12-10, see services/community.ts). The rest of the essentials are asked by "Finish the profile" the first time someone
  * sends an interest or scans a wedding invitation.
  */
 export const BOT_STEPS: BotStep[] = ALL_STEPS.map((st) => ({ ...st, segment: SEGMENT_OF[st.id] }));
@@ -898,9 +1240,23 @@ export const FAMILY_VALUES: Record<FamilyValues, string> = {
   liberal: 'Liberal',
 };
 
-/** "Joint family · Traditional values", or undefined when neither is given. `t` translates each piece. */
+/** "Middle class · Joint family · Traditional values", or undefined when none is given. `t` translates each piece. */
+
+/** "Chennai, Tamil Nadu" / "Dallas, USA": where the bride/groom lives. */
+export function describePlace(p: { city?: string; state?: string; country?: string }): string | undefined {
+  const parts = [p.city, p.country === 'India' || !p.country ? p.state : p.country].filter(Boolean);
+  return parts.length ? parts.join(', ') : undefined;
+}
+
+/** "Lives with family" / "Family in Madurai". */
+export function describeFamilyHome(f: FamilyDetails | undefined, t: (s: string) => string): string | undefined {
+  if (!f) return undefined;
+  if (f.livesWithFamily) return f.familyCity ? `${t('Lives with family')} · ${f.familyCity}` : t('Lives with family');
+  return f.familyCity;
+}
 export function describeFamily(f: FamilyDetails | undefined, t: (s: string) => string): string | undefined {
   const parts = [
+    f?.familyStatus && t(FAMILY_STATUS[f.familyStatus].en),
     f?.familyType && t(FAMILY_TYPE[f.familyType]),
     f?.familyValues && t(`${FAMILY_VALUES[f.familyValues]} values`),
   ].filter(Boolean);

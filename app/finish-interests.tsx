@@ -73,6 +73,11 @@ export default function InterestsScreen() {
     try {
       if (save) await setProfileInterests(activeProfile.id, [...selected]);
       await refresh();
+      // First time through: the recommended partner preferences close onboarding (app/match-preferences.tsx).
+      if (!activeProfile.partnerPrefs?.feedFilters) {
+        router.replace({ pathname: '/match-preferences', params: then ? { then } : {} } as Href);
+        return;
+      }
       // Carry on to what they were doing (e.g. Send interest), or go back to where they came from.
       if (then) router.replace(then as Href);
       else router.back();

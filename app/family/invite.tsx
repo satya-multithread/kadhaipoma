@@ -224,7 +224,7 @@ export default function InviteFamilyScreen() {
                 </Text>
                 <Text
                   selectable
-                  style={{ fontSize: 32, fontWeight: '800', letterSpacing: 6, color: colors.text }}
+                  style={{ fontSize: 27, fontWeight: '800', letterSpacing: 6, color: colors.text }}
                   accessibilityLabel={code.code.split('').join(' ')}
                 >
                   {code.code}

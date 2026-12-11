@@ -248,7 +248,7 @@ const s = StyleSheet.create({
     padding: space(2),
   },
   noteBoxMissing: { borderColor: colors.danger, borderWidth: 2 },
-  noteInput: { flex: 1, minHeight: 88, fontSize: 16, color: colors.text, textAlignVertical: 'top', padding: space(1) },
+  noteInput: { flex: 1, minHeight: 88, fontSize: 15, color: colors.text, textAlignVertical: 'top', padding: space(1) },
   mic: {
     width: 44,
     height: 44,

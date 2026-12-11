@@ -12,7 +12,7 @@ import { TabScreen } from '@/components/TabScreen';
 import { Button, Card, IconButton, Pill, SectionHeader, styles, InfoRow } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
 import { listInterestTags, getProfileInterests } from '@/services/interests';
-import { describeFamily, describePartnerPreference, describeSiblings, formatHeight } from '@/services/onboardingScript';
+import { describeFamily, describePartnerPreference, describeSiblings, formatHeight, describeFamilyHome, describePlace } from '@/services/onboardingScript';
 import { canEditProfile, usesAstrology } from '@/services/permissions';
 import { ENGINE_ON } from '@/services/horoscope';
 import { getFamilyLinks, getHoroscope, hasFullDetails } from '@/services/profiles';
@@ -30,10 +30,12 @@ const MARITAL: Record<NonNullable<Profile['maritalStatus']>, string> = {
 };
 const EMPLOYMENT: Record<NonNullable<Profile['employmentType']>, string> = {
   private: 'Private company',
-  government: 'Government',
-  business: 'Own business',
+  government: 'Government / Public sector',
+  defence: 'Defence / Civil services',
+  business: 'Business / Self-employed',
   self_employed: 'Self-employed',
-  not_working: 'Not working at the moment',
+  not_working: 'Not working',
+  student: 'Student',
 };
 const DIET: Record<NonNullable<Profile['diet']>, string> = {
   vegetarian: 'Vegetarian',
@@ -88,7 +90,7 @@ export default function ProfileScreen() {
   const rows: [string, string | undefined][] = [
     ['Marital status', p.maritalStatus ? t(MARITAL[p.maritalStatus]) : undefined],
     ['Height', p.heightCm ? formatHeight(p.heightCm) : undefined],
-    ['City', p.city],
+    ['Lives in', describePlace(p) ?? p.city],
     ['Religion', p.religion ? t(p.religion) : undefined],
     ['Community', p.community],
     ['Sub-caste', p.subCaste],
@@ -96,16 +98,17 @@ export default function ProfileScreen() {
     ['Mother tongue', p.motherTongue ? t(p.motherTongue) : undefined],
     ['Languages', p.languagesKnown.map((l) => t(l)).join(', ')],
     ['Education', p.education && p.educationLevel && p.education !== p.educationLevel ? `${p.education} (${t(p.educationLevel)})` : p.education ? t(p.education) : undefined],
-    ['Work', p.employmentType === 'not_working' ? t(EMPLOYMENT.not_working) : work || undefined],
-    ['Works in', p.employmentType && p.employmentType !== 'not_working' ? t(EMPLOYMENT[p.employmentType]) : undefined],
+    ['Work', p.employmentType === 'not_working' || p.employmentType === 'student' ? t(EMPLOYMENT[p.employmentType]) : work || undefined],
+    ['Works in', p.employmentType && p.employmentType !== 'not_working' && p.employmentType !== 'student' ? t(EMPLOYMENT[p.employmentType]) : undefined],
     ['Food', p.diet ? t(DIET[p.diet]) : undefined],
     ['Siblings', describeSiblings(p.siblings, lang)],
     ['Father', p.familyDetails?.fatherOccupation],
     ['Mother', p.familyDetails?.motherOccupation],
     ['Family', describeFamily(p.familyDetails, t)],
     ['Native place', p.familyDetails?.nativePlace],
+    ['Family lives in', describeFamilyHome(p.familyDetails, t)],
     [
-      p.income?.period === 'yearly' ? 'Yearly income' : 'Monthly salary',
+      p.income?.period === 'monthly' ? 'Monthly salary' : 'Annual income',
       p.income ? `${t(p.income.range)} · 🔒 ${t('only for families whose invite is accepted')}` : undefined,
     ],
   ];
@@ -168,13 +171,6 @@ export default function ProfileScreen() {
       )}
 
       {canChange && <CompletenessCard profile={p} self={p.candidateUserId === session?.userId} />}
-
-      <Button
-        title={t('Preview as others see you')}
-        icon="eye-outline"
-        variant="ghost"
-        onPress={() => router.push({ pathname: '/profile/[id]', params: { id: p.id, preview: '1' } })}
-      />
 
       {p.about ? (
         <Card>
@@ -270,7 +266,7 @@ export default function ProfileScreen() {
       {astrology && horoscope && (
         <View style={{ gap: space(2) }}>
           <SectionHeader title={t('Horoscope')} />
-          <HoroscopeCard horoscope={horoscope} />
+          <HoroscopeCard horoscope={horoscope} motherTongue={p.motherTongue} />
           {horoscope.chart && (
             <Card style={{ gap: space(3) }}>
               <Text style={styles.h2}>{t('Birth chart (jathagam)')}</Text>

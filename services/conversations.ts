@@ -7,9 +7,9 @@ import { acceptedBetween } from './matches';
 import { canChat } from './permissions';
 
 /**
- * The conversation between two families, once an invite between them is accepted. It is reached only from the
- * other family's profile (there is no chat inbox or chat tab), so the app can't be used like a messenger with
- * many people at once (founder, 2026-12-06). Text only.
+ * The conversation between two families, once an invite between them is accepted. It opens from the other
+ * family's profile, and from Inbox → Active chats (founder, 2026-12-11; before that it was reached only from the
+ * profile). Text only.
  *
  * Phase 5: a `conversation_messages` table keyed by the accepted interest; RLS lets only members of the two
  * profiles (not friends/well-wishers) read and write, and only while the invite stays accepted.
@@ -93,4 +93,37 @@ export async function sendMessage(
   };
   db.conversationMessages.push(message);
   return message;
+}
+
+/** One conversation in Inbox → Active chats: the other family, its latest message and how many there are. */
+export interface ChatSummary {
+  otherProfileId: string;
+  last: ConversationMessage;
+  count: number;
+}
+
+/**
+ * Every conversation this profile has, keyed by the other profile, with its latest message. Empty for a
+ * well-wisher (they can't read conversations), never an error, so the Inbox still shows the invites.
+ */
+export async function listChatSummaries(userId: string, myProfileId: string): Promise<Record<string, ChatSummary>> {
+  let all: ConversationMessage[];
+  if (!USE_MOCKS) {
+    all = await sb.latestMessages(myProfileId).catch(() => []);
+  } else {
+    await delay(80);
+    if (!canChat(userId, access(myProfileId))) return {};
+    all = db.conversationMessages
+      .filter((m) => m.pairKey.split('|').includes(myProfileId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  const out: Record<string, ChatSummary> = {};
+  for (const m of all) {
+    const other = m.pairKey.split('|').find((p) => p !== myProfileId);
+    if (!other) continue;
+    const had = out[other];
+    if (had) had.count += 1;
+    else out[other] = { otherProfileId: other, last: m, count: 1 };
+  }
+  return out;
 }

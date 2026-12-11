@@ -285,6 +285,19 @@ export async function listMessages(a: string, b: string): Promise<ConversationMe
   return rows.map(toMessage);
 }
 
+/** The latest messages across every conversation of this profile, newest first (RLS keeps out well-wishers). */
+export async function latestMessages(profileId: string, limit = 500): Promise<ConversationMessage[]> {
+  const rows = check(
+    await supabase()
+      .from('conversation_messages')
+      .select('*')
+      .or(`profile_a.eq.${profileId},profile_b.eq.${profileId}`)
+      .order('created_at', { ascending: false })
+      .limit(limit),
+  ) as MessageRow[];
+  return rows.map(toMessage);
+}
+
 export async function sendMessage(mine: string, other: string, text: string): Promise<ConversationMessage> {
   return toMessage(await rpc<MessageRow>('send_message', { p_mine: mine, p_other: other, p_text: text }));
 }

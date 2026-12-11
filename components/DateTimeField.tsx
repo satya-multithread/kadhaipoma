@@ -126,7 +126,7 @@ function toDate(mode: 'date' | 'time', v: string, initial?: Date) {
 
 const s = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: 52 },
-  value: { flex: 1, fontSize: 16, color: colors.text },
+  value: { flex: 1, fontSize: 15, color: colors.text },
   backdrop: { flex: 1, backgroundColor: 'rgba(20,10,12,0.45)' },
   sheet: {
     backgroundColor: colors.surface,
@@ -136,8 +136,8 @@ const s = StyleSheet.create({
     paddingTop: space(3),
   },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space(2) },
-  title: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.text },
-  cancel: { fontSize: 16, color: colors.muted, fontWeight: '600' },
-  done: { fontSize: 16, color: colors.primary, fontWeight: '800' },
-  preview: { textAlign: 'center', fontSize: 15, color: colors.accentInk, fontWeight: '600', marginTop: space(1) },
+  title: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.text },
+  cancel: { fontSize: 15, color: colors.muted, fontWeight: '600' },
+  done: { fontSize: 15, color: colors.primary, fontWeight: '800' },
+  preview: { textAlign: 'center', fontSize: 14, color: colors.accentInk, fontWeight: '600', marginTop: space(1) },
 });

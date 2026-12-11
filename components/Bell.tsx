@@ -28,6 +28,27 @@ export function Bell() {
   );
 }
 
+/** The shield beside the bell on every tab: opens the Safety centre ("why Kadhaipoma is safer"). */
+export function SafetyButton() {
+  const router = useRouter();
+  const t = useT();
+  return (
+    <Pressable
+      onPress={() => router.push('/safety')}
+      accessibilityRole="button"
+      accessibilityLabel={t('Safety centre')}
+      hitSlop={6}
+      style={({ pressed }) => [
+        s.btn,
+        { backgroundColor: colors.primaryTint, borderColor: colors.primaryTint },
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      <Ionicons name="shield-checkmark" size={20} color={colors.primary} />
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
   btn: {
     width: 44,

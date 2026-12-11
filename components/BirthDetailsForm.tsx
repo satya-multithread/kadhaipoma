@@ -7,6 +7,7 @@ import { Button, Card, styles } from '@/components/ui';
 import { colors, space } from '@/constants/theme';
 import { generateHoroscope } from '@/services/horoscope';
 import { placeLabel } from '@/services/places';
+import { continueSignUp } from '@/services/onboardingFlow';
 import { saveBirthAndHoroscope, skipHoroscope } from '@/services/profiles';
 import { useLanguage } from '@/state/language';
 import { useSession } from '@/state/session';
@@ -47,6 +48,7 @@ export function BirthDetailsForm({ mode, duringOnboarding, onSaved }: BirthDetai
       setError(null);
       setLoading(true);
       try {
+        if (duringOnboarding) continueSignUp();
         await skipHoroscope(session.userId, activeProfile.id, birthDate);
         await refresh(); // the root gate now moves to the main app
         onSaved();
@@ -90,7 +92,7 @@ export function BirthDetailsForm({ mode, duringOnboarding, onSaved }: BirthDetai
       contentContainerStyle={{ padding: space(5) }}
       footer={
         <Button
-          title={dateOnly ? t('See matches') : t('Generate horoscope')}
+          title={dateOnly ? t('Continue') : t('Generate horoscope')}
           onPress={submit}
           loading={loading}
           disabled={dateOnly ? !birthDate : !birthDate || !birthTime || !place}

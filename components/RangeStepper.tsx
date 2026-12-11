@@ -132,5 +132,5 @@ const s = StyleSheet.create({
   },
   btn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   small: { fontSize: 11, color: colors.muted },
-  value: { fontSize: 16, fontWeight: '700', color: colors.text },
+  value: { fontSize: 15, fontWeight: '700', color: colors.text },
 });

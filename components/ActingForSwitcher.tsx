@@ -101,7 +101,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: space(2) },
-  title: { fontFamily: fonts.display, fontSize: 20, color: colors.text },
+  title: { fontFamily: fonts.display, fontSize: 18, color: colors.text },
   muted: { fontSize: 14, color: colors.muted },
   row: {
     flexDirection: 'row',
@@ -115,5 +115,5 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   rowOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  name: { fontSize: 16, fontWeight: '700', color: colors.text },
+  name: { fontSize: 15, fontWeight: '700', color: colors.text },
 });

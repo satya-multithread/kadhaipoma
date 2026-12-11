@@ -9,17 +9,19 @@ import type {
   AgeBand,
   FamilyWord,
   HeightBand,
+  HeightRange,
+  AgeRange,
   MatchFilters,
   MatchProfile,
   Profile,
   WeddingEvent,
   WeddingMatch,
 } from '@/types/domain';
+import { NO_FILTERS } from '@/types/domain';
 import { fetchAttendees } from './attendees';
 import { USE_MOCKS, delay } from './config';
 import { rpc } from './supabase';
 import { signPhotoLists } from './sb/common';
-import { getFamilyLinks, getHoroscope } from './sb/profiles';
 import { profileNames } from './sb/social';
 import { ENGINE_ON, keyFromSigns, keyOf, scorePoruthams, scorePoruthamsById, formatPorutham } from './horoscope';
 import { db } from './mocks/db';
@@ -47,6 +49,50 @@ export const HEIGHT_BANDS: { value: HeightBand; label: string }[] = [
   { value: '5ft6-5ft11', label: '5′6″ – 5′11″' },
   { value: '6ft+', label: '6′0″ and above' },
 ];
+
+export function parseHeightRange(v: string | null | undefined): [number, number] | null {
+  const m = v?.match(/^(\d+)-(\d+)$/);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
+/** "5 ft 1 in – 5 ft 10 in" for a cm range. */
+export function heightRangeLabel(v: string): string {
+  const r = parseHeightRange(v);
+  if (!r) return v;
+  const ftIn = (cm: number) => {
+    const inches = Math.round(cm / 2.54);
+    return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
+  };
+  return `${ftIn(r[0])} – ${ftIn(r[1])}`;
+}
+
+/**
+ * The Matches filters recommended after onboarding (founder, 2026-12-11), from what the family entered:
+ *   height     around their own: a bride sees grooms from 1 in shorter to 8 in taller, a groom the mirror of that;
+ *   marital    the same as theirs;
+ *   community  all when they ticked "caste no bar", otherwise their own community and the same family status;
+ *   location   the town the family lives in (or their own city).
+ * Education, career, age and the rest are left for them to choose.
+ */
+export function recommendedFilters(p: Profile): MatchFilters {
+  const f: MatchFilters = { ...NO_FILTERS };
+  if (p.heightCm) {
+    const inch = 2.54;
+    const [below, above] = p.gender === 'female' ? [1, 8] : [8, 1];
+    const lo = Math.max(135, Math.round(p.heightCm - below * inch));
+    const hi = Math.min(213, Math.round(p.heightCm + above * inch));
+    f.height = `${lo}-${hi}` as HeightRange;
+  }
+  if (p.maritalStatus) f.maritalStatus = p.maritalStatus;
+  const casteMatters = !!p.community && (p.partnerCaste ?? 'any') !== 'any';
+  if (casteMatters) {
+    f.community = p.community ?? null;
+    f.familyStatus = p.familyDetails?.familyStatus ?? null;
+  }
+  const city = p.familyDetails?.familyCity ?? p.city;
+  if (city) f.city = city;
+  return f;
+}
 
 export const PORUTHAM_OPTIONS: { value: number; label: string }[] = [
   { value: 5, label: '5+ of 10' },
@@ -101,24 +147,6 @@ export async function getMatch(viewer: Profile, matchId: string): Promise<MatchP
   if (!p) return null;
   const scores = await poruthamScores(viewer, [p]);
   return toMatch(viewer, p, scores.get(p.id) ?? null);
-}
-
-/**
- * "Preview as others see you": the profile as another family sees it before any invite is accepted. Photos follow
- * the photo setting, income and contacts are never there, and nothing is shared with the viewer (no porutham,
- * no "why this match"). null when it can't be shown yet (no date of birth, or no horoscope while astrology is on).
- */
-export async function previewAsOthers(p: Profile): Promise<MatchProfile | null> {
-  await delay(150);
-  const pool = USE_MOCKS ? personaToPool(p) : toPool(p, usesAstrology(p) ? await getHoroscope(p.id) : null);
-  if (!pool) return null;
-  const stranger: Profile = { ...p, id: 'preview-viewer', languagesKnown: [], community: undefined, city: undefined, diet: undefined };
-  const card = toMatch(stranger, pool, null);
-  if (USE_MOCKS) return card;
-  const words = (await getFamilyLinks(p.id))
-    .filter((l) => l.about)
-    .map((l) => ({ by: l.guardianName, relationshipLabel: l.relationshipLabel ?? l.relationship, text: l.about ?? '' }));
-  return { ...card, familyWords: words };
 }
 
 /**
@@ -509,10 +537,13 @@ function passes(m: MatchProfile, f: MatchFilters) {
   if (f.diet && m.diet !== f.diet) return false;
   if (f.rasi && m.rasi !== f.rasi) return false;
   if (f.minPorutham != null && (m.horoscopeMatch ?? 0) < f.minPorutham) return false;
+  if (f.familyStatus && m.familyDetails?.familyStatus && m.familyDetails.familyStatus !== f.familyStatus) return false;
   return true;
 }
 
-function inBand(age: number, band: AgeBand) {
+function inBand(age: number, band: AgeBand | AgeRange) {
+  const range = parseHeightRange(band); // same "a-b" shape
+  if (range) return age >= range[0] && age <= range[1];
   switch (band) {
     case '21-25':
       return age >= 21 && age <= 25;
@@ -526,7 +557,9 @@ function inBand(age: number, band: AgeBand) {
 }
 
 /** 5′0″ = 152 cm, 5′6″ = 168 cm, 6′0″ = 183 cm. */
-function inHeightBand(cm: number, band: HeightBand) {
+function inHeightBand(cm: number, band: HeightBand | HeightRange) {
+  const range = parseHeightRange(band);
+  if (range) return cm >= range[0] && cm <= range[1];
   switch (band) {
     case 'under-5ft':
       return cm < 152;

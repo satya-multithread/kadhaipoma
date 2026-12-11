@@ -1,4 +1,4 @@
-import type { Account, BirthDetails, FamilyDetails, FamilyLink, Horoscope, OnboardingStep, PartnerPrefs, Profile } from '@/types/domain';
+import type { Account, BirthDetails, FamilyDetails, FamilyLink, Horoscope, MatchFilters, OnboardingStep, PartnerPrefs, Profile } from '@/types/domain';
 import {
   type OnboardingStart,
   type ProfileDetails,
@@ -9,6 +9,7 @@ import {
   profileDetailsSchema,
   profileEditSchema,
 } from '@/types/schemas';
+import { isServedReligion } from './community';
 import { USE_MOCKS, delay } from './config';
 import * as sb from './sb/profiles';
 import { db, newId } from './mocks/db';
@@ -77,7 +78,14 @@ export function hasFullDetails(p: Profile): boolean {
  * Phase 5: one `create_profile` RPC so it all happens in a single transaction.
  */
 export async function createAccountAndProfile(userId: string, a: OnboardingStart): Promise<Profile> {
-  if (!USE_MOCKS) return sb.createAccountAndProfile(a);
+  if (!USE_MOCKS) {
+    const p = await sb.createAccountAndProfile(a);
+    const first: Partial<Profile> = {
+      ...(a.religion ? { religion: a.religion } : {}),
+      ...(a.motherTongue ? { motherTongue: a.motherTongue } : {}),
+    };
+    return Object.keys(first).length ? sb.updateFields(p.id, first) : p;
+  }
   await delay(400);
   const isSelf = a.profileFor === 'self';
   const account: Account = {
@@ -96,6 +104,8 @@ export async function createAccountAndProfile(userId: string, a: OnboardingStart
     status: 'draft',
     fullName: a.fullName,
     gender: a.gender,
+    religion: a.religion,
+    motherTongue: a.motherTongue,
     dateOfBirth: null,
     languagesKnown: [],
     blurPhotos: true,
@@ -130,7 +140,8 @@ export async function myFamilyLinks(userId: string): Promise<FamilyLink[]> {
 export async function addChildProfile(userId: string, a: OnboardingStart): Promise<Profile> {
   if (!USE_MOCKS) {
     if (a.profileFor !== 'son' && a.profileFor !== 'daughter') throw new Error('Please choose son or daughter.');
-    return sb.addChildProfile(a);
+    const p = await sb.addChildProfile(a);
+    return a.religion ? sb.updateFields(p.id, { religion: a.religion }) : p;
   }
   await delay(400);
   const account = db.accounts.get(userId);
@@ -144,6 +155,8 @@ export async function addChildProfile(userId: string, a: OnboardingStart): Promi
     status: 'draft',
     fullName: a.fullName,
     gender: a.gender,
+    religion: a.religion,
+    motherTongue: a.motherTongue,
     dateOfBirth: null,
     languagesKnown: [],
     blurPhotos: true,
@@ -193,11 +206,25 @@ export async function updateProfile(userId: string, profileId: string, edit: Pro
 export async function completeProfileDetails(userId: string, profileId: string, details: ProfileDetails): Promise<Profile> {
   await delay(300);
   const p = await editableProfile(userId, profileId, 'Only the family can finish this profile.');
-  const v = profileDetailsSchema.parse(details);
-  const working = v.employmentType !== 'not_working';
+  const { fatherOccupation, motherOccupation, livesWithFamily, familyCity, familyStatus, about, ...v } =
+    profileDetailsSchema.parse(details);
+  const working = v.employmentType !== 'not_working' && v.employmentType !== 'student';
+  // Family answers from "Finish the profile" join what the Family details section already holds.
+  const familyDetails: FamilyDetails = {
+    ...p.familyDetails,
+    ...(fatherOccupation ? { fatherOccupation } : {}),
+    ...(motherOccupation ? { motherOccupation } : {}),
+    ...(livesWithFamily !== undefined ? { livesWithFamily } : {}),
+    ...(familyCity ? { familyCity } : {}),
+    ...(familyStatus ? { familyStatus } : {}),
+  };
   const updated: Profile = {
     ...p,
     ...v,
+    about: about || p.about,
+    familyDetails: Object.values(familyDetails).some((x) => x !== undefined) ? familyDetails : p.familyDetails,
+    country: v.country,
+    state: v.country === 'India' ? v.state : undefined,
     community: v.community || undefined,
     subCaste: v.community ? v.subCaste || undefined : undefined,
     partnerCaste: v.community ? (v.partnerCaste ?? 'any') : 'any',
@@ -207,6 +234,22 @@ export async function completeProfileDetails(userId: string, profileId: string, 
     workCity: working ? v.workCity || undefined : undefined,
     income: working ? v.income : undefined,
   };
+  return persist(p, updated);
+}
+
+/**
+ * Sets the family's religion (the one question on app/community.tsx, for profiles made before it was asked at
+ * sign-up). A religion we don't serve yet pauses the profile: the server hides it (status 'hidden',
+ * paused_by 'community') and the app shows only the "not yet launched" screen. Mock mode does the same here.
+ */
+export async function setReligion(userId: string, profileId: string, religion: string): Promise<Profile> {
+  await delay(200);
+  const p = await editableProfile(userId, profileId, 'Only the family can change this.');
+  if (!USE_MOCKS) return sb.updateFields(profileId, { religion });
+  const served = isServedReligion(religion);
+  const updated: Profile = served
+    ? { ...p, religion, ...(p.pausedBy === 'community' ? { pausedBy: undefined, status: p.dateOfBirth ? 'active' : 'draft' } : {}) }
+    : { ...p, religion, pausedBy: 'community', status: p.dateOfBirth ? 'hidden' : 'draft' };
   return persist(p, updated);
 }
 
@@ -260,6 +303,11 @@ export async function saveFamilyDetails(userId: string, profileId: string, detai
   const p = await editableProfile(userId, profileId);
   const v = familyDetailsSchema.parse(details);
   const familyDetails: FamilyDetails = {
+    // Keep what "Finish the profile" asked (lives with family, family's town, financial status) unless changed here.
+    ...p.familyDetails,
+    livesWithFamily: v.livesWithFamily ?? p.familyDetails?.livesWithFamily,
+    familyCity: blank(v.familyCity) ?? p.familyDetails?.familyCity,
+    familyStatus: v.familyStatus ?? p.familyDetails?.familyStatus,
     fatherOccupation: blank(v.fatherOccupation),
     motherOccupation: blank(v.motherOccupation),
     familyType: v.familyType,
@@ -286,7 +334,20 @@ export async function savePartnerPrefs(userId: string, profileId: string, prefs:
     location: (v.locations?.length ?? 0) > 0,
     diet: (v.diet?.length ?? 0) > 0,
   };
-  const updated = { ...p, partnerPrefs: { ...v, mustHave: v.mustHave.filter((k) => has[k]) } };
+  // Keeps the Matches filters confirmed after onboarding (saveFeedFilters), which this form doesn't edit.
+  const updated = {
+    ...p,
+    partnerPrefs: { ...v, mustHave: v.mustHave.filter((k) => has[k]), feedFilters: p.partnerPrefs?.feedFilters },
+  };
+  return persist(p, updated);
+}
+
+/** The Matches filters the family confirmed on app/match-preferences.tsx; Matches opens with these. */
+export async function saveFeedFilters(userId: string, profileId: string, filters: MatchFilters): Promise<Profile> {
+  await delay(150);
+  const p = await editableProfile(userId, profileId);
+  const kept = Object.fromEntries(Object.entries(filters).filter(([, v]) => v != null)) as Partial<MatchFilters>;
+  const updated = { ...p, partnerPrefs: { mustHave: [], ...p.partnerPrefs, feedFilters: kept } };
   return persist(p, updated);
 }
 
@@ -305,7 +366,8 @@ export async function saveBirthAndHoroscope(
   await delay(200);
   const p = db.profiles.get(profileId);
   if (!p) throw new Error('Profile not found');
-  db.profiles.set(profileId, { ...p, dateOfBirth: birth.birthDate, usesAstrology: true });
+  // Like the server (save_birth_details): a draft goes live once the birth details are in.
+  db.profiles.set(profileId, { ...p, dateOfBirth: birth.birthDate, usesAstrology: true, status: p.status === 'draft' ? 'active' : p.status });
   db.birthDetails.set(profileId, birth);
   db.horoscopes.set(profileId, horoscope);
   if (duringOnboarding) await setOnboardingStep(userId, 'horoscope');
@@ -320,7 +382,7 @@ export async function skipHoroscope(userId: string, profileId: string, dateOfBir
   await delay(200);
   const p = db.profiles.get(profileId);
   if (!p) throw new Error('Profile not found');
-  db.profiles.set(profileId, { ...p, dateOfBirth, usesAstrology: false });
+  db.profiles.set(profileId, { ...p, dateOfBirth, usesAstrology: false, status: p.status === 'draft' ? 'active' : p.status });
   await setOnboardingStep(userId, 'done');
 }
 

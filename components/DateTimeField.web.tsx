@@ -30,7 +30,7 @@ export function DateTimeField({
         'aria-label': label,
         onChange: (e: { target: { value: string } }) => onChange(e.target.value),
         style: {
-          fontSize: 16,
+          fontSize: 15,
           padding: 12,
           borderRadius: 8,
           border: `1px solid ${colors.border}`,

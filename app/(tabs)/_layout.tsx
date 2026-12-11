@@ -69,21 +69,26 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
+      {/* Bottom bar (founder, 2026-12-11): Home, Matches, Shortlisted, Inbox, Events. Everything rarely used, including
+          the full profile, lives in the ☰ menu (components/SideMenu.tsx). */}
+      <Tabs.Screen name="home" options={{ title: lang === 'ta' ? 'முகப்பு' : 'Home', tabBarIcon: icon('home') }} />
       <Tabs.Screen name="matches" options={{ title: t('Matches'), tabBarIcon: icon('people') }} />
-      {/* Favourites: the heart list (the profile's shared shortlist underneath). Route name kept. */}
-      <Tabs.Screen name="shortlist" options={{ title: lang === 'ta' ? 'பிடித்தவை' : 'Favourites', tabBarIcon: icon('heart') }} />
-      <Tabs.Screen name="events" options={{ title: lang === 'ta' ? 'திருமணம்' : 'Weddings', tabBarIcon: icon('flower') }} />
-      {/* Invites replaced the Common room tab (founder, 2026-12-07): conversations live inside each accepted profile. */}
+      {/* Shortlisted: the heart list (the profile's shared shortlist). Route name kept. */}
+      <Tabs.Screen name="shortlist" options={{ title: lang === 'ta' ? 'பட்டியல்' : 'Shortlisted', tabBarIcon: icon('heart') }} />
+      {/* Inbox: invites sent and received; conversations live inside each accepted profile. Route name kept. */}
       <Tabs.Screen
         name="invites"
         options={{
-          title: lang === 'ta' ? 'அழைப்புகள்' : 'Invites',
+          title: lang === 'ta' ? 'இன்பாக்ஸ்' : 'Inbox',
           tabBarIcon: icon('mail'),
           tabBarBadge: waiting.length > 0 ? waiting.length : undefined,
           tabBarBadgeStyle: { backgroundColor: colors.primary, color: '#fff', fontSize: 11, fontWeight: '700' },
         }}
       />
-      <Tabs.Screen name="profile" options={{ title: t('Profile'), tabBarIcon: icon('person-circle') }} />
+      {/* Events: Kalyana Virunthu, the weddings they're going to. Route name kept. */}
+      <Tabs.Screen name="events" options={{ title: lang === 'ta' ? 'நிகழ்வுகள்' : 'Events', tabBarIcon: icon('flower') }} />
+      {/* The full profile: opened from Home and the ☰ menu, not the bar. */}
+      <Tabs.Screen name="profile" options={{ title: t('Profile'), href: null }} />
     </Tabs>
   );
 }

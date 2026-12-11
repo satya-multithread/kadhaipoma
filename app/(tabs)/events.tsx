@@ -19,7 +19,7 @@ export default function EventsScreen() {
 
   if (events.length === 0) {
     return (
-      <TabScreen header={<ScreenHeader title={t('Weddings')} />}>
+      <TabScreen header={<ScreenHeader title={t('Events')} />}>
         <EmptyState
           icon="mail-open-outline"
           title={t('Going to a wedding soon?')}
@@ -33,7 +33,7 @@ export default function EventsScreen() {
   return (
     <TabScreen
       contentContainerStyle={{ gap: space(3) }}
-      header={<ScreenHeader title={t('Weddings')} subtitle={t('Weddings you’re going to, and who you could meet there.')} />}
+      header={<ScreenHeader title={t('Events')} subtitle={t('Weddings you’re going to, and who you could meet there.')} />}
     >
       <Button title={t('Scan another invitation')} icon="scan-outline" onPress={() => finishFirst.go('/scan')} />
       <EventMap events={events} height={170} />

@@ -140,6 +140,11 @@ const CATALOGUE = [
     'Reading', 'Travel', 'Cooking', 'Photography', 'Cricket', 'Fitness & yoga', 'Gardening', 'Dance',
     'Singing', 'Playing an instrument', 'Art & craft', 'Volunteering', 'Gaming', 'Temple visits',
   ].map((l) => tag('hobby', l)),
+  // Chip groups from the competitor study (2026-12-11).
+  ...['Writing', 'Cooking', 'Singing', 'Photography', 'Playing instruments', 'Painting', 'DIY crafts', 'Dancing', 'Kolam / Rangoli', 'Gardening'].map((l) => tag('creative', l)),
+  ...['Movies', 'Music', 'Travelling', 'Reading', 'Sports', 'Social media', 'Gaming', 'Binge-watching', 'Biking', 'Shopping', 'Theatre and events', 'Stand-up comedy', 'Temple visits'].map((l) => tag('fun', l)),
+  ...['Running', 'Cycling', 'Yoga and meditation', 'Walking', 'Working out', 'Trekking', 'Aerobics / Zumba', 'Swimming', 'Cricket', 'Badminton'].map((l) => tag('sport_fitness', l)),
+  ...['Pets', 'Foodie', 'Vegan', 'News and politics', 'Social service', 'Entrepreneurship', 'Home decor', 'Investments', 'Fashion and beauty', 'Spirituality'].map((l) => tag('lifestyle', l)),
 ];
 
 // ───────────── Seed ─────────────
@@ -290,6 +295,25 @@ function seedInvites(db: MockDb) {
       id: 'int-lavanya', fromProfileId: 'p-karthik', toProfileId: 'f-lavanya', sentBy: 'u-karthik',
       status: 'accepted', reasons: ['Our horoscopes match well'], createdAt: ago(72), respondedAt: ago(5),
       note: 'I liked how Lavanya writes about her work and her family. Would love for our families to talk.',
+    },
+  );
+  // More for Karthik, so every Inbox tab (and its Filter) has something: one more waiting, one he accepted,
+  // and one he sent that is still waiting.
+  db.sentInterests.push(
+    {
+      id: 'int-priyanka', fromProfileId: 'f-priyanka', toProfileId: 'p-karthik', sentBy: 'demo-priyanka-family',
+      status: 'pending', reasons: ['Our horoscopes match well'], createdAt: ago(50),
+      note: 'Priyanka’s appa here. Her horoscope and Karthik’s match well. We would be glad to talk.',
+    },
+    {
+      id: 'int-revathi', fromProfileId: 'f-revathi', toProfileId: 'p-karthik', sentBy: 'demo-revathi-family',
+      status: 'accepted', reasons: ['Similar family background and values'], createdAt: ago(120), respondedAt: ago(100),
+      note: 'Vanakkam from Revathi’s family in Chennai.',
+    },
+    {
+      id: 'int-sneha', fromProfileId: 'p-karthik', toProfileId: 'f-sneha', sentBy: 'u-karthik',
+      status: 'pending', reasons: ['Education and career suit each other'], createdAt: ago(30),
+      note: 'Vanakkam. I work in Bengaluru and travel to Hyderabad often. Our families would be glad to talk.',
     },
   );
   const pairKey = ['f-lavanya', 'p-karthik'].sort().join('|');

@@ -215,5 +215,5 @@ const s = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.primary,
   },
-  openText: { color: '#fff', fontSize: 16, fontFamily: fonts.semibold },
+  openText: { color: '#fff', fontSize: 15, fontFamily: fonts.semibold },
 });

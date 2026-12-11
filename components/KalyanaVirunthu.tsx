@@ -168,8 +168,8 @@ const s = StyleSheet.create({
   },
   title: {
     fontFamily: fonts.brand,
-    fontSize: 32,
-    lineHeight: 36,
+    fontSize: 27,
+    lineHeight: 31,
     color: '#FBF3E4',
   },
   person: {
@@ -205,7 +205,7 @@ const s = StyleSheet.create({
     paddingVertical: 3,
   },
   badgeText: { fontSize: 12, fontWeight: '600', color: colors.accentInk },
-  name: { fontFamily: fonts.semibold, fontSize: 17, color: colors.text },
+  name: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
   at: {
     flexDirection: 'row',
     alignItems: 'center',

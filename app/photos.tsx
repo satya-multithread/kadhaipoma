@@ -315,7 +315,7 @@ const s = StyleSheet.create({
     padding: space(3),
     backgroundColor: 'rgba(20,10,12,0.72)',
   },
-  confirmText: { color: '#fff', fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  confirmText: { color: '#fff', fontSize: 14, fontWeight: '700', textAlign: 'center' },
   confirmBtn: {
     alignSelf: 'stretch',
     minHeight: 44,
@@ -324,7 +324,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   keepBtn: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
-  confirmBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  confirmBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   iconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   option: {
     flexDirection: 'row',

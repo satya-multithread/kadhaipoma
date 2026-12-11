@@ -61,5 +61,5 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { fontSize: 16, fontWeight: '700' },
+  text: { fontSize: 15, fontWeight: '700' },
 });

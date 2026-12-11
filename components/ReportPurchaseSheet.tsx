@@ -32,9 +32,10 @@ const LANGUAGES = [
  * Payment is a test stub for now (services/payments.ts): it says so plainly and takes no money.
  */
 export function ReportPurchaseSheet({ product, visible, onClose, makeReport, forWhom, onMade }: ReportPurchaseSheetProps) {
-  const { t, lang } = useLanguage();
+  const { t, horoscopeLang } = useLanguage();
   const insets = useSafeAreaInsets();
-  const [language, setLanguage] = useState<ReportLanguage>(lang);
+  // Reports start in the horoscope language (Tamil by default); they can still pick English here.
+  const [language, setLanguage] = useState<ReportLanguage>(horoscopeLang);
   const [busy, setBusy] = useState<'paying' | 'making' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pdf, setPdf] = useState<string | null>(null);
@@ -124,7 +125,7 @@ const s = StyleSheet.create({
     paddingTop: space(4),
   },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(2) },
-  title: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.text, flex: 1 },
+  title: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.text, flex: 1 },
   test: {
     flexDirection: 'row',
     gap: space(2),

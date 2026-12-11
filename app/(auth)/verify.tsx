@@ -62,7 +62,7 @@ export default function Verify() {
         maxLength={6}
         placeholder="••••••"
         placeholderTextColor={colors.muted}
-        style={[ui.input, { fontSize: 28, letterSpacing: 12, textAlign: 'center' }]}
+        style={[ui.input, { fontSize: 23, letterSpacing: 12, textAlign: 'center' }]}
         autoFocus
         accessibilityLabel={t('6-digit code')}
       />

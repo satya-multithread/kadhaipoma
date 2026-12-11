@@ -3,9 +3,11 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, space } from '@/constants/theme';
-import { AGE_BANDS, HEIGHT_BANDS, PORUTHAM_OPTIONS, type FilterOptions } from '@/services/discovery';
-import { DIET, MARITAL } from '@/services/onboardingScript';
-import { NO_FILTERS, type MatchFilters } from '@/types/domain';
+import { AGE_BANDS, HEIGHT_BANDS, PORUTHAM_OPTIONS, type FilterOptions, heightRangeLabel, parseHeightRange } from '@/services/discovery';
+import { DIET, FAMILY_STATUS, MARITAL } from '@/services/onboardingScript';
+import { NO_FILTERS, type MatchFilters, type MatchSort } from '@/types/domain';
+import { RangeSlider } from './RangeSlider';
+import { sortChoices } from './SortFilterBar';
 import { AstroIcon } from './AstroIcon';
 import { Button, styles } from './ui';
 import { useT } from '@/state/language';
@@ -57,6 +59,9 @@ function withFilter(filters: MatchFilters, key: FilterKey, value: string | null)
     case 'diet':
       next.diet = value as MatchFilters['diet'];
       break;
+    case 'familyStatus':
+      next.familyStatus = value as MatchFilters['familyStatus'];
+      break;
     default:
       next[key] = value;
   }
@@ -73,9 +78,11 @@ interface MatchFilterBarProps {
   astrology?: boolean;
   /** The profile's saved caste preference in words ("Caste no bar", or the castes), shown under Community. */
   savedCaste?: string;
-  /** "All filters" is opened from the Filter half of the bar at the bottom of Matches (`SortFilterBar`). */
+  /** The full search page, opened from the search bar at the top of Matches (`MatchSearchBar`). */
   allOpen: boolean;
   onAllOpenChange: (open: boolean) => void;
+  sort: MatchSort;
+  onSort: (sort: MatchSort) => void;
 }
 
 /**
@@ -91,6 +98,8 @@ export function MatchFilterBar({
   savedCaste,
   allOpen,
   onAllOpenChange: setAllOpen,
+  sort,
+  onSort,
 }: MatchFilterBarProps) {
   const [open, setOpen] = useState<FilterKey | null>(null);
   const t = useT();
@@ -98,7 +107,17 @@ export function MatchFilterBar({
 
   const allDefs: FilterDef[] = [
     { key: 'age', title: 'Age', question: 'Which age range?', choices: AGE_BANDS, group: 'Basics', chip: true },
-    { key: 'height', title: 'Height', question: 'Which height?', choices: HEIGHT_BANDS, group: 'Basics' },
+    {
+      key: 'height',
+      title: 'Height',
+      question: 'Which height?',
+      // The recommended range around their own height shows first while it's set.
+      choices: [
+        ...(parseHeightRange(filters.height) ? [{ value: String(filters.height), label: heightRangeLabel(String(filters.height)) }] : []),
+        ...HEIGHT_BANDS,
+      ],
+      group: 'Basics',
+    },
     {
       key: 'maritalStatus',
       title: 'Marital status',
@@ -122,6 +141,13 @@ export function MatchFilterBar({
       chip: true,
       // The filter only narrows this view; the saved preference (applied both ways) changes in Settings.
       note: savedCaste ? t('Your saved choice: {choice} · change in Settings', { choice: savedCaste }) : undefined,
+    },
+    {
+      key: 'familyStatus',
+      title: 'Family status',
+      question: 'Which family status?',
+      choices: Object.entries(FAMILY_STATUS).map(([value, v]) => ({ value, label: v.en })),
+      group: 'Family & faith',
     },
     {
       key: 'motherTongue',
@@ -169,6 +195,10 @@ export function MatchFilterBar({
       chip: true,
     },
   ];
+  for (const d of allDefs) {
+    const v = filters[d.key];
+    if (v != null && !d.choices.some((c) => c.value === String(v))) d.choices = [{ value: String(v), label: String(v) }, ...d.choices];
+  }
   const defs = astrology ? allDefs : allDefs.filter((d) => d.group !== 'Horoscope');
   // Chips keep the order people know from other apps: age, community, location, star, porutham.
   const chipOrder: FilterKey[] = ['age', 'community', 'city', 'rasi', 'minPorutham'];
@@ -268,12 +298,15 @@ export function MatchFilterBar({
 
       {/* Mounted only while open, so it starts from the live filters every time. */}
       {allOpen && (
-        <AllFiltersSheet
+        <SearchPage
           defs={defs}
           filters={filters}
+          sort={sort}
+          astrology={astrology}
           onClose={() => setAllOpen(false)}
-          onApply={(next) => {
+          onApply={(next, nextSort) => {
             onChange(next);
+            onSort(nextSort);
             setAllOpen(false);
           }}
         />
@@ -282,75 +315,216 @@ export function MatchFilterBar({
   );
 }
 
-interface AllFiltersSheetProps {
+interface SearchPageProps {
   defs: FilterDef[];
   filters: MatchFilters;
+  sort: MatchSort;
+  astrology: boolean;
   onClose: () => void;
-  onApply: (next: MatchFilters) => void;
+  onApply: (next: MatchFilters, sort: MatchSort) => void;
 }
 
+const AGE_MIN = 18;
+const AGE_MAX = 60;
+const CM_MIN = 135; // 4 ft 5 in
+const CM_MAX = 213; // 7 ft 0 in
+const HEIGHT_BAND_CM: Record<string, [number, number]> = {
+  'under-5ft': [CM_MIN, 151],
+  '5ft-5ft5': [152, 167],
+  '5ft6-5ft11': [168, 182],
+  '6ft+': [183, CM_MAX],
+};
+const AGE_BAND_YEARS: Record<string, [number, number]> = { '36+': [36, AGE_MAX] };
+const ftIn = (cm: number) => {
+  const inches = Math.round(cm / 2.54);
+  return `${Math.floor(inches / 12)}′ ${inches % 12}″`;
+};
+
 /**
- * Every filter on one page, under a few headings. Choices are kept as a draft until "Show matches", so people can
- * pick several at once; "Clear all" empties the draft. Opened from "Filter" in the bar at the bottom of Matches.
+ * "Personalize your search" (founder, 2026-12-11, from the study app): every filter on one full page, opened from
+ * the search bar on Matches. Age and height are a line with two dots to drag; the rest are rows that open their
+ * choices. Sort sits at the top. Nothing changes until "Search now"; "Reset" empties the draft.
  */
-function AllFiltersSheet({ defs, filters, onClose, onApply }: AllFiltersSheetProps) {
+function SearchPage({ defs, filters, sort, astrology, onClose, onApply }: SearchPageProps) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState<MatchFilters>(filters);
+  const [draftSort, setDraftSort] = useState<MatchSort>(sort);
+  const [picking, setPicking] = useState<FilterKey | 'sort' | null>(null);
   const n = activeCount(draft);
 
+  const ages = parseHeightRange(draft.age) ?? (draft.age ? AGE_BAND_YEARS[draft.age] : null) ?? [AGE_MIN, AGE_MAX];
+  const heights = parseHeightRange(draft.height) ?? (draft.height ? HEIGHT_BAND_CM[draft.height] : null) ?? [CM_MIN, CM_MAX];
+  const setAge = (lo: number, hi: number) =>
+    setDraft((d) => ({ ...d, age: lo <= AGE_MIN && hi >= AGE_MAX ? null : (`${lo}-${hi}` as MatchFilters['age']) }));
+  const setHeight = (lo: number, hi: number) =>
+    setDraft((d) => ({ ...d, height: lo <= CM_MIN && hi >= CM_MAX ? null : (`${lo}-${hi}` as MatchFilters['height']) }));
+
+  const sorts = sortChoices(astrology);
+  // Religion only shows once there's more than one to choose from (Hindu only for now).
+  const rows = defs.filter(
+    (d) => d.key !== 'age' && d.key !== 'height' && d.choices.length > (d.key === 'religion' ? 1 : 0),
+  );
+  const pickDef = rows.find((d) => d.key === picking) ?? null;
+  const valueOf = (d: FilterDef) => {
+    const v = draft[d.key];
+    if (v == null) return t('Doesn’t matter');
+    const c = d.choices.find((x) => x.value === String(v));
+    return c ? (c.rasi ? c.label : t(c.label)) : String(v);
+  };
+
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top > 0 ? 0 : space(2) }}>
-        <View style={s.allHeader}>
-          <Text style={styles.title}>{t('All filters')}</Text>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Close')} style={s.closeBtn}>
-            <Ionicons name="close" size={24} color={colors.text} />
+    <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+        <View style={s.pageHeader}>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={8} style={s.closeBtn}>
+            <Ionicons name="arrow-back" size={24} color={colors.text} />
+          </Pressable>
+          <Text style={[styles.title, { flex: 1 }]}>{t('Personalize your search')}</Text>
+          <Pressable onPress={() => setDraft(NO_FILTERS)} disabled={n === 0} accessibilityRole="button" hitSlop={8}>
+            <Text style={[s.reset, n === 0 && { color: colors.faint }]}>{t('Reset')}</Text>
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ padding: space(5), paddingTop: space(2), gap: space(6) }}>
-          {GROUPS.filter((g) => defs.some((d) => d.group === g)).map((g) => (
-            <View key={g} style={{ gap: space(4) }}>
-              <Text style={s.groupTitle}>{t(g)}</Text>
-              {defs
-                .filter((d) => d.group === g && d.choices.length > 0)
+        <ScrollView contentContainerStyle={{ paddingHorizontal: space(5), paddingBottom: space(8) }}>
+          <SelectRow
+            label={t('Sort by')}
+            value={t(sorts.find((c) => c.value === draftSort)?.title ?? 'Best match')}
+            onPress={() => setPicking('sort')}
+          />
+
+          <Text style={s.section}>{t('Basics')}</Text>
+          <View style={s.rangeBlock}>
+            <View style={s.rangeHead}>
+              <Text style={s.rowLabel}>{t('Age')}</Text>
+              <Text style={s.rangeValue}>
+                {draft.age == null ? t('Doesn’t matter') : t('{lo} to {hi} years', { lo: ages[0], hi: ages[1] })}
+              </Text>
+            </View>
+            <RangeSlider
+              min={AGE_MIN}
+              max={AGE_MAX}
+              low={ages[0]}
+              high={ages[1]}
+              onChange={setAge}
+              labels={[t('Youngest age'), t('Oldest age')]}
+            />
+          </View>
+          <View style={s.rangeBlock}>
+            <View style={s.rangeHead}>
+              <Text style={s.rowLabel}>{t('Height')}</Text>
+              <Text style={s.rangeValue}>
+                {draft.height == null ? t('Doesn’t matter') : `${ftIn(heights[0])} – ${ftIn(heights[1])}`}
+              </Text>
+            </View>
+            <RangeSlider
+              min={CM_MIN}
+              max={CM_MAX}
+              low={heights[0]}
+              high={heights[1]}
+              onChange={setHeight}
+              labels={[t('Shortest height'), t('Tallest height')]}
+            />
+          </View>
+
+          {GROUPS.filter((g) => rows.some((d) => d.group === g)).map((g) => (
+            <View key={g}>
+              {g !== 'Basics' ? <Text style={s.section}>{t(g)}</Text> : null}
+              {rows
+                .filter((d) => d.group === g)
                 .map((d) => (
-                  <View key={d.key} style={{ gap: space(2) }}>
-                    <Text style={s.filterTitle}>{t(d.title)}</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-                      <Chip
-                        label={t('Any')}
-                        selected={draft[d.key] == null}
-                        onPress={() => setDraft(withFilter(draft, d.key, null))}
-                      />
-                      {d.choices.map((c) => (
-                        <Chip
-                          key={c.value}
-                          label={c.rasi ? c.label : t(c.label)}
-                          rasiName={c.rasi ? c.value : undefined}
-                          selected={String(draft[d.key]) === c.value}
-                          onPress={() => setDraft(withFilter(draft, d.key, c.value))}
-                        />
-                      ))}
-                    </View>
-                    {d.note ? <Text style={[styles.muted, { fontSize: 13 }]}>{d.note}</Text> : null}
-                  </View>
+                  <SelectRow key={d.key} label={t(d.title)} value={valueOf(d)} on={draft[d.key] != null} onPress={() => setPicking(d.key)} />
                 ))}
             </View>
           ))}
         </ScrollView>
         <View style={[s.allFooter, { paddingBottom: Math.max(insets.bottom, space(4)) }]}>
-          <Button
-            title={n > 0 ? t('Clear all ({n})', { n }) : t('Clear all')}
-            variant="secondary"
-            disabled={n === 0}
-            onPress={() => setDraft(NO_FILTERS)}
-            style={{ flex: 1 }}
-          />
-          <Button title={t('Show matches')} onPress={() => onApply(draft)} style={{ flex: 1.4 }} />
+          <Button title={t('Search now')} icon="search" onPress={() => onApply(draft, draftSort)} style={{ flex: 1 }} />
         </View>
       </View>
+
+      {/* The choices for one row, as a sheet over the page. */}
+      <Modal visible={picking != null} transparent animationType="slide" onRequestClose={() => setPicking(null)}>
+        <Pressable style={s.backdrop} onPress={() => setPicking(null)} accessibilityLabel={t('Close')} />
+        <View style={[s.sheet, { maxHeight: '75%' }]}>
+          <View style={s.handle} />
+          <Text style={styles.title}>{picking === 'sort' ? t('Sort by') : pickDef ? t(pickDef.question) : ''}</Text>
+          <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2), paddingTop: space(4), paddingBottom: space(2) }}>
+            {picking === 'sort'
+              ? sorts.map((c) => (
+                  <Chip
+                    key={c.value}
+                    label={t(c.title)}
+                    selected={draftSort === c.value}
+                    onPress={() => {
+                      setDraftSort(c.value);
+                      setPicking(null);
+                    }}
+                  />
+                ))
+              : pickDef && (
+                  <>
+                    <Chip
+                      label={t('Doesn’t matter')}
+                      selected={draft[pickDef.key] == null}
+                      onPress={() => {
+                        setDraft(withFilter(draft, pickDef.key, null));
+                        setPicking(null);
+                      }}
+                    />
+                    {pickDef.choices.map((c) => (
+                      <Chip
+                        key={c.value}
+                        label={c.rasi ? c.label : t(c.label)}
+                        rasiName={c.rasi ? c.value : undefined}
+                        selected={String(draft[pickDef.key]) === c.value}
+                        onPress={() => {
+                          setDraft(withFilter(draft, pickDef.key, c.value));
+                          setPicking(null);
+                        }}
+                      />
+                    ))}
+                  </>
+                )}
+          </ScrollView>
+          {pickDef?.note ? <Text style={[styles.muted, { fontSize: 13 }]}>{pickDef.note}</Text> : null}
+        </View>
+      </Modal>
     </Modal>
+  );
+}
+
+function SelectRow({ label, value, on, onPress }: { label: string; value: string; on?: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} style={({ pressed }) => [s.selectRow, pressed && { opacity: 0.7 }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={s.rowLabel}>{label}</Text>
+        <Text style={[s.rowValue, on && { color: colors.primary, fontWeight: '700' }]} numberOfLines={1}>
+          {value}
+        </Text>
+      </View>
+      <Ionicons name="chevron-down" size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+/** The search bar at the top of Matches: opens the full search page. Shows how many filters are on. */
+export function MatchSearchBar({ filtersOn, onPress }: { filtersOn: number; onPress: () => void }) {
+  const t = useT();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="search" accessibilityLabel={t('Search matches')} style={({ pressed }) => [s.searchBar, pressed && { opacity: 0.85 }]}>
+      <Ionicons name="search" size={18} color={colors.muted} />
+      <Text style={s.searchText} numberOfLines={1}>
+        {t('Search matches')}
+      </Text>
+      {filtersOn > 0 ? (
+        <View style={s.searchBadge}>
+          <Ionicons name="options" size={14} color="#fff" />
+          <Text style={s.searchBadgeText}>{filtersOn}</Text>
+        </View>
+      ) : (
+        <Ionicons name="options-outline" size={20} color={colors.primary} />
+      )}
+    </Pressable>
   );
 }
 
@@ -385,6 +559,19 @@ function Chip({ label, selected, onPress, subtle, chevron, icon, rasiName }: Chi
 }
 
 const s = StyleSheet.create({
+  pageHeader: { flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(4), paddingVertical: space(3), borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface },
+  reset: { color: colors.primary, fontWeight: '700', fontSize: 14 },
+  section: { fontSize: 15, fontWeight: '800', color: colors.text, marginTop: space(7), marginBottom: space(1) },
+  rangeBlock: { paddingVertical: space(3), borderBottomWidth: 1, borderBottomColor: colors.border, gap: space(1) },
+  rangeHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  rangeValue: { fontSize: 14, fontWeight: '700', color: colors.text },
+  selectRow: { flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(3.5), borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowLabel: { fontSize: 13, color: colors.muted },
+  rowValue: { fontSize: 15, color: colors.text },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: space(2.5), minHeight: 46, paddingHorizontal: space(4), borderRadius: radius.pill, backgroundColor: '#F3EFEC', marginTop: space(3) },
+  searchText: { flex: 1, fontSize: 14, color: colors.muted },
+  searchBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: space(2.5), height: 26, borderRadius: 13, backgroundColor: colors.primary },
+  searchBadgeText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   allHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -401,7 +588,7 @@ const s = StyleSheet.create({
     textTransform: 'uppercase',
     color: colors.accentInk,
   },
-  filterTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  filterTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   allFooter: {
     flexDirection: 'row',
     gap: space(3),
