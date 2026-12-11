@@ -47,6 +47,16 @@ const SHADES: [number, number][] = [
 // "Quiet wine" (docs/DESIGN.md, constants/theme.ts) over the kit's colours. The kit's styles sit in a CSS layer, so
 // these plain rules win. Scoped to this screen.
 const THEME_CSS = `
+/* The kit's wrapper fills the screen, so the message box sits at the bottom. */
+.kp-family-chat > .cometchat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kp-family-chat > .cometchat > div {
+  flex: 1;
+}
 .kp-family-chat .cometchat {
   --cometchat-primary-color: ${colors.primary};
   ${SHADES.map(([k, w]) => `--cometchat-extended-primary-color-${k}: ${tint(colors.primary, w)};`).join('\n  ')}

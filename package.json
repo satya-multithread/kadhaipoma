@@ -59,7 +59,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "build:web": "KP_WEB_EXPORT=1 expo export -p web --output-dir web-build && cp node_modules/@cometchat/chat-uikit-react/dist/*.woff2 web-build/_expo/static/css/"
+    "build:web": "KP_WEB_EXPORT=1 expo export -p web --output-dir web-build && cp node_modules/@cometchat/chat-uikit-react/dist/*.woff2 web-build/_expo/static/css/ && node scripts/fix-web-css.mjs"
   },
   "private": true
 }

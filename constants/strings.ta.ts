@@ -970,6 +970,8 @@ export const TA: Record<string, string> = {
   'your': 'உங்கள்',
   'yours': 'உங்களுடையது',
   'Around {name}’s height': '{name} உயரத்தை ஒட்டி',
+  'Around your height': 'உங்கள் உயரத்தை ஒட்டி',
+  'Skipped': 'தவிர்க்கப்பட்டது',
   'Same as {name}': '{name} போலவே',
   'Your own community': 'உங்கள் சமூகம்',
   'Same as your family': 'உங்கள் குடும்பம் போலவே',

@@ -44,7 +44,7 @@ export default function MatchPreferencesScreen() {
       icon: 'resize-outline',
       title: t('Height'),
       value: heightRangeLabel(recommended.height),
-      why: t('Around {name}’s height', { name: forSelf ? t('your') : name }),
+      why: forSelf ? t('Around your height') : t('Around {name}’s height', { name }),
     });
   if (recommended.maritalStatus)
     rows.push({

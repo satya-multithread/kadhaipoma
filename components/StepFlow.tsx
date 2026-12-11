@@ -35,6 +35,8 @@ interface StepFlowProps {
 /** More single-choice options than this show as wrapping chips instead of one row each (mother tongue). */
 const MAX_ROWS = 8;
 
+/** What a summary row shows: a skipped question reads "Skipped", not the button's word. */
+const shownAnswer = (shown: string | undefined): string => (!shown || shown === 'Skip' ? 'Skipped' : shown);
 const applies = (st: BotStep, a: OnboardingAnswers) => !st.when || st.when(a);
 
 /**
@@ -408,12 +410,12 @@ export function StepFlow({
                     key={st.id}
                     onPress={() => change(st.id)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${st.ask(answers, lang)} ${t(answered[st.id].shown || 'Skip')}. ${t('Tap to change')}`}
+                    accessibilityLabel={`${st.ask(answers, lang)} ${t(shownAnswer(answered[st.id].shown))}. ${t('Tap to change')}`}
                     style={({ pressed }) => [s.answerRow, i > 0 && s.answerDivider, pressed && { opacity: 0.7 }]}
                   >
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={s.answerQ}>{st.ask(answers, lang)}</Text>
-                      <Text style={s.answerA}>{t(answered[st.id].shown || 'Skip')}</Text>
+                      <Text style={s.answerA}>{t(shownAnswer(answered[st.id].shown))}</Text>
                     </View>
                     <Ionicons name="create-outline" size={18} color={colors.primary} />
                   </Pressable>
