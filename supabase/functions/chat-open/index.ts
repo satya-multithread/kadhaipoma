@@ -1,7 +1,7 @@
 /**
  * chat-open { myProfileId, otherProfileId } → { guid }
  *
- * The family group chat for one accepted invite (CLAUDE.md: conversations live inside the other family's profile).
+ * The family group chat for one accepted invite (opened from the other family's profile or Inbox → Active chats).
  *  1. Checks run as the caller, under RLS: the invite between the two profiles is accepted, and the caller is family
  *     of `myProfileId` (the bride/groom or an active linked relative; friends/well-wishers are refused).
  *  2. Both profiles must still be active (not paused, married, or hidden because their community isn't served yet).

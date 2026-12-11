@@ -8,8 +8,9 @@ import { supabase } from './supabase';
  * Nothing secret is in the app: the App ID and region are public (app.json → extra.cometchat). The `chat-token`
  * Edge Function logs the signed-in user in with a per-user auth token; the `chat-open` Edge Function checks the
  * invite is accepted and the caller is family (not a well-wisher), then makes the family group and its members.
- * Users never create or join groups themselves. There is no chat inbox: a group is only opened from the other
- * family's profile (app/conversation/[id].tsx). Phones and the web app use the same groups, so they see the same
+ * Users never create or join groups themselves. A group opens from the other family's profile or from Inbox →
+ * Active chats, which lists conversations (founder, 2026-12-11; services/chatInbox.ts), both through
+ * app/conversation/[id].tsx. Phones and the web app use the same groups, so they see the same
  * conversation.
  */
 

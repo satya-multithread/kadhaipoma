@@ -89,8 +89,9 @@ Read `PLAN.md` (build plan, schema, phases) and `docs/PRODUCT_IDEA.md` (founder'
   (received and sent) · Profile.
 - **Words in the UI:** an interest is an **invite**; the button is **"Kadhaipoma?"** (Tamil "கதைப்போமா?") with the
   line "Invite their family to talk"; answers are **Accept** / **Not now**. Code and data keep `interest` names.
-- **Conversations live inside the other family's profile** once an invite is accepted (`app/conversation/[id].tsx`,
-  `canChat`). Never add a chat inbox or chat tab: one family at a time, so it can't be used like a messenger.
+- **Conversations** open once an invite is accepted (`app/conversation/[id].tsx`, `canChat`), on CometChat family
+  groups (`services/chat.ts`). They open from the other family's profile ("Open conversation"), and **Inbox → Active
+  chats lists conversations** (founder, 2026-12-11; `services/chatInbox.ts`). No separate chat tab.
   New invites and acceptances show under the bell (top right); declines are never shown.
 - **Sending an interest is never one tap:** the sender must give a reason and a line in their own words (both
   shown to the other side; the line is required, 25–200 characters) and confirm,

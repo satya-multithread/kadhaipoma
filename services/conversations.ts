@@ -5,6 +5,8 @@ import { getProfile, linksOf } from './sb/profiles';
 import { db, newId } from './mocks/db';
 import { acceptedBetween } from './matches';
 import { canChat } from './permissions';
+import { chatAvailable } from './chatFunctions';
+import { chatSummaries } from './chatInbox';
 
 /**
  * The conversation between two families, once an invite between them is accepted. It opens from the other
@@ -95,7 +97,10 @@ export async function sendMessage(
   return message;
 }
 
-/** One conversation in Inbox → Active chats: the other family, its latest message and how many there are. */
+/**
+ * One conversation in Inbox → Active chats: the other family, its latest message and a count (all messages in the
+ * demo data; unread ones on CometChat).
+ */
 export interface ChatSummary {
   otherProfileId: string;
   last: ConversationMessage;
@@ -103,10 +108,13 @@ export interface ChatSummary {
 }
 
 /**
- * Every conversation this profile has, keyed by the other profile, with its latest message. Empty for a
- * well-wisher (they can't read conversations), never an error, so the Inbox still shows the invites.
+ * Every conversation this profile has, keyed by the other profile, with its latest message: Inbox → Active chats
+ * lists conversations (founder, 2026-12-11). On CometChat it lists the family groups this profile is in. Empty for
+ * a well-wisher (they can't read conversations), never an error, so the Inbox still shows the invites.
  */
 export async function listChatSummaries(userId: string, myProfileId: string): Promise<Record<string, ChatSummary>> {
+  // With CometChat the conversations live there (services/chatInbox.ts); the old Supabase table would only mislead.
+  if (chatAvailable) return chatSummaries(userId, myProfileId);
   let all: ConversationMessage[];
   if (!USE_MOCKS) {
     all = await sb.latestMessages(myProfileId).catch(() => []);

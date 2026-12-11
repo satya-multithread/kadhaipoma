@@ -18,7 +18,7 @@ import { Button, Card, styles } from './ui';
  *   - nothing yet: "Kadhaipoma?" (invite their family to talk);
  *   - they invited us: their words, with Accept / Not now;
  *   - we invited them: waiting;
- *   - accepted: the conversation, which lives only here (founder, 2026-12-06).
+ *   - accepted: the way into the conversation, which Inbox → Active chats also lists (founder, 2026-12-11).
  */
 export function InvitePanel({ m }: { m: MatchProfile }) {
   const t = useT();
