@@ -3,6 +3,11 @@ RewriteEngine On
 RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+# A built file that isn't there yet is a plain 404, never the start page: the start page sent under a /_expo/ address
+# was kept for a year by the cache below and the CDN, so the app broke until the cache was cleared.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(_expo|assets)/ - [R=404,L]
+
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ /index.html [L]
