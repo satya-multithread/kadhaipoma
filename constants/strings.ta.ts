@@ -755,6 +755,7 @@ export const TA: Record<string, string> = {
   'This code has already been used.': 'இந்தக் குறியீடு ஏற்கெனவே பயன்படுத்தப்பட்டது.',
   'This code has expired. Ask them to send a new one.': 'இந்தக் குறியீடு காலாவதியாகிவிட்டது. புதியதை அனுப்பச் சொல்லுங்கள்.',
   'This invitation is no longer open.': 'இந்த அழைப்பு இனி திறந்திருக்கவில்லை.',
+  'This is how other families see your profile': 'மற்ற குடும்பங்கள் உங்கள் சுயவிவரத்தை இப்படித்தான் பார்க்கிறார்கள்',
   'This is how other families see you': 'மற்ற குடும்பங்கள் உங்களை இப்படித்தான் பார்க்கிறார்கள்',
   'To': 'வரை',
   'Traditional': 'பாரம்பரியமான',

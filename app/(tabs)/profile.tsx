@@ -82,6 +82,8 @@ export default function ProfileScreen() {
     );
   }
 
+  // "View my profile": the profile as another family sees it (app/profile/[id].tsx with preview=1).
+  const viewAsOthers = () => router.push({ pathname: '/profile/[id]', params: { id: p.id, preview: '1' } });
   // Friends and well-wishers view and recommend only: no editing or inviting (services/permissions.ts).
   const canChange = session ? canEditProfile(session.userId, { profile: p, links: family }) : false;
   const astrology = usesAstrology(p);
@@ -156,12 +158,14 @@ export default function ProfileScreen() {
       {canChange && !hasFullDetails(p) ? (
         <Button title={t('Finish the profile')} icon="create-outline" onPress={() => router.push('/finish-profile')} />
       ) : canChange ? (
-        <Button
-          title={t('Edit details')}
-          icon="create-outline"
-          variant="secondary"
-          onPress={() => router.push('/edit-profile')}
-        />
+        <View style={{ flexDirection: 'row', gap: space(3) }}>
+          <View style={{ flex: 1 }}>
+            <Button title={t('Edit details')} icon="create-outline" variant="secondary" onPress={() => router.push('/edit-profile')} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button title={t('View my profile')} icon="eye-outline" variant="secondary" onPress={viewAsOthers} />
+          </View>
+        </View>
       ) : (
         <Card>
           <Text style={styles.muted}>

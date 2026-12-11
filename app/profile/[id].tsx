@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { AstroIcon } from '@/components/AstroIcon';
 import { type AstroKind, findSign } from '@/constants/astro';
@@ -12,7 +13,7 @@ import { ReportPurchaseSheet } from '@/components/ReportPurchaseSheet';
 import { SavedReports } from '@/components/SavedReports';
 import { Button, Card, Pill, styles, InfoRow } from '@/components/ui';
 import { colors, radius, space } from '@/constants/theme';
-import { getMatch } from '@/services/discovery';
+import { getMatch, previewAsOthers } from '@/services/discovery';
 import { NameWithBadge } from '@/components/VerifiedBadge';
 import { getHoroscope } from '@/services/profiles';
 import { ENGINE_ON, formatPorutham } from '@/services/horoscope';
@@ -47,9 +48,11 @@ const DIET: Record<MatchProfile['diet'], string> = {
 
 /**
  * Another family's bride/groom, opened from the matches feed. Photos follow their setting; contacts stay hidden.
+ * With `preview=1` on your own profile: "View my profile", the same page as another family sees it before any invite
+ * is accepted. Read-only: no favourite, invite, contact, chart or report actions.
  */
 export default function MatchProfileScreen() {
-  const { id, section } = useLocalSearchParams<{ id: string; section?: string }>();
+  const { id, section, preview: previewParam } = useLocalSearchParams<{ id: string; section?: string; preview?: string }>();
   // "View horoscope" on a match card opens the profile scrolled to the horoscope part.
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrolledTo = useRef(false);
@@ -81,21 +84,27 @@ export default function MatchProfileScreen() {
     }
   }
 
-  const astrology = usesAstrology(viewer);
+  const preview = previewParam === '1' && !!viewer && viewer.id === id;
+  // In the preview, the horoscope part shows as any family that follows astrology would see it.
+  const astrology = preview ? true : usesAstrology(viewer);
   useEffect(() => {
     if (!viewer || !id) return;
+    if (preview) {
+      previewAsOthers(viewer).then(setMatch);
+      return;
+    }
     getMatch(viewer, id).then(setMatch);
     if (!astrology) return; // horoscope matching off: no reports or horoscope lookups
     listSavedReports(viewer.id, id).then(setReports);
     getHoroscope(viewer.id).then((h) => setHasHoroscope(h != null));
-  }, [viewer, id, astrology]);
+  }, [viewer, id, astrology, preview]);
 
   if (match === undefined) return <ActivityIndicator color={colors.primary} style={{ marginTop: space(10) }} />;
   // Paused, married or outside this family's preferences.
   if (match === null) {
     return (
       <Text style={[styles.muted, { padding: space(5) }]}>
-        {t('No longer available')}
+        {preview ? t('Finish the profile first: other families can’t see it yet.') : t('No longer available')}
       </Text>
     );
   }
@@ -122,7 +131,13 @@ export default function MatchProfileScreen() {
 
   return (
     <ScrollView ref={scrollRef} contentContainerStyle={{ padding: space(4), gap: space(4) }}>
-      <Stack.Screen options={{ title: m.name.split(' ')[0] }} />
+      <Stack.Screen options={{ title: preview ? t('View my profile') : m.name.split(' ')[0] }} />
+      {preview && (
+        <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'center', padding: space(3), borderRadius: radius.md, backgroundColor: colors.primarySoft }}>
+          <Ionicons name="eye-outline" size={18} color={colors.primary} />
+          <Text style={[styles.body, { flex: 1, color: colors.primary }]}>{t('This is how other families see your profile')}</Text>
+        </View>
+      )}
 
       <View style={{ flexDirection: 'row', gap: space(4), alignItems: 'center' }}>
         <MatchAvatar name={m.name} hasPhoto={m.hasPhoto} size={96} photoUri={m.photos[0]?.thumbUri} />
@@ -143,7 +158,7 @@ export default function MatchProfileScreen() {
             </Text>
           )}
         </View>
-        <HeartButton saved={list.isShortlisted(m.id)} onToggle={() => list.toggleShortlist(m.id)} name={m.name} />
+        {!preview && <HeartButton saved={list.isShortlisted(m.id)} onToggle={() => list.toggleShortlist(m.id)} name={m.name} />}
       </View>
 
       {m.photos.length > 0 && (
@@ -217,7 +232,9 @@ export default function MatchProfileScreen() {
             <SignTile kind="rasi" name={m.rasi} label="Rasi" />
             <SignTile kind="nakshatra" name={m.nakshatra} label="Nakshatram" />
           </View>
-          {m.horoscopeMatch != null ? (
+          {preview ? (
+            <Text style={styles.muted}>{t('Each family sees the porutham with their own horoscope here.')}</Text>
+          ) : m.horoscopeMatch != null ? (
             <Text style={styles.muted}>
               Porutham with your horoscope: <Text style={{ fontWeight: '800', color: colors.accentInk }}>{formatPorutham(m.horoscopeMatch)}</Text>
               {ENGINE_ON ? '' : ' (demo values)'}
@@ -229,7 +246,7 @@ export default function MatchProfileScreen() {
                 : 'Add your birth details to see the porutham.'}
             </Text>
           )}
-          {ENGINE_ON && (
+          {ENGINE_ON && !preview && (
             <Button
               title={chartShown ? 'Hide chart' : 'View chart'}
               icon="grid-outline"
@@ -240,8 +257,8 @@ export default function MatchProfileScreen() {
           )}
           {chartShown && chart && <BirthChart chart={chart} />}
           {chartShown && chartError ? <Text style={{ color: colors.danger }}>{chartError}</Text> : null}
-          <SavedReports reports={reports} />
-          {ENGINE_ON && viewer && canMakePoruthamReport(viewer, m.id) && (
+          {!preview && <SavedReports reports={reports} />}
+          {ENGINE_ON && !preview && viewer && canMakePoruthamReport(viewer, m.id) && (
             <Button
               title="Download detailed porutham report"
               icon="download-outline"
@@ -252,7 +269,7 @@ export default function MatchProfileScreen() {
         </Card>
         </View>
       )}
-      {viewer && astrology && (
+      {viewer && astrology && !preview && (
         <ReportPurchaseSheet
           product="porutham_report"
           visible={reportOpen}
@@ -263,8 +280,8 @@ export default function MatchProfileScreen() {
         />
       )}
 
-      <ParentContact profileId={m.id} />
-      <InvitePanel m={m} />
+      {!preview && <ParentContact profileId={m.id} />}
+      {!preview && <InvitePanel m={m} />}
     </ScrollView>
   );
 }

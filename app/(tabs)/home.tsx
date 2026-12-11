@@ -64,7 +64,8 @@ export default function HomeScreen() {
               {p.fullName}
             </NameWithBadge>
             <Text style={[ui.muted, { fontSize: 14 }]}>{t(p.gender === 'female' ? 'Bride' : 'Groom')} · {t('Free plan')}</Text>
-            <Pressable onPress={() => router.push('/profile')} accessibilityRole="link" hitSlop={6}>
+            {/* Your profile as other families see it (app/profile/[id].tsx, preview). */}
+            <Pressable onPress={() => router.push({ pathname: '/profile/[id]', params: { id: p.id, preview: '1' } })} accessibilityRole="link" hitSlop={6}>
               <Text style={s.link}>{t('View my profile')}</Text>
             </Pressable>
           </View>

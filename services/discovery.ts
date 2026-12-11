@@ -23,6 +23,7 @@ import { USE_MOCKS, delay } from './config';
 import { rpc } from './supabase';
 import { signPhotoLists } from './sb/common';
 import { profileNames } from './sb/social';
+import { getFamilyLinks, getHoroscope } from './sb/profiles';
 import { ENGINE_ON, keyFromSigns, keyOf, scorePoruthams, scorePoruthamsById, formatPorutham } from './horoscope';
 import { db } from './mocks/db';
 import { usesAstrology } from './permissions';
@@ -147,6 +148,23 @@ export async function getMatch(viewer: Profile, matchId: string): Promise<MatchP
   if (!p) return null;
   const scores = await poruthamScores(viewer, [p]);
   return toMatch(viewer, p, scores.get(p.id) ?? null);
+}
+
+/**
+ * "View my profile": your own profile as another family sees it before any invite is accepted (photos follow your
+ * photo choice; no income, no contact). Read-only: the screen shows no invite, favourite or contact actions.
+ */
+export async function previewAsOthers(p: Profile): Promise<MatchProfile | null> {
+  await delay(150);
+  const pool = USE_MOCKS ? personaToPool(p) : toPool(p, usesAstrology(p) ? await getHoroscope(p.id) : null);
+  if (!pool) return null;
+  const stranger: Profile = { ...p, id: 'preview-viewer', languagesKnown: [], community: undefined, city: undefined, diet: undefined };
+  const card = toMatch(stranger, pool, null);
+  if (USE_MOCKS) return card;
+  const words = (await getFamilyLinks(p.id))
+    .filter((l) => l.about)
+    .map((l) => ({ by: l.guardianName, relationshipLabel: l.relationshipLabel ?? l.relationship, text: l.about ?? '' }));
+  return { ...card, familyWords: words };
 }
 
 /**
