@@ -87,8 +87,12 @@ export default function TabsLayout() {
       />
       {/* Events: Kalyana Virunthu, the weddings they're going to. Route name kept. */}
       <Tabs.Screen name="events" options={{ title: lang === 'ta' ? 'நிகழ்வுகள்' : 'Events', tabBarIcon: icon('flower') }} />
-      {/* The full profile: opened from Home and the ☰ menu, not the bar. */}
-      <Tabs.Screen name="profile" options={{ title: t('Profile'), href: null }} />
+      {/* The full profile: opened from Home ("View my profile") and the ☰ menu, not the bar. Only its button is
+          hidden: `href: null` also took away its web address, so "View my profile" bounced back to Home on the web. */}
+      <Tabs.Screen
+        name="profile"
+        options={{ title: t('Profile'), tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }}
+      />
     </Tabs>
   );
 }
