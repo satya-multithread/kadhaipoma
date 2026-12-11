@@ -14,7 +14,7 @@ import { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { cc, firstName, HttpError, serve, upsertUser, uuid } from '../_shared/cometchat.ts';
 
 // Mirrors SERVED_RELIGIONS in services/community.ts and religion_served() in the community_scope migration.
-const SERVED = ['hindu', 'jain', 'sikh', 'buddhist'];
+const SERVED = ['hindu'];
 const served = (r: unknown) => {
   const s = String(r ?? '')
     .trim()

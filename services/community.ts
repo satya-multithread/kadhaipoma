@@ -9,7 +9,7 @@ import { rpc } from './supabase';
  * community yet, and can ask to hear when we do (app/community.tsx). Not out of opposition to anyone or to
  * marriages across religions: it's about serving these families well first.
  *
- * The server keeps the same rule (supabase/migrations/20261210000011_community_scope.sql, `religion_served()`), so
+ * The server keeps the same rule (`religion_served()`, latest in supabase/migrations/20261211000015_hindu_only.sql; and chat-open), so
  * old app builds can't get round it. To open for another community, change both lists together.
  */
 // Narrowed to Hindu only (founder, 2026-12-11): sign-up offers Hindu and nothing else, like the study app.
